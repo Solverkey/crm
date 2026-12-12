@@ -1,9 +1,15 @@
 export type ObjectOptionsContentId =
   | 'layout'
-  | 'layoutOpenIn'
   | 'fields'
   | 'hiddenFields'
   | 'recordGroups'
   | 'hiddenRecordGroups'
   | 'recordGroupFields'
-  | 'recordGroupSort';
+  | 'recordGroupSort'
+  | 'recordGroupLoadLimit'
+  | 'recordGroupDisplay'
+  | 'addRecordGroup'
+  | 'calendarFields'
+  | 'calendarView'
+  | 'listPinnedField'
+  | 'visibility';

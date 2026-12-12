@@ -1,9 +1,9 @@
 import { render } from '@testing-library/react';
-import { RecoilRoot } from 'recoil';
+import { act } from 'react';
 
-import { PointerEventListener } from '@/ui/utilities/pointer-event/types/PointerEventListener';
-import { useDragSelect } from '../../hooks/useDragSelect';
-import { DragSelect } from '../DragSelect';
+import { type PointerEventListener } from '@/ui/utilities/pointer-event/types/PointerEventListener';
+import { useDragSelect } from '@/ui/utilities/drag-select/hooks/useDragSelect';
+import { DragSelect } from '@/ui/utilities/drag-select/components/DragSelect';
 
 jest.mock('../../hooks/useDragSelect');
 jest.mock('../../hooks/useDragSelectWithAutoScroll', () => ({
@@ -46,13 +46,11 @@ describe('DragSelect', () => {
 
   const renderDragSelect = (selectionBoundaryClass?: string) => {
     return render(
-      <RecoilRoot>
-        <DragSelect
-          selectableItemsContainerRef={mockContainerRef}
-          onDragSelectionChange={mockOnDragSelectionChange}
-          selectionBoundaryClass={selectionBoundaryClass}
-        />
-      </RecoilRoot>,
+      <DragSelect
+        selectableItemsContainerRef={mockContainerRef}
+        onDragSelectionChange={mockOnDragSelectionChange}
+        selectionBoundaryClass={selectionBoundaryClass}
+      />,
     );
   };
 
@@ -70,10 +68,12 @@ describe('DragSelect', () => {
       preventDefault: jest.fn(),
     };
 
-    callbacks.onMouseDown({
-      x: 150,
-      y: 150,
-      event: mockEvent,
+    act(() => {
+      callbacks.onMouseDown({
+        x: 150,
+        y: 150,
+        event: mockEvent,
+      });
     });
 
     expect(mockEvent.preventDefault).not.toHaveBeenCalled();
@@ -92,10 +92,12 @@ describe('DragSelect', () => {
       preventDefault: jest.fn(),
     };
 
-    callbacks.onMouseDown({
-      x: 150,
-      y: 150,
-      event: mockEvent,
+    act(() => {
+      callbacks.onMouseDown({
+        x: 150,
+        y: 150,
+        event: mockEvent,
+      });
     });
 
     expect(mockEvent.preventDefault).toHaveBeenCalled();
@@ -106,12 +108,10 @@ describe('DragSelect', () => {
 
     expect(() => {
       render(
-        <RecoilRoot>
-          <DragSelect
-            selectableItemsContainerRef={nullRef}
-            onDragSelectionChange={mockOnDragSelectionChange}
-          />
-        </RecoilRoot>,
+        <DragSelect
+          selectableItemsContainerRef={nullRef}
+          onDragSelectionChange={mockOnDragSelectionChange}
+        />,
       );
     }).not.toThrow();
   });
@@ -131,10 +131,12 @@ describe('DragSelect', () => {
       .mockReturnValue(mockBoundaryElement);
     mockBoundaryElement.contains = jest.fn().mockReturnValue(true);
 
-    callbacks.onMouseDown({
-      x: 150,
-      y: 150,
-      event: { target: mockTarget, preventDefault: jest.fn() },
+    act(() => {
+      callbacks.onMouseDown({
+        x: 150,
+        y: 150,
+        event: { target: mockTarget, preventDefault: jest.fn() },
+      });
     });
 
     expect(mockSelectableContainer.closest).toHaveBeenCalledWith(
@@ -142,15 +144,13 @@ describe('DragSelect', () => {
     );
   });
 
-  it('should work without scrollWrapperComponentInstanceId (universal compatibility)', () => {
+  it('should work outside a ScrollWrapper', () => {
     expect(() => {
       render(
-        <RecoilRoot>
-          <DragSelect
-            selectableItemsContainerRef={mockContainerRef}
-            onDragSelectionChange={mockOnDragSelectionChange}
-          />
-        </RecoilRoot>,
+        <DragSelect
+          selectableItemsContainerRef={mockContainerRef}
+          onDragSelectionChange={mockOnDragSelectionChange}
+        />,
       );
     }).not.toThrow();
 
@@ -160,10 +160,12 @@ describe('DragSelect', () => {
     mockSelectableContainer.contains = jest.fn().mockReturnValue(true);
 
     expect(() => {
-      callbacks.onMouseDown({
-        x: 150,
-        y: 150,
-        event: { target: mockTarget, preventDefault: jest.fn() },
+      act(() => {
+        callbacks.onMouseDown({
+          x: 150,
+          y: 150,
+          event: { target: mockTarget, preventDefault: jest.fn() },
+        });
       });
     }).not.toThrow();
   });

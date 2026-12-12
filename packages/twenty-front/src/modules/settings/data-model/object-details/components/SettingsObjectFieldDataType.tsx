@@ -1,10 +1,12 @@
-import { css, useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { useLingui } from '@lingui/react/macro';
+import { isDefined } from 'twenty-shared/utils';
+import { styled } from '@linaria/react';
 import { Link } from 'react-router-dom';
 
-import { SettingsFieldType } from '@/settings/data-model/types/SettingsFieldType';
+import { type SettingsFieldType } from '@/settings/data-model/types/SettingsFieldType';
 import { getSettingsFieldTypeConfig } from '@/settings/data-model/utils/getSettingsFieldTypeConfig';
-import { IconComponent, IconTwentyStar } from 'twenty-ui/display';
+import { type IconComponent, IconTwentyStar } from 'twenty-ui/icon';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
 type SettingsObjectFieldDataTypeProps = {
   to?: string;
@@ -21,25 +23,26 @@ const StyledDataType = styled.div<{
 }>`
   align-items: center;
   border: 1px solid transparent;
-  border-radius: ${({ theme }) => theme.border.radius.sm};
+  border-radius: ${themeCssVariables.border.radius.sm};
+  color: ${({ to }) =>
+    to
+      ? themeCssVariables.font.color.secondary
+      : themeCssVariables.font.color.primary};
+  cursor: ${({ to }) => (to ? 'pointer' : 'default')};
   display: flex;
-  font-size: ${({ theme }) => theme.font.size.sm};
-  gap: ${({ theme }) => theme.spacing(2)};
+  font-size: ${themeCssVariables.font.size.sm};
+  gap: ${themeCssVariables.spacing[2]};
   height: 20px;
   overflow: hidden;
-  text-decoration: none;
-  ${({ to, theme }) =>
-    to
-      ? css`
-          cursor: pointer;
-          color: ${theme.font.color.secondary};
-          text-decoration: underline;
+  text-decoration: ${({ to }) => (to ? 'underline' : 'none')};
+  user-select: none;
 
-          &:hover {
-            color: ${theme.font.color.primary};
-          }
-        `
-      : ''}
+  &:hover {
+    color: ${({ to }) =>
+      to
+        ? themeCssVariables.font.color.primary
+        : themeCssVariables.font.color.primary};
+  }
 `;
 
 const StyledLabelContainer = styled.div`
@@ -48,8 +51,13 @@ const StyledLabelContainer = styled.div`
   white-space: nowrap;
 `;
 
+const StyledIconWrapper = styled.div`
+  display: flex;
+  flex: 1 0 auto;
+`;
+
 const StyledSpan = styled.span`
-  color: ${({ theme }) => theme.font.color.extraLight};
+  color: ${themeCssVariables.font.color.extraLight};
 `;
 export const SettingsObjectFieldDataType = ({
   to,
@@ -60,15 +68,13 @@ export const SettingsObjectFieldDataType = ({
   onClick,
 }: SettingsObjectFieldDataTypeProps) => {
   const theme = useTheme();
-
+  const { i18n } = useLingui();
   const fieldTypeConfig = getSettingsFieldTypeConfig(value);
   const Icon: IconComponent =
     IconFromProps ?? fieldTypeConfig?.Icon ?? IconTwentyStar;
-  const label = labelFromProps ?? fieldTypeConfig?.label;
-
-  const StyledIcon = styled(Icon)`
-    flex: 1 0 auto;
-  `;
+  const label =
+    labelFromProps ??
+    (isDefined(fieldTypeConfig) ? i18n._(fieldTypeConfig.label) : undefined);
 
   return (
     <StyledDataType
@@ -77,7 +83,9 @@ export const SettingsObjectFieldDataType = ({
       value={value}
       onClick={onClick}
     >
-      <StyledIcon size={theme.icon.size.sm} />
+      <StyledIconWrapper>
+        <Icon size={theme.icon.size.sm} />
+      </StyledIconWrapper>
       <StyledLabelContainer>
         {label} <StyledSpan>{labelDetail && `· ${labelDetail}`}</StyledSpan>
       </StyledLabelContainer>

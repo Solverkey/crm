@@ -1,29 +1,30 @@
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
 import { isNonEmptyArray } from '@sniptt/guards';
 
-import { ActivityForEditor } from '@/activities/types/ActivityForEditor';
+import { type ActivityForEditor } from '@/activities/types/ActivityForEditor';
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { type StandardObjectNameSingular } from 'twenty-shared/types';
 import { getRecordConnectionFromRecords } from '@/object-record/cache/utils/getRecordConnectionFromRecords';
 import { modifyRecordFromCache } from '@/object-record/cache/utils/modifyRecordFromCache';
 import { useCreateManyRecords } from '@/object-record/hooks/useCreateManyRecords';
 import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { useApolloClient } from '@apollo/client';
 
 import { createOneActivityOperationSignatureFactory } from '@/activities/graphql/operation-signatures/factories/createOneActivityOperationSignatureFactory';
-import { NoteTarget } from '@/activities/types/NoteTarget';
-import { TaskTarget } from '@/activities/types/TaskTarget';
-import { getJoinObjectNameSingular } from '@/activities/utils/getJoinObjectNameSingular';
-import { useRecoilCallback } from 'recoil';
+import { useObjectMorphJunctionConfigOrThrow } from '@/object-record/record-field/ui/hooks/useObjectMorphJunctionConfigOrThrow';
+import { getJunctionRecordsFromRecord } from '@/object-record/record-field/ui/utils/junction/getJunctionRecordsFromRecord';
+import { type ActivityTarget } from '@/activities/types/ActivityTarget';
 import { capitalize } from 'twenty-shared/utils';
 
 export const useCreateActivityInDB = ({
   activityObjectNameSingular,
 }: {
   activityObjectNameSingular:
-    | CoreObjectNameSingular.Task
-    | CoreObjectNameSingular.Note;
+    | StandardObjectNameSingular.Task
+    | StandardObjectNameSingular.Note;
 }) => {
   const createOneActivityOperationSignature =
     createOneActivityOperationSignatureFactory({
@@ -36,76 +37,80 @@ export const useCreateActivityInDB = ({
     shouldMatchRootQueryFilter: true,
   });
 
-  const { createManyRecords: createManyActivityTargets } = useCreateManyRecords<
-    TaskTarget | NoteTarget
-  >({
-    objectNameSingular: getJoinObjectNameSingular(activityObjectNameSingular),
-    shouldMatchRootQueryFilter: true,
-  });
-
   const { objectMetadataItems } = useObjectMetadataItems();
-
-  const { objectMetadataItem: objectMetadataItemActivityTarget } =
-    useObjectMetadataItem({
-      objectNameSingular: getJoinObjectNameSingular(activityObjectNameSingular),
-    });
 
   const { objectMetadataItem: objectMetadataItemActivity } =
     useObjectMetadataItem({
       objectNameSingular: activityObjectNameSingular,
     });
 
-  const cache = useApolloClient().cache;
+  const morphJunctionConfig = useObjectMorphJunctionConfigOrThrow({
+    objectNameSingular: activityObjectNameSingular,
+  });
 
-  const createActivityInDB = useRecoilCallback(
-    ({ set }) =>
-      async (activityToCreate: ActivityForEditor) => {
-        const createdActivity = await createOneActivity?.({
-          ...activityToCreate,
-          updatedAt: new Date().toISOString(),
+  const { createManyRecords: createManyActivityTargets } =
+    useCreateManyRecords<ActivityTarget>({
+      objectNameSingular:
+        morphJunctionConfig.junctionObjectMetadata.nameSingular,
+      shouldMatchRootQueryFilter: true,
+    });
+
+  const cache = useApolloCoreClient().cache;
+  const store = useStore();
+
+  const createActivityInDB = useCallback(
+    async (activityToCreate: ActivityForEditor) => {
+      const createdActivity = await createOneActivity?.({
+        ...activityToCreate,
+        updatedAt: new Date().toISOString(),
+      });
+
+      const { junctionObjectMetadata, junctionField } = morphJunctionConfig;
+
+      const activityTargetsToCreate = getJunctionRecordsFromRecord({
+        record: activityToCreate,
+        junctionFieldName: junctionField.name,
+      });
+
+      if (isNonEmptyArray(activityTargetsToCreate)) {
+        await createManyActivityTargets({
+          recordsToCreate: activityTargetsToCreate,
         });
+      }
 
-        const activityTargetsToCreate =
-          activityToCreate.noteTargets ?? activityToCreate.taskTargets ?? [];
+      const activityTargetsConnection = getRecordConnectionFromRecords({
+        objectMetadataItems,
+        objectMetadataItem: junctionObjectMetadata,
+        records: activityTargetsToCreate.map((activityTarget) => ({
+          ...activityTarget,
+          __typename: capitalize(junctionObjectMetadata.nameSingular),
+        })),
+        withPageInfo: false,
+        computeReferences: true,
+        isRootLevel: false,
+      });
 
-        if (isNonEmptyArray(activityTargetsToCreate)) {
-          await createManyActivityTargets(activityTargetsToCreate);
-        }
+      modifyRecordFromCache({
+        recordId: createdActivity.id,
+        cache,
+        fieldModifiers: {
+          [junctionField.name]: () => activityTargetsConnection,
+        },
+        objectMetadataItem: objectMetadataItemActivity,
+      });
 
-        const activityTargetsConnection = getRecordConnectionFromRecords({
-          objectMetadataItems,
-          objectMetadataItem: objectMetadataItemActivityTarget,
-          records: activityTargetsToCreate.map((activityTarget) => ({
-            ...activityTarget,
-            __typename: capitalize(
-              objectMetadataItemActivityTarget.nameSingular,
-            ),
-          })),
-          withPageInfo: false,
-          computeReferences: true,
-          isRootLevel: false,
-        });
-
-        modifyRecordFromCache({
-          recordId: createdActivity.id,
-          cache,
-          fieldModifiers: {
-            activityTargets: () => activityTargetsConnection,
-          },
-          objectMetadataItem: objectMetadataItemActivity,
-        });
-
-        set(recordStoreFamilyState(createdActivity.id), {
-          ...createdActivity,
-          activityTargets: activityTargetsToCreate,
-        });
-      },
+      store.set(recordStoreFamilyState.atomFamily(createdActivity.id), {
+        ...createdActivity,
+        [junctionField.name]: activityTargetsToCreate,
+      });
+    },
     [
+      store,
       cache,
       createManyActivityTargets,
       createOneActivity,
+      morphJunctionConfig,
       objectMetadataItemActivity,
-      objectMetadataItemActivityTarget,
       objectMetadataItems,
     ],
   );

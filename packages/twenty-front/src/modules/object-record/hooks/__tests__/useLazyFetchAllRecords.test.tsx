@@ -1,11 +1,10 @@
 import { PERSON_FRAGMENT_WITH_DEPTH_ZERO_RELATIONS } from '@/object-record/hooks/__mocks__/personFragments';
 import { useLazyFetchAllRecords } from '@/object-record/hooks/useLazyFetchAllRecords';
-import { MockedResponse } from '@apollo/client/testing';
-import { expect } from '@storybook/test';
+import { type MockedResponse } from '@apollo/client/testing';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import gql from 'graphql-tag';
-import { getJestMetadataAndApolloMocksAndActionMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndActionMenuWrapper';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
+import { getJestMetadataAndApolloMocksAndCommandMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndCommandMenuWrapper';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
 
 const defaultResponseData = {
   pageInfo: {
@@ -74,12 +73,14 @@ const mock: MockedResponse = {
               $orderBy: [PersonOrderByInput]
               $lastCursor: String
               $limit: Int
+              $offset: Int
           ) {
               people(
                   filter: $filter
                   orderBy: $orderBy
                   first: $limit
                   after: $lastCursor
+                  offset: $offset
               ) {
                   edges {
                       node {
@@ -120,19 +121,62 @@ const mock: MockedResponse = {
   })),
 };
 
-const Wrapper = getJestMetadataAndApolloMocksAndActionMenuWrapper({
-  apolloMocks: [mock],
-  componentInstanceId: 'recordIndexId',
-  contextStoreTargetedRecordsRule: {
-    mode: 'selection',
-    selectedRecordIds: [],
+const firstPageMock: MockedResponse = {
+  request: mock.request,
+  result: jest.fn(() => ({
+    data: {
+      people: {
+        pageInfo: {
+          hasNextPage: true,
+          hasPreviousPage: false,
+          startCursor: '1',
+          endCursor: '2',
+        },
+        totalCount: 4,
+        edges: [
+          {
+            node: mockPerson,
+            cursor: '1',
+          },
+          {
+            node: mockPerson,
+            cursor: '2',
+          },
+        ],
+      },
+    },
+  })),
+};
+
+const failingSecondPageMock: MockedResponse = {
+  request: {
+    query: mock.request.query,
+    variables: { limit: 30, lastCursor: '2' },
   },
-  contextStoreCurrentObjectMetadataNameSingular: 'person',
-});
+  error: new Error('Internal server error'),
+};
+
+const failingFirstPageMock: MockedResponse = {
+  request: mock.request,
+  error: new Error('Internal server error'),
+};
+
+const getWrapper = (apolloMocks: MockedResponse[]) =>
+  getJestMetadataAndApolloMocksAndCommandMenuWrapper({
+    apolloMocks,
+    componentInstanceId: 'recordIndexId',
+    contextStoreTargetedRecordsRule: {
+      mode: 'selection',
+      selectedRecordIds: [],
+    },
+    contextStoreCurrentObjectMetadataNameSingular: 'person',
+  });
+
+const Wrapper = getWrapper([mock]);
 
 describe('useLazyFetchAllRecords', () => {
   const objectNameSingular = 'person';
-  const objectMetadataItem = generatedMockObjectMetadataItems.find(
+  const objectMetadataItem = getTestEnrichedObjectMetadataItemsMock().find(
     (item) => item.nameSingular === objectNameSingular,
   );
   if (!objectMetadataItem) {
@@ -169,5 +213,48 @@ describe('useLazyFetchAllRecords', () => {
     const finalResult = await res;
 
     expect(finalResult).toEqual([mockPerson, mockPerson]);
+  });
+
+  it('fails instead of returning a truncated list when a later page fails', async () => {
+    const { result } = renderHook(
+      () =>
+        useLazyFetchAllRecords({
+          objectNameSingular,
+          limit: 30,
+        }),
+      {
+        wrapper: getWrapper([firstPageMock, failingSecondPageMock]),
+      },
+    );
+
+    await act(async () => {
+      await expect(result.current.fetchAllRecords()).rejects.toThrow(
+        'Internal server error',
+      );
+    });
+
+    expect(result.current.isDownloading).toBe(false);
+    expect(result.current.progress).toEqual({ displayType: 'number' });
+  });
+
+  it('fails when the first page fails', async () => {
+    const { result } = renderHook(
+      () =>
+        useLazyFetchAllRecords({
+          objectNameSingular,
+          limit: 30,
+        }),
+      {
+        wrapper: getWrapper([failingFirstPageMock]),
+      },
+    );
+
+    await act(async () => {
+      await expect(result.current.fetchAllRecords()).rejects.toThrow(
+        'Internal server error',
+      );
+    });
+
+    expect(result.current.isDownloading).toBe(false);
   });
 });

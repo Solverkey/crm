@@ -1,34 +1,45 @@
-import { useOpenSettingsMenu } from '@/navigation/hooks/useOpenSettings';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
+import { type BreadcrumbProps } from '@/ui/navigation/bread-crumb/types/BreadcrumbProps';
+import { getBreadcrumbItems } from '@/ui/navigation/bread-crumb/utils/getBreadcrumbItems';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { styled } from '@linaria/react';
 import { isNonEmptyString } from '@sniptt/guards';
-import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { IconChevronLeft } from 'twenty-ui/display';
+import { isDefined } from 'twenty-shared/utils';
+import { IconChevronLeft } from 'twenty-ui/icon';
+import { Breadcrumb as BreadcrumbPrimitive } from 'twenty-ui/primitives/navigation';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
-export type MobileBreadcrumbProps = {
-  className?: string;
-  links: { children: string | ReactNode; href?: string }[];
-};
+type MobileBreadcrumbProps = BreadcrumbProps;
 
 const StyledWrapper = styled.nav`
   align-items: center;
-  color: ${({ theme }) => theme.font.color.tertiary};
+  color: ${themeCssVariables.font.color.tertiary};
   display: grid;
-  font-size: ${({ theme }) => theme.font.size.md};
+  font-size: ${themeCssVariables.font.size.md};
   grid-auto-flow: column;
-  grid-column-gap: ${({ theme }) => theme.spacing(1)};
+  grid-column-gap: ${themeCssVariables.spacing[1]};
+  height: ${themeCssVariables.spacing[8]};
   max-width: 100%;
   min-width: 0;
-  height: ${({ theme }) => theme.spacing(8)};
 `;
 
-const StyledLink = styled(Link)`
-  color: inherit;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+const StyledLinkContainer = styled.div`
+  min-width: 0;
+
+  > a {
+    color: inherit;
+    display: block;
+    overflow: hidden;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:focus-visible {
+      outline: 2px solid ${themeCssVariables.accent.accent9};
+      outline-offset: -2px;
+    }
+  }
 `;
 
 const StyledText = styled.span`
@@ -38,43 +49,42 @@ const StyledText = styled.span`
   white-space: nowrap;
 `;
 
-export const MobileBreadcrumb = ({
-  className,
-  links,
-}: MobileBreadcrumbProps) => {
+export const MobileBreadcrumb = ({ links }: MobileBreadcrumbProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
+  const isSettingsPage = useIsSettingsPage();
 
-  const { openSettingsMenu } = useOpenSettingsMenu();
+  if (isSettingsPage && links.length <= 2) {
+    return null;
+  }
 
-  const handleBackToSettingsClick = () => {
-    openSettingsMenu();
-  };
+  const previousLink = links.at(-2);
 
-  const previousLink = links[links.length - 2];
-  const shouldRedirectToSettings = links.length === 2;
+  if (!isDefined(previousLink)) {
+    return (
+      <BreadcrumbPrimitive
+        aria-label={t`Breadcrumb`}
+        links={getBreadcrumbItems(links)}
+      />
+    );
+  }
 
-  const text = isNonEmptyString(previousLink.children)
-    ? previousLink.children
-    : '';
+  const text = previousLink.children;
+  const title = isNonEmptyString(text) ? text : undefined;
 
   return (
-    <StyledWrapper className={className}>
-      {shouldRedirectToSettings ? (
+    <StyledWrapper aria-label={t`Breadcrumb`}>
+      {isNonEmptyString(previousLink.href) ? (
         <>
-          <IconChevronLeft size={theme.icon.size.md} />
-          <StyledText onClick={handleBackToSettingsClick}>
-            Back to Settings
-          </StyledText>
-        </>
-      ) : previousLink?.href ? (
-        <>
-          <IconChevronLeft size={theme.icon.size.md} />
-          <StyledLink title={text} to={previousLink.href}>
-            Back to {previousLink.children}
-          </StyledLink>
+          <IconChevronLeft size={theme.icon.size.md} aria-hidden />
+          <StyledLinkContainer>
+            <Link title={title} to={previousLink.href}>
+              <Trans>Back to {text}</Trans>
+            </Link>
+          </StyledLinkContainer>
         </>
       ) : (
-        <StyledText title={text}>{previousLink?.children}</StyledText>
+        <StyledText title={title}>{text}</StyledText>
       )}
     </StyledWrapper>
   );

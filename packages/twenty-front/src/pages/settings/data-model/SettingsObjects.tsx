@@ -1,265 +1,100 @@
-import { useDeleteOneObjectMetadataItem } from '@/object-metadata/hooks/useDeleteOneObjectMetadataItem';
+import { NavigationButton } from '@/ui/input/components/NavigationButton';
+
+import { isDDLLockedState } from '@/client-config/states/isDDLLockedState';
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
-import { useUpdateOneObjectMetadataItem } from '@/object-metadata/hooks/useUpdateOneObjectMetadataItem';
-import { useCombinedGetTotalCount } from '@/object-record/multiple-objects/hooks/useCombinedGetTotalCount';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { SettingsDiscoveryHeroCard } from '@/settings/components/SettingsDiscoveryHeroCard';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
-import {
-  SettingsObjectMetadataItemTableRow,
-  StyledObjectTableRow,
-} from '@/settings/data-model/object-details/components/SettingsObjectItemTableRow';
-import { SettingsObjectCoverImage } from '@/settings/data-model/objects/components/SettingsObjectCoverImage';
-import { SettingsObjectInactiveMenuDropDown } from '@/settings/data-model/objects/components/SettingsObjectInactiveMenuDropDown';
-import { getObjectTypeLabel } from '@/settings/data-model/utils/getObjectTypeLabel';
-import { SettingsPath } from '@/types/SettingsPath';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { SortableTableHeader } from '@/ui/layout/table/components/SortableTableHeader';
-import { Table } from '@/ui/layout/table/components/Table';
-import { TableHeader } from '@/ui/layout/table/components/TableHeader';
-import { TableSection } from '@/ui/layout/table/components/TableSection';
-import { useSortedArray } from '@/ui/layout/table/hooks/useSortedArray';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { isNonEmptyArray } from '@sniptt/guards';
-import { useMemo, useState } from 'react';
-import {
-  H2Title,
-  IconChevronRight,
-  IconPlus,
-  IconSearch,
-} from 'twenty-ui/display';
-import { Button } from 'twenty-ui/input';
-import { Section } from 'twenty-ui/layout';
-import { UndecoratedLink } from 'twenty-ui/navigation';
-import { GET_SETTINGS_OBJECT_TABLE_METADATA } from '~/pages/settings/data-model/constants/SettingsObjectTableMetadata';
-import { SettingsObjectTableItem } from '~/pages/settings/data-model/types/SettingsObjectTableItem';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import DarkCoverImage from '@/settings/data-model/assets/cover-dark.png';
+import LightCoverImage from '@/settings/data-model/assets/cover-light.png';
+import { SETTINGS_DATA_MODEL_PAGE } from '@/settings/data-model/constants/SettingsDataModelPage';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useLingui } from '@lingui/react/macro';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { Section } from 'twenty-ui/components/layout';
+import { IconEye, IconPlus, IconSparkle2 } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
+import { SettingsObjectTable } from '~/pages/settings/data-model/SettingsObjectTable';
 
-const StyledIconChevronRight = styled(IconChevronRight)`
-  color: ${({ theme }) => theme.font.color.tertiary};
-`;
-
-const StyledSearchInput = styled(TextInput)`
-  padding-bottom: ${({ theme }) => theme.spacing(2)};
-  width: 100%;
-`;
+const SETTINGS_DATA_MODEL_HERO_INSTANCE_ID_PREFIX = 'settings-data-model-hero';
 
 export const SettingsObjects = () => {
   const { t } = useLingui();
-  const theme = useTheme();
-  const [searchTerm, setSearchTerm] = useState('');
-  const { deleteOneObjectMetadataItem } = useDeleteOneObjectMetadataItem();
-  const { updateOneObjectMetadataItem } = useUpdateOneObjectMetadataItem();
 
-  const {
-    activeNonSystemObjectMetadataItems,
-    inactiveNonSystemObjectMetadataItems,
-  } = useFilteredObjectMetadataItems();
+  const { objectMetadataItems } = useFilteredObjectMetadataItems();
+  const isDDLLocked = useAtomStateValue(isDDLLockedState);
 
-  const { totalCountByObjectMetadataItemNamePlural } = useCombinedGetTotalCount(
+  const heroTabs = [
     {
-      objectMetadataItems: [
-        ...activeNonSystemObjectMetadataItems,
-        ...inactiveNonSystemObjectMetadataItems,
-      ],
+      id: 'data_model_walkthrough',
+      title: t`Walkthrough`,
+      Icon: IconSparkle2,
+      vimeoId: '1217964359',
+      hasSound: true,
     },
-  );
-
-  const activeObjectSettingsArray = useMemo(
-    () =>
-      activeNonSystemObjectMetadataItems.map(
-        (objectMetadataItem) =>
-          ({
-            objectMetadataItem,
-            labelPlural: objectMetadataItem.labelPlural,
-            objectTypeLabel: getObjectTypeLabel(objectMetadataItem).labelText,
-            fieldsCount: objectMetadataItem.fields.filter(
-              (field) => !field.isSystem,
-            ).length,
-            totalObjectCount:
-              totalCountByObjectMetadataItemNamePlural[
-                objectMetadataItem.namePlural
-              ] ?? 0,
-          }) satisfies SettingsObjectTableItem,
-      ),
-    [
-      activeNonSystemObjectMetadataItems,
-      totalCountByObjectMetadataItemNamePlural,
-    ],
-  );
-
-  const inactiveObjectSettingsArray = useMemo(
-    () =>
-      inactiveNonSystemObjectMetadataItems.map(
-        (objectMetadataItem) =>
-          ({
-            objectMetadataItem,
-            labelPlural: objectMetadataItem.labelPlural,
-            objectTypeLabel: getObjectTypeLabel(objectMetadataItem).labelText,
-            fieldsCount: objectMetadataItem.fields.filter(
-              (field) => !field.isSystem,
-            ).length,
-            totalObjectCount:
-              totalCountByObjectMetadataItemNamePlural[
-                objectMetadataItem.namePlural
-              ] ?? 0,
-          }) satisfies SettingsObjectTableItem,
-      ),
-    [
-      inactiveNonSystemObjectMetadataItems,
-      totalCountByObjectMetadataItemNamePlural,
-    ],
-  );
-
-  const sortedActiveObjectSettingsItems = useSortedArray(
-    activeObjectSettingsArray,
-    GET_SETTINGS_OBJECT_TABLE_METADATA,
-  );
-
-  const sortedInactiveObjectSettingsItems = useSortedArray(
-    inactiveObjectSettingsArray,
-    GET_SETTINGS_OBJECT_TABLE_METADATA,
-  );
-
-  const filteredActiveObjectSettingsItems = useMemo(
-    () =>
-      sortedActiveObjectSettingsItems.filter(
-        (item) =>
-          item.labelPlural.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.objectTypeLabel.toLowerCase().includes(searchTerm.toLowerCase()),
-      ),
-    [sortedActiveObjectSettingsItems, searchTerm],
-  );
-
-  const filteredInactiveObjectSettingsItems = useMemo(
-    () =>
-      sortedInactiveObjectSettingsItems.filter(
-        (item) =>
-          item.labelPlural.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          item.objectTypeLabel.toLowerCase().includes(searchTerm.toLowerCase()),
-      ),
-    [sortedInactiveObjectSettingsItems, searchTerm],
-  );
+  ];
 
   return (
-    <SubMenuTopBarContainer
-      title={t`Data model`}
+    <SettingsPageLayout
+      title={t(SETTINGS_DATA_MODEL_PAGE.label)}
       actionButton={
-        <UndecoratedLink to={getSettingsPath(SettingsPath.NewObject)}>
+        isDDLLocked ? (
           <Button
-            Icon={IconPlus}
-            title={t`Add object`}
-            accent="blue"
-            size="small"
-          />
-        </UndecoratedLink>
+            startIcon={<IconPlus />}
+            size="sm"
+            disabled
+            variant="solid"
+            color="accent"
+          >{t`Add object`}</Button>
+        ) : (
+          <NavigationButton
+            to={getSettingsPath(SettingsPath.NewObject)}
+            startIcon={<IconPlus />}
+            size="sm"
+            variant="solid"
+            color="accent"
+          >{t`Add object`}</NavigationButton>
+        )
       }
       links={[
         {
-          children: <Trans>Workspace</Trans>,
-          href: getSettingsPath(SettingsPath.Workspace),
+          children: t`Workspace`,
+          href: getSettingsPath(SettingsPath.General),
         },
-        { children: <Trans>Objects</Trans> },
+        { children: t`Objects` },
       ]}
     >
       <SettingsPageContainer>
-        <>
-          <SettingsObjectCoverImage />
-          <Section>
-            <H2Title title={t`Existing objects`} />
-
-            <StyledSearchInput
-              LeftIcon={IconSearch}
-              placeholder={t`Search for an object...`}
-              value={searchTerm}
-              onChange={setSearchTerm}
-            />
-
-            <Table>
-              <StyledObjectTableRow>
-                {GET_SETTINGS_OBJECT_TABLE_METADATA.fields.map(
-                  (settingsObjectsTableMetadataField) => (
-                    <SortableTableHeader
-                      key={settingsObjectsTableMetadataField.fieldName}
-                      fieldName={settingsObjectsTableMetadataField.fieldName}
-                      label={t(settingsObjectsTableMetadataField.fieldLabel)}
-                      tableId={GET_SETTINGS_OBJECT_TABLE_METADATA.tableId}
-                      align={settingsObjectsTableMetadataField.align}
-                      initialSort={
-                        GET_SETTINGS_OBJECT_TABLE_METADATA.initialSort
-                      }
-                    />
-                  ),
-                )}
-                <TableHeader></TableHeader>
-              </StyledObjectTableRow>
-              {isNonEmptyArray(sortedActiveObjectSettingsItems) && (
-                <TableSection title={t`Active`}>
-                  {filteredActiveObjectSettingsItems.map(
-                    (objectSettingsItem) => (
-                      <SettingsObjectMetadataItemTableRow
-                        key={objectSettingsItem.objectMetadataItem.namePlural}
-                        objectMetadataItem={
-                          objectSettingsItem.objectMetadataItem
-                        }
-                        totalObjectCount={objectSettingsItem.totalObjectCount}
-                        action={
-                          <StyledIconChevronRight
-                            size={theme.icon.size.md}
-                            stroke={theme.icon.stroke.sm}
-                          />
-                        }
-                        link={getSettingsPath(SettingsPath.ObjectDetail, {
-                          objectNamePlural:
-                            objectSettingsItem.objectMetadataItem.namePlural,
-                        })}
-                      />
-                    ),
-                  )}
-                </TableSection>
-              )}
-              {isNonEmptyArray(inactiveNonSystemObjectMetadataItems) && (
-                <TableSection title={t`Inactive`}>
-                  {filteredInactiveObjectSettingsItems.map(
-                    (objectSettingsItem) => (
-                      <SettingsObjectMetadataItemTableRow
-                        key={objectSettingsItem.objectMetadataItem.namePlural}
-                        objectMetadataItem={
-                          objectSettingsItem.objectMetadataItem
-                        }
-                        totalObjectCount={objectSettingsItem.totalObjectCount}
-                        action={
-                          <SettingsObjectInactiveMenuDropDown
-                            isCustomObject={
-                              objectSettingsItem.objectMetadataItem.isCustom
-                            }
-                            scopeKey={
-                              objectSettingsItem.objectMetadataItem.namePlural
-                            }
-                            onActivate={() =>
-                              updateOneObjectMetadataItem({
-                                idToUpdate:
-                                  objectSettingsItem.objectMetadataItem.id,
-                                updatePayload: { isActive: true },
-                              })
-                            }
-                            onDelete={() =>
-                              deleteOneObjectMetadataItem(
-                                objectSettingsItem.objectMetadataItem.id,
-                              )
-                            }
-                          />
-                        }
-                      />
-                    ),
-                  )}
-                </TableSection>
-              )}
-            </Table>
-          </Section>
-        </>
+        <Section.Root>
+          <SettingsDiscoveryHeroCard
+            lightSrc={LightCoverImage}
+            darkSrc={DarkCoverImage}
+            instanceIdPrefix={SETTINGS_DATA_MODEL_HERO_INSTANCE_ID_PREFIX}
+            tabs={heroTabs}
+            playButtonAriaLabel={t`Watch data model demo`}
+          />
+        </Section.Root>
+        <Section.Root>
+          <Section.Header
+            title={t`Objects`}
+            description={t`Manage objects, fields and relationships`}
+          />
+          <SettingsObjectTable objectMetadataItems={objectMetadataItems} />
+        </Section.Root>
+        <Section.Root>
+          <Section.Header
+            title={t`Visualize data model`}
+            description={t`See your data structure as an interactive diagram`}
+          />
+          <NavigationButton
+            to={getSettingsPath(SettingsPath.ObjectOverview)}
+            size="md"
+            startIcon={<IconEye />}
+            variant="outline"
+          >{t`Visualize`}</NavigationButton>
+        </Section.Root>
       </SettingsPageContainer>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

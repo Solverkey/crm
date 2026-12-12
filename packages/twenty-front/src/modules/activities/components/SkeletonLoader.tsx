@@ -1,57 +1,34 @@
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
+import { SkeletonLine } from '@/ui/feedback/skeleton/components/SkeletonLine';
+import { styled } from '@linaria/react';
+import { SKELETON_HEIGHT_SIZES } from 'twenty-ui/primitives/feedback';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledSkeletonContainer = styled.div`
+  align-content: flex-start;
   align-items: center;
-  width: 100%;
-  padding: ${({ theme }) => theme.spacing(8)};
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(4)};
   flex-wrap: wrap;
-  align-content: flex-start;
+  gap: ${themeCssVariables.spacing[4]};
+  padding: ${themeCssVariables.spacing[8]};
+  width: 100%;
 `;
 
 const StyledSkeletonSubSection = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing(4)};
+  gap: ${themeCssVariables.spacing[4]};
 `;
 
 const StyledSkeletonSubSectionContent = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(3)};
+  gap: ${themeCssVariables.spacing[3]};
   justify-content: center;
 `;
 
-export const SKELETON_LOADER_HEIGHT_SIZES = {
-  standard: {
-    xs: 13,
-    s: 16,
-    m: 24,
-    l: 32,
-    xl: 40,
-  },
-  columns: {
-    s: 84,
-    m: 120,
-    xxl: 542,
-  },
-};
-
-const SkeletonColumnLoader = ({ height }: { height: number }) => {
-  const theme = useTheme();
-
-  return (
-    <SkeletonTheme
-      baseColor={theme.background.tertiary}
-      highlightColor={theme.background.transparent.lighter}
-      borderRadius={80}
-    >
-      <Skeleton width={24} height={height} />
-    </SkeletonTheme>
-  );
+const SKELETON_COLUMN_HEIGHTS = {
+  short: 84,
+  tall: 120,
 };
 
 export const SkeletonLoader = ({
@@ -59,51 +36,34 @@ export const SkeletonLoader = ({
 }: {
   withSubSections?: boolean;
 }) => {
-  const theme = useTheme();
   const skeletonItems = Array.from({ length: 3 }).map((_, index) => ({
     id: `skeleton-item-${index}`,
   }));
 
   return (
-    <SkeletonTheme
-      baseColor={theme.background.tertiary}
-      highlightColor={theme.background.transparent.lighter}
-      borderRadius={4}
-    >
-      <StyledSkeletonContainer>
-        <Skeleton
-          width={440}
-          height={SKELETON_LOADER_HEIGHT_SIZES.standard.s}
-        />
-        {withSubSections &&
-          skeletonItems.map(({ id }, index) => (
-            <StyledSkeletonSubSection key={id}>
-              <SkeletonColumnLoader
-                height={
-                  index === 1
-                    ? SKELETON_LOADER_HEIGHT_SIZES.columns.m
-                    : SKELETON_LOADER_HEIGHT_SIZES.columns.s
-                }
-              />
-              <StyledSkeletonSubSectionContent>
-                <Skeleton
-                  width={400}
-                  height={SKELETON_LOADER_HEIGHT_SIZES.standard.m}
-                />
-                <Skeleton
-                  width={400}
-                  height={SKELETON_LOADER_HEIGHT_SIZES.standard.m}
-                />
-                {index === 1 && (
-                  <Skeleton
-                    width={400}
-                    height={SKELETON_LOADER_HEIGHT_SIZES.standard.m}
-                  />
-                )}
-              </StyledSkeletonSubSectionContent>
-            </StyledSkeletonSubSection>
-          ))}
-      </StyledSkeletonContainer>
-    </SkeletonTheme>
+    <StyledSkeletonContainer>
+      <SkeletonLine width={440} height={SKELETON_HEIGHT_SIZES.s} />
+      {withSubSections &&
+        skeletonItems.map(({ id }, index) => (
+          <StyledSkeletonSubSection key={id}>
+            <SkeletonLine
+              width={24}
+              borderRadius={80}
+              height={
+                index === 1
+                  ? SKELETON_COLUMN_HEIGHTS.tall
+                  : SKELETON_COLUMN_HEIGHTS.short
+              }
+            />
+            <StyledSkeletonSubSectionContent>
+              <SkeletonLine width={400} height={SKELETON_HEIGHT_SIZES.m} />
+              <SkeletonLine width={400} height={SKELETON_HEIGHT_SIZES.m} />
+              {index === 1 && (
+                <SkeletonLine width={400} height={SKELETON_HEIGHT_SIZES.m} />
+              )}
+            </StyledSkeletonSubSectionContent>
+          </StyledSkeletonSubSection>
+        ))}
+    </StyledSkeletonContainer>
   );
 };

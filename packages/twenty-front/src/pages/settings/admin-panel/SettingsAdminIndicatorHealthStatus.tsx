@@ -1,57 +1,60 @@
+import { useApolloAdminClient } from '@/settings/admin-panel/apollo/hooks/useApolloAdminClient';
 import { SettingsAdminHealthStatusRightContainer } from '@/settings/admin-panel/health-status/components/SettingsAdminHealthStatusRightContainer';
 import { SettingsAdminIndicatorHealthStatusContent } from '@/settings/admin-panel/health-status/components/SettingsAdminIndicatorHealthStatusContent';
 import { SettingsAdminIndicatorHealthContext } from '@/settings/admin-panel/health-status/contexts/SettingsAdminIndicatorHealthContext';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
 import { SettingsSkeletonLoader } from '@/settings/components/SettingsSkeletonLoader';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import styled from '@emotion/styled';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { useParams } from 'react-router-dom';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { Section } from 'twenty-ui/components/layout';
+import { Heading } from 'twenty-ui/primitives/typography';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useQuery } from '@apollo/client/react';
 import {
   AdminPanelHealthServiceStatus,
   HealthIndicatorId,
-  useGetIndicatorHealthStatusQuery,
-} from '~/generated/graphql';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
-import { H2Title, H3Title } from 'twenty-ui/display';
-import { Section } from 'twenty-ui/layout';
+  GetIndicatorHealthStatusDocument,
+} from '~/generated-admin/graphql';
 
 const StyledTitleContainer = styled.div`
   align-items: center;
   display: flex;
-  gap: ${({ theme }) => theme.spacing(4)};
-  margin-top: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[4]};
+  margin-top: ${themeCssVariables.spacing[2]};
 `;
 
 export const SettingsAdminIndicatorHealthStatus = () => {
   const { t } = useLingui();
   const { indicatorId } = useParams();
-  const { data, loading: loadingIndicatorHealthStatus } =
-    useGetIndicatorHealthStatusQuery({
+  const apolloAdminClient = useApolloAdminClient();
+  const { data, loading: loadingIndicatorHealthStatus } = useQuery(
+    GetIndicatorHealthStatusDocument,
+    {
+      client: apolloAdminClient,
       variables: {
         indicatorId: indicatorId as HealthIndicatorId,
       },
       fetchPolicy: 'network-only',
-    });
+    },
+  );
 
   if (loadingIndicatorHealthStatus) {
     return <SettingsSkeletonLoader />;
   }
 
   return (
-    <SubMenuTopBarContainer
+    <SettingsPageLayout
       links={[
         {
           children: t`Other`,
           href: getSettingsPath(SettingsPath.AdminPanel),
         },
         {
-          children: t`Admin Panel`,
-          href: getSettingsPath(SettingsPath.AdminPanel),
-        },
-        {
-          children: t`Health Status`,
+          children: t`Admin Panel - Health`,
           href: getSettingsPath(SettingsPath.AdminPanelHealthStatus),
         },
         { children: `${data?.getIndicatorHealthStatus?.label}` },
@@ -61,7 +64,7 @@ export const SettingsAdminIndicatorHealthStatus = () => {
         <SettingsAdminIndicatorHealthContext.Provider
           value={{
             indicatorHealth: {
-              id: data?.getIndicatorHealthStatus?.id ?? '',
+              id: data?.getIndicatorHealthStatus?.id ?? HealthIndicatorId.app,
               label: data?.getIndicatorHealthStatus?.label ?? '',
               description: data?.getIndicatorHealthStatus?.description ?? '',
               errorMessage: data?.getIndicatorHealthStatus?.errorMessage,
@@ -73,29 +76,31 @@ export const SettingsAdminIndicatorHealthStatus = () => {
             },
           }}
         >
-          <Section>
+          <Section.Root>
             <StyledTitleContainer>
-              <H3Title title={data?.getIndicatorHealthStatus?.label} />
+              <Heading level={3} size="lg">
+                {data?.getIndicatorHealthStatus?.label}
+              </Heading>
               {data?.getIndicatorHealthStatus?.status && (
                 <SettingsAdminHealthStatusRightContainer
                   status={data?.getIndicatorHealthStatus.status}
                 />
               )}
             </StyledTitleContainer>
-          </Section>
-          <Section>
+          </Section.Root>
+          <Section.Root>
             {data?.getIndicatorHealthStatus?.id !== HealthIndicatorId.worker &&
               data?.getIndicatorHealthStatus?.id !==
                 HealthIndicatorId.connectedAccount && (
-                <H2Title
+                <Section.Header
                   title={t`Status`}
                   description={data?.getIndicatorHealthStatus?.description}
                 />
               )}
             <SettingsAdminIndicatorHealthStatusContent />
-          </Section>
+          </Section.Root>
         </SettingsAdminIndicatorHealthContext.Provider>
       </SettingsPageContainer>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

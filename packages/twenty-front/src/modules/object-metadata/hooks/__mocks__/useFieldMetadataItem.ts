@@ -1,71 +1,15 @@
 import { gql } from '@apollo/client';
-import { FieldMetadataType, PermissionsOnAllObjectRecords } from '~/generated/graphql';
+import {
+  DeleteOneFieldMetadataItemDocument,
+  FieldMetadataType,
+} from '~/generated-metadata/graphql';
 
 export const FIELD_METADATA_ID = '2c43466a-fe9e-4005-8d08-c5836067aa6c';
 export const FIELD_RELATION_METADATA_ID =
   '4da0302d-358a-45cd-9973-9f92723ed3c1';
 
 export const queries = {
-  deleteMetadataField: gql`
-    mutation DeleteOneFieldMetadataItem($idToDelete: UUID!) {
-      deleteOneField(input: { id: $idToDelete }) {
-        id
-        type
-        name
-        label
-        description
-        icon
-        isCustom
-        isActive
-        isNullable
-        createdAt
-        updatedAt
-        settings
-      }
-    }
-  `,
-  findManyViewsQuery: gql`
-    query FindManyViews(
-      $filter: ViewFilterInput
-      $orderBy: [ViewOrderByInput]
-      $lastCursor: String
-      $limit: Int
-    ) {
-      views(
-        filter: $filter
-        orderBy: $orderBy
-        first: $limit
-        after: $lastCursor
-      ) {
-        edges {
-          node {
-            __typename
-            id
-            viewGroups {
-              edges {
-                node {
-                  __typename
-                  fieldMetadataId
-                  fieldValue
-                  id
-                  isVisible
-                  position
-                }
-              }
-            }
-          }
-          cursor
-        }
-        pageInfo {
-          hasNextPage
-          hasPreviousPage
-          startCursor
-          endCursor
-        }
-        totalCount
-      }
-    }
-  `,
+  deleteMetadataField: DeleteOneFieldMetadataItemDocument,
   activateMetadataField: gql`
     mutation UpdateOneFieldMetadataItem(
       $idToUpdate: UUID!
@@ -78,13 +22,17 @@ export const queries = {
         label
         description
         icon
-        isCustom
         isActive
+        isUIEditable
         isNullable
         createdAt
         updatedAt
         settings
         isLabelSyncedWithName
+        applicationId
+        object {
+          id
+        }
       }
     }
   `,
@@ -97,8 +45,9 @@ export const queries = {
         label
         description
         icon
-        isCustom
         isActive
+        isUIEditable
+        isUnique
         isNullable
         createdAt
         updatedAt
@@ -106,100 +55,11 @@ export const queries = {
         defaultValue
         options
         isLabelSyncedWithName
-      }
-    }
-  `,
-  getCurrentUser: gql`
-    query GetCurrentUser {
-      currentUser {
-        ...UserQueryFragment
-      }
-    }
-
-    fragment UserQueryFragment on User {
-      id
-      firstName
-      lastName
-      email
-      canAccessFullAdminPanel
-      canImpersonate
-      supportUserHash
-      onboardingStatus
-      workspaceMember {
-        ...WorkspaceMemberQueryFragment
-      }
-      workspaceMembers {
-        ...WorkspaceMemberQueryFragment
-      }
-      currentUserWorkspace {
-        settingsPermissions
-        objectRecordsPermissions
-      }
-      currentWorkspace {
-        id
-        displayName
-        logo
-        inviteHash
-        allowImpersonation
-        activationStatus
-        isPublicInviteLinkEnabled
-        isGoogleAuthEnabled
-        isMicrosoftAuthEnabled
-        isPasswordAuthEnabled
-        subdomain
-        hasValidEnterpriseKey
-        customDomain
-        workspaceUrls {
-          subdomainUrl
-          customUrl
-        }
-        featureFlags {
+        applicationId
+        object {
           id
-          key
-          value
-          workspaceId
-        }
-        metadataVersion
-        currentBillingSubscription {
-          id
-          status
-          interval
-        }
-        billingSubscriptions {
-          id
-          status
-        }
-        workspaceMembersCount
-      }
-      workspaces {
-        workspace {
-          id
-          logo
-          displayName
-          subdomain
-          customDomain
-          workspaceUrls {
-            subdomainUrl
-            customUrl
-          }
         }
       }
-      userVars
-    }
-
-    fragment WorkspaceMemberQueryFragment on WorkspaceMember {
-      id
-      name {
-        firstName
-        lastName
-      }
-      colorScheme
-      avatarUrl
-      locale
-      userEmail
-      timeZone
-      dateFormat
-      timeFormat
     }
   `,
 };
@@ -224,6 +84,7 @@ export const variables = {
         options: undefined,
         settings: undefined,
         isLabelSyncedWithName: true,
+        isUnique: undefined,
         objectMetadataId,
         type: 'TEXT',
       },
@@ -242,12 +103,12 @@ const defaultResponseData = {
   label: 'label',
   description: 'description',
   icon: 'icon',
-  isCustom: false,
   isActive: true,
   isNullable: false,
   createdAt: '1977-09-28T13:56:55.157Z',
   updatedAt: '1996-10-10T08:27:57.117Z',
   settings: undefined,
+  applicationId: null,
 };
 
 const fieldRelationResponseData = {
@@ -289,13 +150,7 @@ export const responseData = {
       },
       workspaceMembers: [],
       currentUserWorkspace: {
-        settingsPermissions: ['DATA_MODEL'],
-        objectRecordsPermissions: [
-          PermissionsOnAllObjectRecords.READ_ALL_OBJECT_RECORDS,
-          PermissionsOnAllObjectRecords.UPDATE_ALL_OBJECT_RECORDS,
-          PermissionsOnAllObjectRecords.SOFT_DELETE_ALL_OBJECT_RECORDS,
-          PermissionsOnAllObjectRecords.DESTROY_ALL_OBJECT_RECORDS,
-        ],
+        permissionFlags: ['DATA_MODEL'],
       },
       currentWorkspace: {
         id: 'test-workspace-id',
@@ -305,7 +160,9 @@ export const responseData = {
         allowImpersonation: false,
         activationStatus: 'active',
         isPublicInviteLinkEnabled: false,
-        hasValidEnterpriseKey: false,
+        hasValidSignedEnterpriseKey: false,
+        hasValidEnterpriseValidityToken: false,
+        isTrialAvailable: true,
         isGoogleAuthEnabled: true,
         isMicrosoftAuthEnabled: false,
         isPasswordAuthEnabled: true,
@@ -319,7 +176,7 @@ export const responseData = {
         metadataVersion: 1,
         currentBillingSubscription: null,
         workspaceMembersCount: 1,
-        defaultRole:  {
+        defaultRole: {
           id: 'default-role-id',
           label: 'Default Role',
           description: 'Default Role Description',
@@ -329,7 +186,7 @@ export const responseData = {
           canUpdateAllObjectRecords: true,
           canSoftDeleteAllObjectRecords: true,
           canDestroyAllObjectRecords: true,
-        }
+        },
       },
       currentBillingSubscription: null,
       billingSubscriptions: [],

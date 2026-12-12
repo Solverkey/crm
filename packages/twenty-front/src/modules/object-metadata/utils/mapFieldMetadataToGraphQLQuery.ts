@@ -1,28 +1,34 @@
 import { mapObjectMetadataToGraphQLQuery } from '@/object-metadata/utils/mapObjectMetadataToGraphQLQuery';
-import { isUndefined } from '@sniptt/guards';
+
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { getObjectPermissionsForObject } from '@/object-metadata/utils/getObjectPermissionsForObject';
 import {
   FieldMetadataType,
-  ObjectPermission,
+  type ObjectRecordsPermissions,
+  type RecordGqlFields,
   RelationType,
-} from '~/generated-metadata/graphql';
-
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { getObjectPermissionsForObject } from '@/object-metadata/utils/getObjectPermissionsForObject';
-import { RecordGqlFields } from '@/object-record/graphql/types/RecordGqlFields';
+} from 'twenty-shared/types';
 import { isNonCompositeField } from '@/object-record/object-filter-dropdown/utils/isNonCompositeField';
-import { isDefined } from 'twenty-shared/utils';
-import { FieldMetadataItem } from '../types/FieldMetadataItem';
+import {
+  canAccessThroughAllRecordsOrRlsPermission,
+  computeMorphRelationGqlFieldName,
+  computeRelationGqlFieldJoinColumnName,
+  isDefined,
+} from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 type MapFieldMetadataToGraphQLQueryArgs = {
-  objectMetadataItems: ObjectMetadataItem[];
+  objectMetadataItems: EnrichedObjectMetadataItem[];
   gqlField: string;
   fieldMetadata: Pick<
     FieldMetadataItem,
-    'name' | 'type' | 'relation' | 'settings'
+    'name' | 'type' | 'relation' | 'morphRelations' | 'settings'
   >;
   relationRecordGqlFields?: RecordGqlFields;
+  relationConnectionGqlFieldNames?: string[];
   computeReferences?: boolean;
-  objectPermissionsByObjectMetadataId: Record<string, ObjectPermission>;
+  objectPermissionsByObjectMetadataId: Record<string, ObjectRecordsPermissions>;
 };
 // TODO: change ObjectMetadataItems mock before refactoring with relation computed field
 export const mapFieldMetadataToGraphQLQuery = ({
@@ -30,6 +36,7 @@ export const mapFieldMetadataToGraphQLQuery = ({
   gqlField,
   fieldMetadata,
   relationRecordGqlFields,
+  relationConnectionGqlFieldNames = [],
   computeReferences = false,
   objectPermissionsByObjectMetadataId,
 }: MapFieldMetadataToGraphQLQueryArgs): string => {
@@ -37,13 +44,106 @@ export const mapFieldMetadataToGraphQLQuery = ({
 
   const fieldIsNonCompositeField = isNonCompositeField(fieldType);
 
-  const objectPermission = getObjectPermissionsForObject(
-    objectPermissionsByObjectMetadataId,
-    fieldMetadata.relation?.targetObjectMetadata.id,
-  );
-
   if (fieldIsNonCompositeField) {
     return gqlField;
+  }
+
+  // We could factorize morph relation fields mapping to be passing through the RELATION handler too as now they share
+  // the same name and join column name logic
+  if (
+    fieldType === FieldMetadataType.MORPH_RELATION &&
+    (fieldMetadata.settings?.relationType === RelationType.ONE_TO_MANY ||
+      fieldMetadata.settings?.relationType === RelationType.MANY_TO_ONE)
+  ) {
+    let gqlMorphField = '';
+    for (const morphRelation of fieldMetadata.morphRelations ?? []) {
+      const relationFieldName = computeMorphRelationGqlFieldName({
+        fieldName: fieldMetadata.name,
+        relationType: fieldMetadata.settings?.relationType,
+        targetObjectMetadataNameSingular:
+          morphRelation.targetObjectMetadata.nameSingular,
+        targetObjectMetadataNamePlural:
+          morphRelation.targetObjectMetadata.namePlural,
+      });
+      const relationMetadataItem = objectMetadataItems.find(
+        (objectMetadataItem) =>
+          objectMetadataItem.id === morphRelation.targetObjectMetadata.id,
+      );
+
+      if (!isDefined(relationMetadataItem)) {
+        continue;
+      }
+
+      if (
+        isDefined(objectPermissionsByObjectMetadataId) &&
+        isDefined(relationMetadataItem.id)
+      ) {
+        if (!isDefined(morphRelation.targetObjectMetadata.id)) {
+          throw new Error(
+            doNotTranslate(
+              `Target object metadata id not found with field metadata ${fieldMetadata.name}`,
+            ),
+          );
+        }
+
+        const objectPermission = getObjectPermissionsForObject(
+          objectPermissionsByObjectMetadataId,
+          morphRelation.targetObjectMetadata.id,
+        );
+
+        if (
+          !canAccessThroughAllRecordsOrRlsPermission({
+            objectRecordsPermissions: objectPermission,
+            operationType: 'read',
+          })
+        ) {
+          continue;
+        }
+      }
+
+      if (fieldMetadata.settings?.relationType === RelationType.ONE_TO_MANY) {
+        if (gqlField !== relationFieldName) {
+          continue;
+        }
+
+        gqlMorphField += doNotTranslate(`${relationFieldName}
+{
+  edges {
+    node ${mapObjectMetadataToGraphQLQuery({
+      objectMetadataItems,
+      objectMetadataItem: relationMetadataItem,
+      recordGqlFields: relationRecordGqlFields,
+      computeReferences,
+      isRootLevel: false,
+      objectPermissionsByObjectMetadataId,
+    })}
+  }
+}`);
+      }
+
+      if (fieldMetadata.settings?.relationType === RelationType.MANY_TO_ONE) {
+        if (gqlField === `${relationFieldName}Id`) {
+          gqlMorphField += `${gqlField}
+    `;
+          continue;
+        }
+
+        if (gqlField !== relationFieldName) {
+          continue;
+        }
+
+        gqlMorphField += `${relationFieldName}
+${mapObjectMetadataToGraphQLQuery({
+  objectMetadataItems,
+  objectMetadataItem: relationMetadataItem,
+  recordGqlFields: relationRecordGqlFields,
+  computeReferences,
+  isRootLevel: false,
+  objectPermissionsByObjectMetadataId,
+})}`;
+      }
+    }
+    return `${gqlMorphField}`;
   }
 
   if (
@@ -56,7 +156,7 @@ export const mapFieldMetadataToGraphQLQuery = ({
         fieldMetadata.relation?.targetObjectMetadata.id,
     );
 
-    if (isUndefined(relationMetadataItem)) {
+    if (!isDefined(relationMetadataItem)) {
       return '';
     }
 
@@ -64,12 +164,33 @@ export const mapFieldMetadataToGraphQLQuery = ({
       isDefined(objectPermissionsByObjectMetadataId) &&
       isDefined(relationMetadataItem.id)
     ) {
-      if (!objectPermission.canReadObjectRecords) {
+      if (!isDefined(fieldMetadata.relation?.targetObjectMetadata.id)) {
+        throw new Error(
+          doNotTranslate(
+            `Target object metadata id not found with field metadata ${fieldMetadata.name}`,
+          ),
+        );
+      }
+
+      const objectPermission = getObjectPermissionsForObject(
+        objectPermissionsByObjectMetadataId,
+        fieldMetadata.relation?.targetObjectMetadata.id,
+      );
+
+      if (
+        !canAccessThroughAllRecordsOrRlsPermission({
+          objectRecordsPermissions: objectPermission,
+          operationType: 'read',
+        })
+      ) {
         return '';
       }
     }
 
-    if (gqlField === fieldMetadata.settings?.joinColumnName) {
+    if (
+      gqlField ===
+      computeRelationGqlFieldJoinColumnName({ name: fieldMetadata.name })
+    ) {
       return `${gqlField}`;
     }
 
@@ -94,7 +215,7 @@ ${mapObjectMetadataToGraphQLQuery({
         fieldMetadata.relation?.targetObjectMetadata.id,
     );
 
-    if (isUndefined(relationMetadataItem)) {
+    if (!isDefined(relationMetadataItem)) {
       return '';
     }
 
@@ -102,14 +223,36 @@ ${mapObjectMetadataToGraphQLQuery({
       isDefined(objectPermissionsByObjectMetadataId) &&
       isDefined(relationMetadataItem.id)
     ) {
-      if (!objectPermission.canReadObjectRecords) {
+      if (!isDefined(fieldMetadata.relation?.targetObjectMetadata.id)) {
+        throw new Error(
+          doNotTranslate(
+            `Target object metadata id not found with field metadata ${fieldMetadata.name}`,
+          ),
+        );
+      }
+
+      const objectPermission = getObjectPermissionsForObject(
+        objectPermissionsByObjectMetadataId,
+        fieldMetadata.relation?.targetObjectMetadata.id,
+      );
+
+      if (
+        !canAccessThroughAllRecordsOrRlsPermission({
+          objectRecordsPermissions: objectPermission,
+          operationType: 'read',
+        })
+      ) {
         return '';
       }
     }
 
-    return `${gqlField}
+    const connectionFieldsSelection = relationConnectionGqlFieldNames
+      .map((connectionGqlFieldName) => `${connectionGqlFieldName}\n  `)
+      .join('');
+
+    return doNotTranslate(`${gqlField}
 {
-  edges {
+  ${connectionFieldsSelection}edges {
     node ${mapObjectMetadataToGraphQLQuery({
       objectMetadataItems,
       objectMetadataItem: relationMetadataItem,
@@ -119,37 +262,40 @@ ${mapObjectMetadataToGraphQLQuery({
       objectPermissionsByObjectMetadataId,
     })}
   }
-}`;
+}`);
   }
 
   if (fieldType === FieldMetadataType.LINKS) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
   primaryLinkUrl
   primaryLinkLabel
-  secondaryLinks
-}`;
+  secondaryLinks {
+    label
+    url
+  }
+}`);
   }
 
   if (fieldType === FieldMetadataType.CURRENCY) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
   amountMicros
   currencyCode
 }
-    `;
+    `);
   }
 
   if (fieldType === FieldMetadataType.FULL_NAME) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
   firstName
   lastName
-}`;
+}`);
   }
 
   if (fieldType === FieldMetadataType.ADDRESS) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
   addressStreet1
   addressStreet2
@@ -159,43 +305,67 @@ ${mapObjectMetadataToGraphQLQuery({
   addressPostcode
   addressLat
   addressLng
-}`;
+}`);
   }
 
   if (fieldType === FieldMetadataType.ACTOR) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
     source
     workspaceMemberId
     name
-    context
-}`;
+    context {
+      provider
+      applicationId
+    }
+}`);
   }
 
   if (fieldType === FieldMetadataType.EMAILS) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
 {
   primaryEmail
   additionalEmails
-}`;
+}`);
   }
 
   if (fieldType === FieldMetadataType.PHONES) {
-    return `${gqlField}
+    return doNotTranslate(`${gqlField}
     {
       primaryPhoneNumber
       primaryPhoneCountryCode
       primaryPhoneCallingCode
-      additionalPhones
-    }`;
+      additionalPhones {
+        number
+        callingCode
+        countryCode
+      }
+    }`);
   }
 
-  if (fieldType === FieldMetadataType.RICH_TEXT_V2) {
-    return `${gqlField}
+  if (fieldType === FieldMetadataType.FILES) {
+    return doNotTranslate(`${gqlField}
+    {
+      fileId
+      label
+      extension
+      url
+    }`);
+  }
+
+  if (fieldType === FieldMetadataType.RICH_TEXT) {
+    return doNotTranslate(`${gqlField}
 {
   blocknote
   markdown
-}`;
+  tiptap
+  files {
+    fileId
+    label
+    extension
+    url
+  }
+}`);
   }
 
   return '';

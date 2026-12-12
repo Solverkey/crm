@@ -1,27 +1,18 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { z } from 'zod';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { useGetIsMetadataItemCustom } from '@/object-metadata/hooks/useGetIsMetadataItemCustom';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type SettingsDataModelFieldIconLabelFormValues } from '@/settings/data-model/types/SettingsDataModelFieldIconLabelFormValues';
 import { fieldMetadataItemSchema } from '@/object-metadata/validation-schemas/fieldMetadataItemSchema';
-import { AdvancedSettingsContentWrapperWithDot } from '@/settings/components/AdvancedSettingsContentWrapperWithDot';
-import { AdvancedSettingsWrapper } from '@/settings/components/AdvancedSettingsWrapper';
-import { SettingsOptionCardContentToggle } from '@/settings/components/SettingsOptions/SettingsOptionCardContentToggle';
-import { DATABASE_IDENTIFIER_MAXIMUM_LENGTH } from '@/settings/data-model/constants/DatabaseIdentifierMaximumLength';
-import { getErrorMessageFromError } from '@/settings/data-model/fields/forms/utils/errorMessages';
+import { isCustomNonRelationField } from '@/settings/data-model/fields/forms/utils/isCustomNonRelationField';
+import { getErrorMessageFromError } from '@/object-metadata/utils/metadataLabelErrorMessages';
 import { IconPicker } from '@/ui/input/components/IconPicker';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { useTheme } from '@emotion/react';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
 import { useLingui } from '@lingui/react/macro';
 import { isDefined } from 'twenty-shared/utils';
-import { computeMetadataNameFromLabel } from '~/pages/settings/data-model/utils/compute-metadata-name-from-label.utils';
-import {
-  AppTooltip,
-  IconInfoCircle,
-  IconRefresh,
-  TooltipDelay,
-} from 'twenty-ui/display';
-import { Card } from 'twenty-ui/layout';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { computeMetadataNameFromLabel } from '@/object-metadata/utils/computeMetadataNameFromLabel';
 
 export const settingsDataModelFieldIconLabelFormSchema = (
   existingOtherLabels: string[] = [],
@@ -41,46 +32,25 @@ export const settingsDataModelFieldIconLabelFormSchema = (
     );
 };
 
-type SettingsDataModelFieldIconLabelFormValues = z.infer<
-  ReturnType<typeof settingsDataModelFieldIconLabelFormSchema>
->;
-
 const StyledInputsContainer = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing(2)};
-  margin-bottom: ${({ theme }) => theme.spacing(1)};
-  width: 100%;
-`;
-
-const StyledAdvancedSettingsSectionInputWrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(4)};
-  width: 100%;
-  flex: 1;
-`;
-
-const StyledAdvancedSettingsOuterContainer = styled.div`
-  padding-top: ${({ theme }) => theme.spacing(4)};
-`;
-
-const StyledAdvancedSettingsContainer = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing(2)};
-  position: relative;
+  gap: ${themeCssVariables.spacing[2]};
+  margin-bottom: ${themeCssVariables.spacing[1]};
   width: 100%;
 `;
 
 type SettingsDataModelFieldIconLabelFormProps = {
   fieldMetadataItem?: FieldMetadataItem;
   maxLength?: number;
-  canToggleSyncLabelWithName?: boolean;
+  isCreationMode?: boolean;
+  readonly?: boolean;
 };
 
 export const SettingsDataModelFieldIconLabelForm = ({
-  canToggleSyncLabelWithName = true,
+  isCreationMode = false,
   fieldMetadataItem,
   maxLength,
+  readonly = false,
 }: SettingsDataModelFieldIconLabelFormProps) => {
   const {
     control,
@@ -90,20 +60,20 @@ export const SettingsDataModelFieldIconLabelForm = ({
     trigger,
   } = useFormContext<SettingsDataModelFieldIconLabelFormValues>();
 
-  const theme = useTheme();
-
   const { t } = useLingui();
+
+  const getIsMetadataItemCustom = useGetIsMetadataItemCustom();
+
+  const isCustomField =
+    isDefined(fieldMetadataItem) && getIsMetadataItemCustom(fieldMetadataItem);
+
+  const labelTextInputId = `${fieldMetadataItem?.id}-label`;
 
   const isLabelSyncedWithName =
     watch('isLabelSyncedWithName') ??
     (isDefined(fieldMetadataItem)
       ? fieldMetadataItem.isLabelSyncedWithName
       : true);
-  const label = watch('label');
-
-  const apiNameTooltipText = isLabelSyncedWithName
-    ? t`Deactivate "Synchronize Objects Labels and API Names" to set a custom API name`
-    : t`Input must be in camel case and cannot start with a number`;
 
   const fillNameFromLabel = (label: string) => {
     isDefined(label) &&
@@ -111,6 +81,17 @@ export const SettingsDataModelFieldIconLabelForm = ({
         shouldDirty: true,
       });
   };
+
+  const isCustomButNotRelationField = isCustomNonRelationField({
+    isCustomField,
+    fieldType: fieldMetadataItem?.type,
+  });
+
+  const isLabelEditEnabled =
+    isCreationMode ||
+    (!isCreationMode &&
+      ((isDefined(fieldMetadataItem) && !isCustomField) ||
+        isCustomButNotRelationField));
 
   return (
     <>
@@ -121,9 +102,10 @@ export const SettingsDataModelFieldIconLabelForm = ({
           defaultValue={fieldMetadataItem?.icon ?? 'IconUsers'}
           render={({ field: { onChange, value } }) => (
             <IconPicker
-              selectedIconKey={value ?? ''}
+              selectedIconKey={value ?? 'IconUsers'}
               onChange={({ iconKey }) => onChange(iconKey)}
-              variant="primary"
+              variant="outline"
+              disabled={readonly}
             />
           )}
         />
@@ -132,111 +114,28 @@ export const SettingsDataModelFieldIconLabelForm = ({
           control={control}
           defaultValue={fieldMetadataItem?.label}
           render={({ field: { onChange, value } }) => (
-            <TextInput
+            <SettingsTextInput
+              instanceId={labelTextInputId}
               placeholder={t`Employees`}
               value={value}
+              disabled={!isLabelEditEnabled || readonly}
               onChange={(value) => {
                 onChange(value);
                 trigger('label');
-                if (isLabelSyncedWithName === true) {
+                if (
+                  isCreationMode ||
+                  (isLabelSyncedWithName === true && isCustomField)
+                ) {
                   fillNameFromLabel(value);
                 }
               }}
               error={getErrorMessageFromError(errors.label?.message)}
-              disabled={
-                isLabelSyncedWithName === true &&
-                fieldMetadataItem &&
-                !fieldMetadataItem?.isCustom
-              }
               maxLength={maxLength}
               fullWidth
             />
           )}
         />
       </StyledInputsContainer>
-      {canToggleSyncLabelWithName && (
-        <AdvancedSettingsWrapper hideDot>
-          <StyledAdvancedSettingsOuterContainer>
-            <StyledAdvancedSettingsContainer>
-              <StyledAdvancedSettingsSectionInputWrapper>
-                <StyledInputsContainer>
-                  <Controller
-                    name="name"
-                    control={control}
-                    defaultValue={fieldMetadataItem?.name}
-                    render={({ field: { onChange, value } }) => (
-                      <>
-                        <TextInput
-                          label={t`API Name`}
-                          placeholder={t`employees`}
-                          value={value}
-                          onChange={onChange}
-                          disabled={
-                            (isLabelSyncedWithName ?? false) ||
-                            !fieldMetadataItem?.isCustom
-                          }
-                          fullWidth
-                          maxLength={DATABASE_IDENTIFIER_MAXIMUM_LENGTH}
-                          RightIcon={() =>
-                            apiNameTooltipText && (
-                              <>
-                                <IconInfoCircle
-                                  id="info-circle-id-name"
-                                  size={theme.icon.size.md}
-                                  color={theme.font.color.tertiary}
-                                  style={{ outline: 'none' }}
-                                />
-                                <AppTooltip
-                                  anchorSelect="#info-circle-id-name"
-                                  content={apiNameTooltipText}
-                                  offset={5}
-                                  noArrow
-                                  place="bottom"
-                                  positionStrategy="fixed"
-                                  delay={TooltipDelay.shortDelay}
-                                />
-                              </>
-                            )
-                          }
-                        />
-                      </>
-                    )}
-                  />
-                </StyledInputsContainer>
-                <Controller
-                  name="isLabelSyncedWithName"
-                  control={control}
-                  defaultValue={
-                    fieldMetadataItem?.isLabelSyncedWithName ?? true
-                  }
-                  render={({ field: { onChange, value } }) => (
-                    <AdvancedSettingsContentWrapperWithDot
-                      hideDot={false}
-                      dotPosition="centered"
-                    >
-                      <Card rounded>
-                        <SettingsOptionCardContentToggle
-                          Icon={IconRefresh}
-                          title={t`Synchronize Field Label and API Name`}
-                          description={t`Should changing a field's label also change the API name?`}
-                          checked={value ?? true}
-                          advancedMode
-                          onChange={(value) => {
-                            onChange(value);
-                            if (value === true) {
-                              fillNameFromLabel(label);
-                            }
-                          }}
-                        />
-                      </Card>
-                    </AdvancedSettingsContentWrapperWithDot>
-                  )}
-                />
-              </StyledAdvancedSettingsSectionInputWrapper>
-            </StyledAdvancedSettingsContainer>
-          </StyledAdvancedSettingsOuterContainer>
-        </AdvancedSettingsWrapper>
-      )}
     </>
   );
 };

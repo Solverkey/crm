@@ -1,4 +1,4 @@
-import { RecordGqlOperationFilter } from '@/object-record/graphql/types/RecordGqlOperationFilter';
+import { type RecordGqlOperationFilter } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 export const makeAndFilterVariables = (
@@ -6,7 +6,9 @@ export const makeAndFilterVariables = (
 ): RecordGqlOperationFilter | undefined => {
   const definedFilters = filters.filter(isDefined);
 
-  if (!definedFilters.length) return undefined;
+  if (!definedFilters.length) {
+    return undefined;
+  }
 
   return definedFilters.length === 1
     ? definedFilters[0]

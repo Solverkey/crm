@@ -1,35 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 
-import { Repository } from 'typeorm';
 import { v4 } from 'uuid';
+import { EntityManager } from 'typeorm';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { WorkspaceEntityManager } from 'src/engine/twenty-orm/entity-manager/workspace-entity-manager';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
 import {
+  CalendarChannelSyncStage,
+  CalendarChannelSyncStatus,
   CalendarChannelVisibility,
-  CalendarChannelWorkspaceEntity,
-} from 'src/modules/calendar/common/standard-objects/calendar-channel.workspace-entity';
+} from 'twenty-shared/types';
+import { CalendarChannelEntity } from 'src/engine/metadata-modules/calendar-channel/entities/calendar-channel.entity';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 
 export type CreateCalendarChannelInput = {
   workspaceId: string;
   connectedAccountId: string;
   handle: string;
   calendarVisibility?: CalendarChannelVisibility;
-  manager: WorkspaceEntityManager;
+  skipMessageChannelConfiguration?: boolean;
+  transactionManager: EntityManager;
 };
 
 @Injectable()
 export class CreateCalendarChannelService {
-  constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
-  ) {}
+  constructor(private readonly workspaceOrmManager: WorkspaceOrmManager) {}
 
   async createCalendarChannel(
     input: CreateCalendarChannelInput,
@@ -39,47 +33,30 @@ export class CreateCalendarChannelService {
       connectedAccountId,
       handle,
       calendarVisibility,
-      manager,
+      skipMessageChannelConfiguration,
+      transactionManager,
     } = input;
 
-    const calendarChannelRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<CalendarChannelWorkspaceEntity>(
-        workspaceId,
-        'calendarChannel',
-      );
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    const newCalendarChannel = await calendarChannelRepository.save(
-      {
-        id: v4(),
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const newCalendarChannelId = v4();
+
+      await transactionManager.getRepository(CalendarChannelEntity).save({
+        id: newCalendarChannelId,
         connectedAccountId,
         handle,
-        visibility:
-          calendarVisibility || CalendarChannelVisibility.SHARE_EVERYTHING,
-      },
-      {},
-      manager,
-    );
+        visibility: calendarVisibility || CalendarChannelVisibility.METADATA,
+        syncStatus: skipMessageChannelConfiguration
+          ? CalendarChannelSyncStatus.ONGOING
+          : CalendarChannelSyncStatus.NOT_SYNCED,
+        syncStage: skipMessageChannelConfiguration
+          ? CalendarChannelSyncStage.CALENDAR_EVENT_LIST_FETCH_PENDING
+          : CalendarChannelSyncStage.PENDING_CONFIGURATION,
+        workspaceId,
+      } as CalendarChannelEntity);
 
-    const calendarChannelMetadata =
-      await this.objectMetadataRepository.findOneOrFail({
-        where: { nameSingular: 'calendarChannel', workspaceId },
-      });
-
-    this.workspaceEventEmitter.emitDatabaseBatchEvent({
-      objectMetadataNameSingular: 'calendarChannel',
-      action: DatabaseEventAction.CREATED,
-      events: [
-        {
-          recordId: newCalendarChannel.id,
-          objectMetadata: calendarChannelMetadata,
-          properties: {
-            after: newCalendarChannel,
-          },
-        },
-      ],
-      workspaceId,
-    });
-
-    return newCalendarChannel.id;
+      return newCalendarChannelId;
+    }, authContext);
   }
 }

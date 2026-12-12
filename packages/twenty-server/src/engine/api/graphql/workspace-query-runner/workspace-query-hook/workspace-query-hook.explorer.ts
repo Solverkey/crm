@@ -1,27 +1,33 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { DiscoveryService, ModuleRef, createContextId } from '@nestjs/core';
 import { Injector } from '@nestjs/core/injector/injector';
-import { Module } from '@nestjs/core/injector/module';
+import { type Module } from '@nestjs/core/injector/module';
 
-import { ObjectRecord } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
-import { QueryResultFieldValue } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/interfaces/query-result-field-value';
+import { type ObjectRecord } from 'twenty-shared/types';
+import { assertIsDefinedOrThrow } from 'twenty-shared/utils';
+
+import { type QueryResultFieldValue } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/interfaces/query-result-field-value';
 import {
-  WorkspacePostQueryHookInstance,
-  WorkspacePreQueryHookInstance,
+  type WorkspacePostQueryHookInstance,
+  type WorkspacePreQueryHookInstance,
 } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/interfaces/workspace-query-hook.interface';
 
+import { isApiKeyAuthContext } from 'src/engine/core-modules/auth/guards/is-api-key-auth-context.guard';
+import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
+import { STANDARD_ERROR_MESSAGE } from 'src/engine/constants/standard-error-message.constant';
 import {
-  GraphqlQueryRunnerException,
-  GraphqlQueryRunnerExceptionCode,
-} from 'src/engine/api/graphql/graphql-query-runner/errors/graphql-query-runner.exception';
+  CommonQueryRunnerException,
+  CommonQueryRunnerExceptionCode,
+} from 'src/engine/api/common/common-query-runners/errors/common-query-runner.exception';
 import { isQueryResultFieldValueAConnection } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/guards/is-query-result-field-value-a-connection.guard';
 import { isQueryResultFieldValueANestedRecordArray } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/guards/is-query-result-field-value-a-nested-record-array.guard';
 import { isQueryResultFieldValueARecordArray } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/guards/is-query-result-field-value-a-record-array.guard';
 import { isQueryResultFieldValueARecord } from 'src/engine/api/graphql/workspace-query-runner/factories/query-result-getters/guards/is-query-result-field-value-a-record.guard';
-import { WorkspaceQueryHookKey } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/decorators/workspace-query-hook.decorator';
+import { type WorkspaceQueryHookKey } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/decorators/workspace-query-hook.decorator';
 import { WorkspaceQueryHookStorage } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/storage/workspace-query-hook.storage';
 import { WorkspaceQueryHookType } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/types/workspace-query-hook.type';
 import { WorkspaceQueryHookMetadataAccessor } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/workspace-query-hook-metadata.accessor';
+import { WorkspaceNotFoundDefaultError } from 'src/engine/core-modules/workspace/workspace.exception';
 
 @Injectable()
 export class WorkspaceQueryHookExplorer implements OnModuleInit {
@@ -35,8 +41,8 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
     private readonly workspaceQueryHookStorage: WorkspaceQueryHookStorage,
   ) {}
 
-  onModuleInit() {
-    this.explore();
+  async onModuleInit() {
+    await this.explore();
   }
 
   async explore() {
@@ -83,11 +89,15 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
 
   async handlePreHook(
     executeParams: Parameters<WorkspacePreQueryHookInstance['execute']>,
-    instance: object,
+    instance: WorkspacePreQueryHookInstance,
     host: Module,
     isRequestScoped: boolean,
   ): Promise<ReturnType<WorkspacePreQueryHookInstance['execute']>> {
     const methodName = 'execute';
+
+    const workspace = executeParams?.[0].workspace;
+
+    assertIsDefinedOrThrow(workspace, WorkspaceNotFoundDefaultError);
 
     if (isRequestScoped) {
       const contextId = createContextId();
@@ -96,7 +106,7 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
         this.moduleRef.registerRequestByContextId(
           {
             req: {
-              workspaceId: executeParams?.[0].workspace.id,
+              workspaceId: workspace.id,
             },
           },
           contextId,
@@ -110,15 +120,13 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
         contextId,
       );
 
-      // @ts-expect-error legacy noImplicitAny
       return contextInstance[methodName].call(
         contextInstance,
         ...executeParams,
       );
-    } else {
-      // @ts-expect-error legacy noImplicitAny
-      return instance[methodName].call(instance, ...executeParams);
     }
+
+    return instance[methodName].call(instance, ...executeParams);
   }
 
   private transformPayload(payload: QueryResultFieldValue): ObjectRecord[] {
@@ -138,19 +146,24 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
       return [payload];
     }
 
-    throw new GraphqlQueryRunnerException(
+    throw new CommonQueryRunnerException(
       `Unsupported payload type: ${payload}`,
-      GraphqlQueryRunnerExceptionCode.INVALID_POST_HOOK_PAYLOAD,
+      CommonQueryRunnerExceptionCode.INVALID_POST_HOOK_PAYLOAD,
+      { userFriendlyMessage: STANDARD_ERROR_MESSAGE },
     );
   }
 
   async handlePostHook(
     executeParams: Parameters<WorkspacePostQueryHookInstance['execute']>,
-    instance: object,
+    instance: WorkspacePostQueryHookInstance,
     host: Module,
     isRequestScoped: boolean,
   ): Promise<ReturnType<WorkspacePostQueryHookInstance['execute']>> {
     const methodName = 'execute';
+
+    const workspace = executeParams?.[0].workspace;
+
+    assertIsDefinedOrThrow(workspace, WorkspaceNotFoundDefaultError);
 
     const transformedPayload = this.transformPayload(executeParams[2]);
 
@@ -158,14 +171,24 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
       const contextId = createContextId();
 
       if (this.moduleRef.registerRequestByContextId) {
+        const authContext = executeParams[0];
+
         this.moduleRef.registerRequestByContextId(
           {
             req: {
-              workspaceId: executeParams?.[0].workspace.id,
-              userWorkspaceId: executeParams?.[0].userWorkspaceId,
-              apiKey: executeParams?.[0].apiKey,
-              workspaceMemberId: executeParams?.[0].workspaceMemberId,
-              user: executeParams?.[0].user,
+              workspaceId: workspace.id,
+              userWorkspaceId: isUserAuthContext(authContext)
+                ? authContext.userWorkspaceId
+                : undefined,
+              apiKey: isApiKeyAuthContext(authContext)
+                ? authContext.apiKey
+                : undefined,
+              workspaceMemberId: isUserAuthContext(authContext)
+                ? authContext.workspaceMemberId
+                : undefined,
+              user: isUserAuthContext(authContext)
+                ? authContext.user
+                : undefined,
             },
           },
           contextId,
@@ -179,22 +202,20 @@ export class WorkspaceQueryHookExplorer implements OnModuleInit {
         contextId,
       );
 
-      // @ts-expect-error legacy noImplicitAny
       return contextInstance[methodName].call(
         contextInstance,
         executeParams[0],
         executeParams[1],
         transformedPayload,
       );
-    } else {
-      // @ts-expect-error legacy noImplicitAny
-      return instance[methodName].call(
-        instance,
-        executeParams[0],
-        executeParams[1],
-        transformedPayload,
-      );
     }
+
+    return instance[methodName].call(
+      instance,
+      executeParams[0],
+      executeParams[1],
+      transformedPayload,
+    );
   }
 
   private registerWorkspaceQueryHook(

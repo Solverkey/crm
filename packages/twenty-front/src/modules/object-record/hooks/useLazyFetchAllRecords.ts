@@ -1,7 +1,8 @@
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { DEFAULT_QUERY_PAGE_SIZE } from '@/object-record/constants/DefaultQueryPageSize';
-import { UseFindManyRecordsParams } from '@/object-record/hooks/useFetchMoreRecordsWithPagination';
+import { type UseFindManyRecordsParams } from '@/object-record/hooks/useFetchMoreRecordsWithPagination';
 import { useLazyFindManyRecords } from '@/object-record/hooks/useLazyFindManyRecords';
+import { type ObjectRecordQueryProgress } from '@/object-record/types/ObjectRecordQueryProgress';
 import { useCallback, useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 import { sleep } from '~/utils/sleep';
@@ -15,12 +16,6 @@ type UseLazyFetchAllRecordIdsParams<T> = Omit<
   maximumRequests?: number;
 };
 
-type ExportProgress = {
-  exportedRecordCount?: number;
-  totalRecordCount?: number;
-  displayType: 'percentage' | 'number';
-};
-
 export const useLazyFetchAllRecords = <T>({
   objectNameSingular,
   filter,
@@ -29,17 +24,20 @@ export const useLazyFetchAllRecords = <T>({
   delayMs = 0,
   maximumRequests = 100,
   recordGqlFields,
+  fetchPolicy,
 }: UseLazyFetchAllRecordIdsParams<T>) => {
   const [isDownloading, setIsDownloading] = useState(false);
-  const [progress, setProgress] = useState<ExportProgress>({
+  const [progress, setProgress] = useState<ObjectRecordQueryProgress>({
     displayType: 'number',
   });
-  const { fetchMore, findManyRecords } = useLazyFindManyRecords({
+  const { fetchMoreRecordsLazy, findManyRecordsLazy } = useLazyFindManyRecords({
     objectNameSingular,
     filter,
     orderBy,
     limit,
     recordGqlFields,
+    fetchPolicy,
+    shouldToastOnError: false,
   });
 
   const { objectMetadataItem } = useObjectMetadataItem({
@@ -47,87 +45,94 @@ export const useLazyFetchAllRecords = <T>({
   });
 
   const fetchAllRecords = useCallback(async () => {
-    if (!isDefined(findManyRecords)) {
+    if (!isDefined(findManyRecordsLazy)) {
       return [];
     }
     setIsDownloading(true);
 
-    const findManyRecordsDataResult = await findManyRecords();
+    try {
+      const findManyRecordsDataResult = await findManyRecordsLazy();
 
-    const firstQueryResult =
-      findManyRecordsDataResult?.data?.[objectMetadataItem.namePlural];
-
-    const totalCount = firstQueryResult?.totalCount ?? 0;
-
-    const recordsCount = firstQueryResult?.edges.length ?? 0;
-
-    const records = firstQueryResult?.edges?.map((edge) => edge.node) ?? [];
-
-    setProgress({
-      exportedRecordCount: recordsCount,
-      totalRecordCount: totalCount,
-      displayType: totalCount ? 'percentage' : 'number',
-    });
-
-    const remainingCount = totalCount - recordsCount;
-
-    const remainingPages = Math.ceil(remainingCount / limit);
-
-    let lastCursor = firstQueryResult?.pageInfo.endCursor ?? null;
-
-    for (
-      let pageIndex = 0;
-      pageIndex < Math.min(maximumRequests, remainingPages);
-      pageIndex++
-    ) {
-      if (lastCursor === null) {
-        break;
+      if (isDefined(findManyRecordsDataResult.error)) {
+        throw findManyRecordsDataResult.error;
       }
 
-      if (!isDefined(fetchMore)) {
-        break;
-      }
+      const firstQueryResult =
+        findManyRecordsDataResult.data?.[objectMetadataItem.namePlural];
 
-      if (delayMs > 0) {
-        await sleep(delayMs);
-      }
+      const totalCount = firstQueryResult?.totalCount ?? 0;
 
-      const rawResult = await fetchMore({
-        variables: {
-          lastCursor: lastCursor,
-          limit,
-        },
-      });
+      const recordsCount = firstQueryResult?.edges.length ?? 0;
 
-      const fetchMoreResult = rawResult?.data?.[objectMetadataItem.namePlural];
-
-      for (const edge of fetchMoreResult.edges) {
-        records.push(edge.node);
-      }
+      const records = firstQueryResult?.edges?.map((edge) => edge.node) ?? [];
 
       setProgress({
-        exportedRecordCount: records.length,
+        processedRecordCount: recordsCount,
         totalRecordCount: totalCount,
         displayType: totalCount ? 'percentage' : 'number',
       });
 
-      if (fetchMoreResult.pageInfo.hasNextPage === false) {
-        break;
+      const remainingCount = totalCount - recordsCount;
+
+      const remainingPages = Math.ceil(remainingCount / limit);
+
+      let lastCursor = firstQueryResult?.pageInfo.endCursor ?? null;
+
+      for (
+        let pageIndex = 0;
+        pageIndex < Math.min(maximumRequests, remainingPages);
+        pageIndex++
+      ) {
+        if (lastCursor === null) {
+          break;
+        }
+
+        if (!isDefined(fetchMoreRecordsLazy)) {
+          break;
+        }
+
+        if (delayMs > 0) {
+          await sleep(delayMs);
+        }
+
+        const rawResult = await fetchMoreRecordsLazy(limit);
+
+        if (isDefined(rawResult) && 'error' in rawResult) {
+          throw rawResult.error;
+        }
+
+        const fetchMoreResult = rawResult?.data;
+
+        for (const edge of fetchMoreResult?.edges ?? []) {
+          records.push(edge.node);
+        }
+
+        setProgress({
+          processedRecordCount: records.length,
+          totalRecordCount: totalCount,
+          displayType: totalCount ? 'percentage' : 'number',
+        });
+
+        const hasNextPage = fetchMoreResult?.pageInfo.hasNextPage;
+
+        if (isDefined(hasNextPage) && !hasNextPage) {
+          break;
+        }
+
+        lastCursor = fetchMoreResult?.pageInfo.endCursor ?? null;
       }
 
-      lastCursor = fetchMoreResult.pageInfo.endCursor ?? null;
+      return records;
+    } finally {
+      setIsDownloading(false);
+      setProgress({
+        displayType: 'number',
+      });
     }
-
-    setIsDownloading(false);
-    setProgress({
-      displayType: 'number',
-    });
-
-    return records;
   }, [
     delayMs,
-    fetchMore,
-    findManyRecords,
+    fetchMoreRecordsLazy,
+    findManyRecordsLazy,
     objectMetadataItem.namePlural,
     limit,
     maximumRequests,
@@ -137,5 +142,6 @@ export const useLazyFetchAllRecords = <T>({
     progress,
     isDownloading,
     fetchAllRecords,
+    fetchFirstPage: findManyRecordsLazy,
   };
 };

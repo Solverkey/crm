@@ -1,13 +1,16 @@
-import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
-import { isNavigationDrawerExpandedState } from '@/ui/navigation/states/isNavigationDrawerExpanded';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { AnimationControls, motion, TargetAndTransition } from 'framer-motion';
-import { useRecoilValue } from 'recoil';
-
-const StyledAnimatedContainer = styled(motion.span)`
+import { useIsNavigationDrawerContentExpanded } from '@/ui/navigation/navigation-drawer/hooks/useIsNavigationDrawerContentExpanded';
+import { styled } from '@linaria/react';
+import {
+  type AnimationControls,
+  motion,
+  type TargetAndTransition,
+} from 'framer-motion';
+import { useTheme } from 'twenty-ui/theme';
+const StyledAnimatedContainerBase = styled.span`
   display: block;
 `;
+
+const StyledAnimatedContainer = motion.create(StyledAnimatedContainerBase);
 
 export const NavigationDrawerAnimatedCollapseWrapper = ({
   children,
@@ -15,14 +18,7 @@ export const NavigationDrawerAnimatedCollapseWrapper = ({
   children: React.ReactNode;
 }) => {
   const theme = useTheme();
-  const isSettingsPage = useIsSettingsPage();
-  const isNavigationDrawerExpanded = useRecoilValue(
-    isNavigationDrawerExpandedState,
-  );
-
-  if (isSettingsPage) {
-    return children;
-  }
+  const isNavigationDrawerExpanded = useIsNavigationDrawerContentExpanded();
 
   const animate: AnimationControls | TargetAndTransition =
     isNavigationDrawerExpanded
@@ -41,9 +37,12 @@ export const NavigationDrawerAnimatedCollapseWrapper = ({
 
   return (
     <StyledAnimatedContainer
+      inert={!isNavigationDrawerExpanded || undefined}
       initial={false}
       animate={animate}
-      transition={{ duration: theme.animation.duration.normal }}
+      transition={{
+        duration: theme.animation.duration.normal,
+      }}
     >
       {children}
     </StyledAnimatedContainer>

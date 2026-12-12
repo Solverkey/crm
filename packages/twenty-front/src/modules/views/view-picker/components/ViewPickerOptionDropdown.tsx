@@ -1,121 +1,154 @@
-import { useCreateFavorite } from '@/favorites/hooks/useCreateFavorite';
-import { useFavorites } from '@/favorites/hooks/useFavorites';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { ApplicationStackIcon } from '@/applications/components/ApplicationStackIcon';
+import { useCreateManyNavigationMenuItems } from '@/navigation-menu-item/common/hooks/useCreateManyNavigationMenuItems';
+import { useDeleteManyNavigationMenuItems } from '@/navigation-menu-item/common/hooks/useDeleteManyNavigationMenuItems';
+import { getNextUserFavoritePosition } from '@/navigation-menu-item/common/utils/getNextUserFavoritePosition';
+import { useNavigationMenuItemsData } from '@/navigation-menu-item/display/hooks/useNavigationMenuItemsData';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { MenuItemWithOptionDropdown } from '@/ui/navigation/menu-item/components/MenuItemWithOptionDropdown';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { View } from '@/views/types/View';
-import { useDeleteViewFromCurrentState } from '@/views/view-picker/hooks/useDeleteViewFromCurrentState';
-import { useViewPickerMode } from '@/views/view-picker/hooks/useViewPickerMode';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { type View } from '@/views/types/View';
+import { useDestroyViewFromCurrentState } from '@/views/view-picker/hooks/useDestroyViewFromCurrentState';
 import { viewPickerReferenceViewIdComponentState } from '@/views/view-picker/states/viewPickerReferenceViewIdComponentState';
 import { useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { NavigationMenuItemType } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { v4 as uuidv4 } from 'uuid';
 import {
   IconHeart,
+  IconHeartOff,
   IconLock,
   IconPencil,
   IconTrash,
-  useIcons,
-} from 'twenty-ui/display';
-import { MenuItem } from 'twenty-ui/navigation';
+} from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 type ViewPickerOptionDropdownProps = {
   isIndexView: boolean;
-  view: Pick<View, 'id' | 'name' | 'icon' | '__typename'>;
+  isLastView: boolean;
+  view: Pick<
+    View,
+    | 'id'
+    | 'name'
+    | 'icon'
+    | 'isPrivate'
+    | 'createdByUserWorkspaceId'
+    | 'applicationId'
+  >;
   onEdit: (event: React.MouseEvent<HTMLElement>, viewId: string) => void;
   handleViewSelect: (viewId: string) => void;
+  isCurrentView: boolean;
 };
 
 export const ViewPickerOptionDropdown = ({
   isIndexView,
+  isLastView,
   onEdit,
   view,
   handleViewSelect,
+  isCurrentView,
 }: ViewPickerOptionDropdownProps) => {
+  const dropdownId = `view-picker-options-${view.id}`;
+
   const { t } = useLingui();
-  const { closeDropdown } = useDropdown(`view-picker-options-${view.id}`);
   const { getIcon } = useIcons();
-  const [isHovered, setIsHovered] = useState(false);
-  const { deleteViewFromCurrentState } = useDeleteViewFromCurrentState();
-  const setViewPickerReferenceViewId = useSetRecoilComponentStateV2(
+  const { destroyViewFromCurrentState } = useDestroyViewFromCurrentState();
+  const setViewPickerReferenceViewId = useSetAtomComponentState(
     viewPickerReferenceViewIdComponentState,
   );
-  const { setViewPickerMode } = useViewPickerMode();
+  const hasViewsPermission = useHasPermissionFlag(PermissionFlagType.VIEWS);
 
-  const { sortedFavorites: favorites } = useFavorites();
-  const { createFavorite } = useCreateFavorite();
+  const { createManyNavigationMenuItems } = useCreateManyNavigationMenuItems();
+  const { navigationMenuItems, currentUserWorkspaceId } =
+    useNavigationMenuItemsData();
 
-  const isFavorite = favorites.some(
-    (favorite) =>
-      favorite.recordId === view.id && favorite.forWorkspaceMemberId,
+  const { deleteManyNavigationMenuItems } = useDeleteManyNavigationMenuItems();
+
+  // Users without VIEWS permission can only edit unlisted views (which are always their own, filtered by backend)
+  const canEditView = hasViewsPermission || view.isPrivate;
+
+  const currentNavigationMenuItem = navigationMenuItems.find(
+    (item) =>
+      item.viewId === view.id &&
+      item.userWorkspaceId === currentUserWorkspaceId,
   );
+  const isFavorite = isDefined(currentNavigationMenuItem);
 
   const handleDelete = () => {
     setViewPickerReferenceViewId(view.id);
-    deleteViewFromCurrentState();
-    closeDropdown();
+    destroyViewFromCurrentState();
   };
 
-  const handleAddToFavorites = () => {
-    if (!isFavorite) {
-      createFavorite(view, 'view');
-    } else {
-      setViewPickerReferenceViewId(view.id);
-      setViewPickerMode('favorite-folders-picker');
+  const handleToggleFavorite = () => {
+    if (isFavorite) {
+      deleteManyNavigationMenuItems([currentNavigationMenuItem.id]);
+      return;
     }
-    closeDropdown();
+
+    createManyNavigationMenuItems([
+      {
+        id: uuidv4(),
+        type: NavigationMenuItemType.VIEW,
+        viewId: view.id,
+        userWorkspaceId: currentUserWorkspaceId,
+        position: getNextUserFavoritePosition(navigationMenuItems),
+      },
+    ]);
   };
+
+  const getVisibilityIcon = () => {
+    if (isIndexView) {
+      return IconLock;
+    }
+
+    return null;
+  };
+
+  const shouldShowIconAlways = isIndexView;
 
   return (
     <>
       <MenuItemWithOptionDropdown
         text={view.name}
-        LeftIcon={getIcon(view.icon)}
+        LeftComponent={
+          <ApplicationStackIcon
+            Icon={getIcon(view.icon)}
+            applicationId={view.applicationId}
+          />
+        }
         onClick={() => handleViewSelect(view.id)}
-        isIconDisplayedOnHoverOnly={!isIndexView}
-        RightIcon={!isHovered && isIndexView ? IconLock : null}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => {
-          setIsHovered(false);
-        }}
-        dropdownPlacement="bottom-start"
-        dropdownId={`view-picker-options-${view.id}`}
+        isIconDisplayedOnHoverOnly={!shouldShowIconAlways}
+        RightIcon={getVisibilityIcon()}
+        dropdownAlign="start"
+        dropdownId={dropdownId}
+        selected={isCurrentView}
         dropdownContent={
-          <DropdownContent>
-            <DropdownMenuItemsContainer>
-              {isIndexView ? (
-                <MenuItem
-                  LeftIcon={IconHeart}
-                  text={isFavorite ? t`Manage favorite` : t`Add to Favorite`}
-                  onClick={handleAddToFavorites}
-                />
-              ) : (
-                <>
-                  <MenuItem
-                    LeftIcon={IconHeart}
-                    text={isFavorite ? t`Manage favorite` : t`Add to Favorite`}
-                    onClick={handleAddToFavorites}
-                  />
-
-                  <MenuItem
-                    LeftIcon={IconPencil}
-                    text={t`Edit`}
-                    onClick={(event) => {
-                      onEdit(event, view.id);
-                      closeDropdown();
-                    }}
-                  />
-                  <MenuItem
-                    LeftIcon={IconTrash}
-                    text={t`Delete`}
+          <Dropdown.Section>
+            <Dropdown.ActionItem
+              startIcon={isFavorite ? <IconHeartOff /> : <IconHeart />}
+              onClick={handleToggleFavorite}
+            >
+              {isFavorite ? t`Remove Favorite` : t`Add to Favorite`}
+            </Dropdown.ActionItem>
+            {!isIndexView && canEditView && (
+              <>
+                <Dropdown.ActionItem
+                  startIcon={<IconPencil />}
+                  onClick={(event) => {
+                    onEdit(event, view.id);
+                  }}
+                >{t`Edit`}</Dropdown.ActionItem>
+                {!isLastView && (
+                  <Dropdown.ActionItem
+                    startIcon={<IconTrash />}
                     onClick={handleDelete}
-                    accent="danger"
-                  />
-                </>
-              )}
-            </DropdownMenuItemsContainer>
-          </DropdownContent>
+                    color="danger"
+                  >{t`Delete`}</Dropdown.ActionItem>
+                )}
+              </>
+            )}
+          </Dropdown.Section>
         }
       />
     </>

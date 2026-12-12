@@ -1,19 +1,19 @@
-import styled from '@emotion/styled';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SpreadsheetImportStepBody } from '@/spreadsheet-import/components/SpreadsheetImportStepBody';
+import { styled } from '@linaria/react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { StepNavigationButton } from '@/spreadsheet-import/components/StepNavigationButton';
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
-import { ImportedRow, ImportedStructuredRow } from '@/spreadsheet-import/types';
+import {
+  type ImportedRow,
+  type ImportedStructuredRow,
+} from '@/spreadsheet-import/types';
 import { findUnmatchedRequiredFields } from '@/spreadsheet-import/utils/findUnmatchedRequiredFields';
 import { normalizeTableData } from '@/spreadsheet-import/utils/normalizeTableData';
 import { setColumn } from '@/spreadsheet-import/utils/setColumn';
 import { setIgnoreColumn } from '@/spreadsheet-import/utils/setIgnoreColumn';
 import { setSubColumn } from '@/spreadsheet-import/utils/setSubColumn';
 import { useDialogManager } from '@/ui/feedback/dialog-manager/hooks/useDialogManager';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-
-import { Modal } from '@/ui/layout/modal/components/Modal';
 
 import { DO_NOT_IMPORT_OPTION_KEY } from '@/spreadsheet-import/constants/DoNotImportOptionKey';
 import { ColumnGrid } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/ColumnGrid';
@@ -21,39 +21,34 @@ import { TemplateColumn } from '@/spreadsheet-import/steps/components/MatchColum
 import { UnmatchColumn } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/UnmatchColumn';
 import { UserTableColumn } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/UserTableColumn';
 import { initialComputedColumnsSelector } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/states/initialComputedColumnsState';
-import { SpreadsheetImportStep } from '@/spreadsheet-import/steps/types/SpreadsheetImportStep';
+import { type SpreadsheetImportStep } from '@/spreadsheet-import/steps/types/SpreadsheetImportStep';
 import { SpreadsheetImportStepType } from '@/spreadsheet-import/steps/types/SpreadsheetImportStepType';
-import { SpreadsheetColumn } from '@/spreadsheet-import/types/SpreadsheetColumn';
+import { type SpreadsheetColumn } from '@/spreadsheet-import/types/SpreadsheetColumn';
 import { SpreadsheetColumnType } from '@/spreadsheet-import/types/SpreadsheetColumnType';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
-import { SpreadsheetImportField } from '@/spreadsheet-import/types/SpreadsheetImportField';
-import { getMatchedColumnsWithFuse } from '@/spreadsheet-import/utils/getMatchedColumnsWithFuse';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { type SpreadsheetImportField } from '@/spreadsheet-import/types/SpreadsheetImportField';
+import { useAtomFamilySelectorState } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorState';
 import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useRecoilState } from 'recoil';
-
-const StyledContent = styled(Modal.Content)`
-  align-items: center;
-  padding: 0px;
-`;
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledColumnsContainer = styled.div`
   align-items: center;
   display: flex;
   flex-direction: column;
-  margin-bottom: ${({ theme }) => theme.spacing(4)};
+  margin-bottom: ${themeCssVariables.spacing[4]};
 `;
 
 const StyledColumns = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-size: ${({ theme }) => theme.font.size.sm};
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+  color: ${themeCssVariables.font.color.primary};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.medium};
 `;
 
 const StyledColumn = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-size: ${({ theme }) => theme.font.size.sm};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
+  color: ${themeCssVariables.font.color.primary};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.regular};
 `;
 
 export type MatchColumnsStepProps = {
@@ -67,7 +62,7 @@ export type MatchColumnsStepProps = {
   onError: (message: string) => void;
 };
 
-export const MatchColumnsStep = <T extends string>({
+export const MatchColumnsStep = ({
   data,
   headerValues,
   onBack,
@@ -78,12 +73,12 @@ export const MatchColumnsStep = <T extends string>({
   onError,
 }: MatchColumnsStepProps) => {
   const { enqueueDialog } = useDialogManager();
-  const { enqueueSnackBar } = useSnackBar();
   const dataExample = data.slice(0, 2);
-  const { fields, autoMapHeaders } = useSpreadsheetImportInternal<T>();
+  const { spreadsheetImportFields: fields } = useSpreadsheetImportInternal();
   const [isLoading, setIsLoading] = useState(false);
-  const [columns, setColumns] = useRecoilState(
-    initialComputedColumnsSelector(headerValues),
+  const [columns, setColumns] = useAtomFamilySelectorState(
+    initialComputedColumnsSelector,
+    headerValues,
   );
 
   const { matchColumnsStepHook } = useSpreadsheetImportInternal();
@@ -94,7 +89,7 @@ export const MatchColumnsStep = <T extends string>({
     (columnIndex: number) => {
       setColumns(
         columns.map((column, index) =>
-          columnIndex === index ? setIgnoreColumn<string>(column) : column,
+          columnIndex === index ? setIgnoreColumn(column) : column,
         ),
       );
     },
@@ -113,7 +108,7 @@ export const MatchColumnsStep = <T extends string>({
   );
 
   const onChange = useCallback(
-    (value: T, columnIndex: number) => {
+    (value: string, columnIndex: number) => {
       if (value === DO_NOT_IMPORT_OPTION_KEY) {
         if (columns[columnIndex].type === SpreadsheetColumnType.ignored) {
           onRevertIgnore(columnIndex);
@@ -123,45 +118,33 @@ export const MatchColumnsStep = <T extends string>({
       } else {
         const field = fields.find(
           (field) => field.key === value,
-        ) as unknown as SpreadsheetImportField<T>;
+        ) as unknown as SpreadsheetImportField;
         const existingFieldIndex = columns.findIndex(
           (column) => 'value' in column && column.value === field.key,
         );
         setColumns(
-          columns.map<SpreadsheetColumn<string>>((column, index) => {
+          columns.map<SpreadsheetColumn>((column, index) => {
             if (columnIndex === index) {
               return setColumn(column, field, data);
             } else if (index === existingFieldIndex) {
-              enqueueSnackBar('Another column unselected', {
-                detailedMessage: 'Columns cannot duplicate',
-                variant: SnackBarVariant.Error,
-              });
               return setColumn(column);
-            } else {
-              return column;
             }
+            return column;
           }),
         );
       }
     },
-    [
-      columns,
-      onRevertIgnore,
-      onIgnore,
-      fields,
-      setColumns,
-      data,
-      enqueueSnackBar,
-    ],
+    [columns, onRevertIgnore, onIgnore, fields, setColumns, data],
   );
 
   const handleContinue = useCallback(
     async (
-      values: ImportedStructuredRow<string>[],
+      values: ImportedStructuredRow[],
       rawData: ImportedRow[],
-      columns: SpreadsheetColumns<string>,
+      columns: SpreadsheetColumns,
     ) => {
       try {
+        setIsLoading(true);
         const data = await matchColumnsStepHook(values, rawData, columns);
         setCurrentStepState({
           type: SpreadsheetImportStepType.validateData,
@@ -231,7 +214,7 @@ export const MatchColumnsStep = <T extends string>({
           {
             title: t`Continue`,
             onClick: handleAlertOnContinue,
-            variant: 'primary',
+            variant: 'outline',
             role: 'confirm',
           },
         ],
@@ -256,22 +239,6 @@ export const MatchColumnsStep = <T extends string>({
     t,
   ]);
 
-  useEffect(() => {
-    const isInitialColumnsState = columns.every(
-      (column) => column.type === SpreadsheetColumnType.empty,
-    );
-    if (autoMapHeaders && isInitialColumnsState) {
-      const { matchedColumns } = getMatchedColumnsWithFuse(
-        columns,
-        fields,
-        data,
-      );
-
-      setColumns(matchedColumns);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const hasMatchedColumns = columns.some(
     (column) =>
       ![SpreadsheetColumnType.ignored, SpreadsheetColumnType.empty].includes(
@@ -279,9 +246,31 @@ export const MatchColumnsStep = <T extends string>({
       ),
   );
 
+  const onBackConfirmation = () => {
+    onBack?.();
+    setColumns([]);
+  };
+
+  const openRestartDialog = () => {
+    enqueueDialog({
+      title: t`Restart Import`,
+      message: t`You will lose all your mappings.`,
+      buttons: [
+        { title: t`Cancel` },
+        {
+          title: t`Restart`,
+          onClick: onBackConfirmation,
+          color: 'danger',
+          variant: 'solid',
+          role: 'confirm',
+        },
+      ],
+    });
+  };
+
   return (
     <>
-      <StyledContent>
+      <SpreadsheetImportStepBody isCenteredHorizontally>
         <ScrollWrapper componentInstanceId="scroll-wrapper-modal-content">
           <ColumnGrid
             columns={columns}
@@ -309,16 +298,14 @@ export const MatchColumnsStep = <T extends string>({
             )}
           />
         </ScrollWrapper>
-      </StyledContent>
+      </SpreadsheetImportStepBody>
       <StepNavigationButton
-        onClick={handleOnContinue}
+        onContinue={handleOnContinue}
         isLoading={isLoading}
-        title={t`Next Step`}
-        onBack={() => {
-          onBack?.();
-          setColumns([]);
-        }}
-        isNextDisabled={!hasMatchedColumns}
+        continueTitle={t`Next Step`}
+        backTitle={t`Restart Import`}
+        onBack={openRestartDialog}
+        isContinueDisabled={!hasMatchedColumns}
       />
     </>
   );

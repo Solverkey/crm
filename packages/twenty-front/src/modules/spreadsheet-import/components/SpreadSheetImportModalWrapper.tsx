@@ -1,15 +1,23 @@
-import styled from '@emotion/styled';
+import { Dialog } from 'twenty-ui/primitives/surfaces';
+import { DialogInstance } from '@/ui/layout/dialog/components/DialogInstance';
+import { styled } from '@linaria/react';
 
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
 
-import { Modal } from '@/ui/layout/modal/components/Modal';
-import { MOBILE_VIEWPORT } from 'twenty-ui/theme';
+import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 import { SpreadSheetImportModalCloseButton } from './SpreadSheetImportModalCloseButton';
+import { useLingui } from '@lingui/react/macro';
 
-const StyledModal = styled(Modal)`
+const StyledPopup = styled(Dialog.Popup)`
+  height: ${themeCssVariables.modal.size.xl.height};
+`;
+
+const StyledInnerContainer = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 600px;
   min-width: 800px;
-  padding: 0;
   position: relative;
   @media (max-width: ${MOBILE_VIEWPORT}px) {
     min-width: auto;
@@ -27,28 +35,39 @@ const StyledRtlLtr = styled.div`
 
 type SpreadSheetImportModalWrapperProps = {
   children: React.ReactNode;
-  modalId: string;
-  onClose?: () => void;
+  modalInstanceId: string;
+  onClose: () => void;
 };
 
 export const SpreadSheetImportModalWrapper = ({
-  modalId,
+  modalInstanceId,
   children,
   onClose,
 }: SpreadSheetImportModalWrapperProps) => {
+  const { t } = useLingui();
   const { rtl } = useSpreadsheetImportInternal();
 
   return (
-    <StyledModal
-      size="extraLarge"
-      modalId={modalId}
-      isClosable={true}
+    <DialogInstance
+      dialogId={modalInstanceId}
+      dismissible={true}
       onClose={onClose}
+      closeOnDismiss={false}
     >
-      <StyledRtlLtr dir={rtl ? 'rtl' : 'ltr'}>
-        <SpreadSheetImportModalCloseButton onClose={onClose} />
-        {children}
-      </StyledRtlLtr>
-    </StyledModal>
+      {({ onKeyDown }) => (
+        <StyledPopup
+          aria-label={t`Import data`}
+          onKeyDown={onKeyDown}
+          size="xl"
+        >
+          <StyledInnerContainer>
+            <StyledRtlLtr dir={rtl ? 'rtl' : 'ltr'}>
+              <SpreadSheetImportModalCloseButton onClose={onClose} />
+              {children}
+            </StyledRtlLtr>
+          </StyledInnerContainer>
+        </StyledPopup>
+      )}
+    </DialogInstance>
   );
 };

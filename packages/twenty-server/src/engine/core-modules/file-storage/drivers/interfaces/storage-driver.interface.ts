@@ -1,28 +1,68 @@
-import { Readable } from 'stream';
+import { type Readable } from 'stream';
+
+import { type ByteRange } from 'src/engine/core-modules/file-storage/types/byte-range.type';
+import { type FileStorageMetadata } from 'src/engine/core-modules/file-storage/types/file-storage-metadata.type';
 
 export interface StorageDriver {
-  delete(params: { folderPath: string; filename?: string }): Promise<void>;
-  read(params: { folderPath: string; filename: string }): Promise<Readable>;
-  write(params: {
-    file: Buffer | Uint8Array | string;
-    name: string;
-    folder: string;
+  readFile(params: {
+    filePath: string;
+    byteRange?: ByteRange;
+  }): Promise<Readable>;
+  readFilePrefix(params: {
+    filePath: string;
+    byteCount: number;
+  }): Promise<Buffer>;
+  writeFile(params: {
+    filePath: string;
+    sourceFile: Buffer | Uint8Array | string;
     mimeType: string | undefined;
   }): Promise<void>;
+
+  writeFileStream(params: {
+    filePath: string;
+    stream: Readable;
+    mimeType: string | undefined;
+  }): Promise<void>;
+
+  getFileMetadata(params: {
+    filePath: string;
+  }): Promise<FileStorageMetadata | null>;
+
+  getContentSha256(params: { filePath: string }): Promise<string | null>;
+
+  downloadFile(params: {
+    onStoragePath: string;
+    localPath: string;
+  }): Promise<void>;
+
+  delete(params: { folderPath: string; filename?: string }): Promise<void>;
   move(params: {
-    from: { folderPath: string; filename: string };
-    to: { folderPath: string; filename: string };
+    from: { folderPath: string; filename?: string };
+    to: { folderPath: string; filename?: string };
+    ifMatchChecksum?: string;
   }): Promise<void>;
   copy(params: {
     from: { folderPath: string; filename?: string };
     to: { folderPath: string; filename?: string };
   }): Promise<void>;
-  download(params: {
-    from: { folderPath: string; filename?: string };
-    to: { folderPath: string; filename?: string };
-  }): Promise<void>;
-  checkFileExists(params: {
-    folderPath: string;
-    filename: string;
-  }): Promise<boolean>;
+
+  checkFileExists(params: { filePath: string }): Promise<boolean>;
+  checkFolderExists(params: { folderPath: string }): Promise<boolean>;
+
+  getPresignedUrl(params: {
+    filePath: string;
+    expiresInSeconds?: number;
+    responseContentType?: string;
+    responseContentDisposition?: string;
+    responseCacheControl?: string;
+  }): Promise<string | null>;
+
+  getPresignedUploadUrl(params: {
+    filePath: string;
+    contentType: string;
+    contentLength: number;
+    expiresInSeconds?: number;
+  }): Promise<string | null>;
+
+  getPresignedUrlHostname(): Promise<string | null>;
 }

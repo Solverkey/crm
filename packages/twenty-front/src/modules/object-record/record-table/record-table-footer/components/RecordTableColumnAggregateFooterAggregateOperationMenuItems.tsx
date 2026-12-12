@@ -1,12 +1,12 @@
 import { getAggregateOperationLabel } from '@/object-record/record-board/record-board-column/utils/getAggregateOperationLabel';
 import { RecordTableColumnAggregateFooterDropdownContext } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterDropdownContext';
 import { useViewFieldAggregateOperation } from '@/object-record/record-table/record-table-footer/hooks/useViewFieldAggregateOperation';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { ReactNode, useContext } from 'react';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
+import { useLingui } from '@lingui/react/macro';
+import { type ReactNode, useContext } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { IconCheck } from 'twenty-ui/display';
-import { MenuItem } from 'twenty-ui/navigation';
+import { Dropdown } from 'twenty-ui/components/navigation';
 
 export const RecordTableColumnAggregateFooterAggregateOperationMenuItems = ({
   aggregateOperations,
@@ -15,47 +15,42 @@ export const RecordTableColumnAggregateFooterAggregateOperationMenuItems = ({
   aggregateOperations: ExtendedAggregateOperations[];
   children?: ReactNode;
 }) => {
+  const { t } = useLingui();
+
   const {
     updateViewFieldAggregateOperation,
     currentViewFieldAggregateOperation,
   } = useViewFieldAggregateOperation();
 
-  const { dropdownId, resetContent } = useContext(
+  const { dropdownId } = useContext(
     RecordTableColumnAggregateFooterDropdownContext,
   );
-  const { closeDropdown } = useDropdown(dropdownId);
+  const { closeDropdown } = useCloseDropdown();
+
   return (
     <>
       {aggregateOperations.map((operation) => (
-        <MenuItem
+        <Dropdown.OptionItem
           key={operation}
-          onClick={() => {
-            updateViewFieldAggregateOperation(operation);
-            closeDropdown();
+          closeOnSelect={false}
+          onSelect={async () => {
+            await updateViewFieldAggregateOperation(operation);
+            closeDropdown(dropdownId);
           }}
-          text={getAggregateOperationLabel(operation)}
-          RightIcon={
-            currentViewFieldAggregateOperation === operation
-              ? IconCheck
-              : undefined
-          }
-          aria-selected={currentViewFieldAggregateOperation === operation}
-        />
+          selected={currentViewFieldAggregateOperation === operation}
+        >
+          {getAggregateOperationLabel(operation)}
+        </Dropdown.OptionItem>
       ))}
       {children}
-      <MenuItem
-        key={'none'}
-        onClick={() => {
-          updateViewFieldAggregateOperation(null);
-          resetContent();
-          closeDropdown();
+      <Dropdown.OptionItem
+        closeOnSelect={false}
+        onSelect={async () => {
+          await updateViewFieldAggregateOperation(null);
+          closeDropdown(dropdownId);
         }}
-        text={'None'}
-        RightIcon={
-          !isDefined(currentViewFieldAggregateOperation) ? IconCheck : undefined
-        }
-        aria-selected={!isDefined(currentViewFieldAggregateOperation)}
-      />
+        selected={!isDefined(currentViewFieldAggregateOperation)}
+      >{t`None`}</Dropdown.OptionItem>
     </>
   );
 };

@@ -1,57 +1,59 @@
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
 
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import { AppHotkeyScope } from '@/ui/utilities/hotkey/types/AppHotkeyScope';
+import { isKeyboardShortcutMenuOpenedState } from '@/keyboard-shortcut-menu/states/isKeyboardShortcutMenuOpenedState';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useStore } from 'jotai';
 
-import { isKeyboardShortcutMenuOpenedState } from '../states/isKeyboardShortcutMenuOpenedState';
+export const KEYBOARD_SHORTCUT_MENU_INSTANCE_ID = 'keyboard-shortcut-menu';
 
 export const useKeyboardShortcutMenu = () => {
-  const {
-    setHotkeyScopeAndMemorizePreviousScope,
-    goBackToPreviousHotkeyScope,
-  } = usePreviousHotkeyScope();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
-  const openKeyboardShortcutMenu = useRecoilCallback(
-    ({ set }) =>
-      () => {
-        set(isKeyboardShortcutMenuOpenedState, true);
-        setHotkeyScopeAndMemorizePreviousScope({
-          scope: AppHotkeyScope.KeyboardShortcutMenu,
-        });
+  const store = useStore();
+
+  const openKeyboardShortcutMenu = useCallback(() => {
+    store.set(isKeyboardShortcutMenuOpenedState.atom, true);
+    pushFocusItemToFocusStack({
+      focusId: KEYBOARD_SHORTCUT_MENU_INSTANCE_ID,
+      component: {
+        type: FocusComponentType.KEYBOARD_SHORTCUT_MENU,
+        instanceId: KEYBOARD_SHORTCUT_MENU_INSTANCE_ID,
       },
-    [setHotkeyScopeAndMemorizePreviousScope],
-  );
-
-  const closeKeyboardShortcutMenu = useRecoilCallback(
-    ({ set, snapshot }) =>
-      () => {
-        const isKeyboardShortcutMenuOpened = snapshot
-          .getLoadable(isKeyboardShortcutMenuOpenedState)
-          .getValue();
-
-        if (isKeyboardShortcutMenuOpened) {
-          set(isKeyboardShortcutMenuOpenedState, false);
-          goBackToPreviousHotkeyScope();
-        }
+      globalHotkeysConfig: {
+        enableGlobalHotkeysConflictingWithKeyboard: false,
+        enableGlobalHotkeysWithModifiers: false,
       },
-    [goBackToPreviousHotkeyScope],
-  );
+    });
+  }, [pushFocusItemToFocusStack, store]);
 
-  const toggleKeyboardShortcutMenu = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const isKeyboardShortcutMenuOpened = snapshot
-          .getLoadable(isKeyboardShortcutMenuOpenedState)
-          .getValue();
+  const closeKeyboardShortcutMenu = useCallback(() => {
+    const isKeyboardShortcutMenuOpened = store.get(
+      isKeyboardShortcutMenuOpenedState.atom,
+    );
 
-        if (isKeyboardShortcutMenuOpened === false) {
-          openKeyboardShortcutMenu();
-        } else {
-          closeKeyboardShortcutMenu();
-        }
-      },
-    [closeKeyboardShortcutMenu, openKeyboardShortcutMenu],
-  );
+    if (isKeyboardShortcutMenuOpened) {
+      store.set(isKeyboardShortcutMenuOpenedState.atom, false);
+      removeFocusItemFromFocusStackById({
+        focusId: KEYBOARD_SHORTCUT_MENU_INSTANCE_ID,
+      });
+    }
+  }, [removeFocusItemFromFocusStackById, store]);
+
+  const toggleKeyboardShortcutMenu = useCallback(() => {
+    const isKeyboardShortcutMenuOpened = store.get(
+      isKeyboardShortcutMenuOpenedState.atom,
+    );
+
+    if (isKeyboardShortcutMenuOpened === false) {
+      openKeyboardShortcutMenu();
+    } else {
+      closeKeyboardShortcutMenu();
+    }
+  }, [store, closeKeyboardShortcutMenu, openKeyboardShortcutMenu]);
 
   return {
     toggleKeyboardShortcutMenu,

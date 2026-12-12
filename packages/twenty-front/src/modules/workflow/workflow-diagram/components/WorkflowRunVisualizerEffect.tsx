@@ -1,27 +1,28 @@
-import { ActionMenuContext } from '@/action-menu/contexts/ActionMenuContext';
-import { useWorkflowCommandMenu } from '@/command-menu/hooks/useWorkflowCommandMenu';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { useStepsOutputSchema } from '@/workflow/hooks/useStepsOutputSchema';
+import { CommandMenuContext } from '@/command-menu-item/contexts/CommandMenuContext';
+import { useSidePanelWorkflowNavigation } from '@/side-panel/pages/workflow/hooks/useSidePanelWorkflowNavigation';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { useWorkflowRun } from '@/workflow/hooks/useWorkflowRun';
 import { useWorkflowVersion } from '@/workflow/hooks/useWorkflowVersion';
 import { flowComponentState } from '@/workflow/states/flowComponentState';
 import { workflowVisualizerWorkflowIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowIdComponentState';
 import { workflowVisualizerWorkflowRunIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowRunIdComponentState';
-import { WorkflowRunOutput } from '@/workflow/types/Workflow';
+import { workflowVisualizerWorkflowVersionIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowVersionIdComponentState';
+import { type WorkflowRunState } from '@/workflow/types/Workflow';
 import { workflowDiagramComponentState } from '@/workflow/workflow-diagram/states/workflowDiagramComponentState';
 import { workflowDiagramStatusComponentState } from '@/workflow/workflow-diagram/states/workflowDiagramStatusComponentState';
 import { workflowRunDiagramAutomaticallyOpenedStepsComponentState } from '@/workflow/workflow-diagram/states/workflowRunDiagramAutomaticallyOpenedStepsComponentState';
-import { workflowRunStepToOpenByDefaultComponentState } from '@/workflow/workflow-diagram/states/workflowRunStepToOpenByDefaultComponentState';
 import { workflowSelectedNodeComponentState } from '@/workflow/workflow-diagram/states/workflowSelectedNodeComponentState';
 import { generateWorkflowRunDiagram } from '@/workflow/workflow-diagram/utils/generateWorkflowRunDiagram';
 import { getWorkflowNodeIconKey } from '@/workflow/workflow-diagram/utils/getWorkflowNodeIconKey';
 import { selectWorkflowDiagramNode } from '@/workflow/workflow-diagram/utils/selectWorkflowDiagramNode';
-import { useContext, useEffect } from 'react';
-import { useRecoilCallback } from 'recoil';
+import { useStepsOutputSchema } from '@/workflow/workflow-variables/hooks/useStepsOutputSchema';
+import { useStore } from 'jotai';
+import { useCallback, useContext, useEffect } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/display';
+import { doNotTranslate } from 'twenty-shared/i18n';
+
+import { useIcons } from 'twenty-ui/icon/provider';
 
 export const WorkflowRunVisualizerEffect = ({
   workflowRunId,
@@ -31,190 +32,232 @@ export const WorkflowRunVisualizerEffect = ({
   const { getIcon } = useIcons();
 
   const workflowRun = useWorkflowRun({ workflowRunId });
-  const workflowVersion = useWorkflowVersion(workflowRun?.workflowVersionId);
-
-  const setWorkflowRunId = useSetRecoilComponentStateV2(
+  const setWorkflowVisualizerWorkflowRunId = useSetAtomComponentState(
     workflowVisualizerWorkflowRunIdComponentState,
   );
-  const workflowVisualizerWorkflowIdState = useRecoilComponentCallbackStateV2(
+
+  const workflowVersionId =
+    workflowRun?.coreWorkflowVersionId ??
+    workflowRun?.workflowVersionId ??
+    undefined;
+  const workflowVersion = useWorkflowVersion(
+    workflowRun?.coreWorkflowVersionId ?? undefined,
+  );
+  const setWorkflowVisualizerWorkflowVersionId = useSetAtomComponentState(
+    workflowVisualizerWorkflowVersionIdComponentState,
+  );
+
+  const workflowVisualizerWorkflowId = useAtomComponentStateCallbackState(
     workflowVisualizerWorkflowIdComponentState,
   );
-  const setWorkflowVisualizerWorkflowId = useSetRecoilComponentStateV2(
+  const setWorkflowVisualizerWorkflowId = useSetAtomComponentState(
     workflowVisualizerWorkflowIdComponentState,
   );
 
-  const flowState = useRecoilComponentCallbackStateV2(flowComponentState);
-  const workflowDiagramState = useRecoilComponentCallbackStateV2(
+  const flow = useAtomComponentStateCallbackState(flowComponentState);
+  const workflowDiagram = useAtomComponentStateCallbackState(
     workflowDiagramComponentState,
   );
-  const workflowDiagramStatusState = useRecoilComponentCallbackStateV2(
-    workflowDiagramStatusComponentState,
-  );
-  const workflowRunStepToOpenByDefaultState = useRecoilComponentCallbackStateV2(
-    workflowRunStepToOpenByDefaultComponentState,
-  );
-  const workflowSelectedNodeState = useRecoilComponentCallbackStateV2(
+  const workflowSelectedNode = useAtomComponentStateCallbackState(
     workflowSelectedNodeComponentState,
   );
+
+  const workflowDiagramStatusState = useAtomComponentStateCallbackState(
+    workflowDiagramStatusComponentState,
+  );
   const workflowRunDiagramAutomaticallyOpenedStepsState =
-    useRecoilComponentCallbackStateV2(
+    useAtomComponentStateCallbackState(
       workflowRunDiagramAutomaticallyOpenedStepsComponentState,
     );
 
-  const { openWorkflowRunViewStepInCommandMenu } = useWorkflowCommandMenu();
+  const { openWorkflowRunViewStepInSidePanel } =
+    useSidePanelWorkflowNavigation();
 
   const { populateStepsOutputSchema } = useStepsOutputSchema();
 
-  const { isInRightDrawer } = useContext(ActionMenuContext);
+  const { commandMenuContextApi } = useContext(CommandMenuContext);
+  const isInSidePanel = commandMenuContextApi.isInSidePanel;
+
+  const store = useStore();
 
   useEffect(() => {
-    setWorkflowRunId(workflowRunId);
-  }, [setWorkflowRunId, workflowRunId]);
+    setWorkflowVisualizerWorkflowRunId(workflowRunId);
+  }, [setWorkflowVisualizerWorkflowRunId, workflowRunId]);
 
   useEffect(() => {
     if (!isDefined(workflowRun)) {
       return;
     }
 
-    setWorkflowVisualizerWorkflowId(workflowRun.workflowId);
+    setWorkflowVisualizerWorkflowId(workflowRun.coreWorkflowId ?? undefined);
   }, [setWorkflowVisualizerWorkflowId, workflowRun]);
 
-  const handleWorkflowRunDiagramGeneration = useRecoilCallback(
-    ({ snapshot, set }) =>
-      ({
-        workflowRunOutput,
-        workflowVersionId,
-        isInRightDrawer,
-      }: {
-        workflowRunOutput: WorkflowRunOutput | undefined;
-        workflowVersionId: string | undefined;
-        isInRightDrawer: boolean;
-      }) => {
-        if (!(isDefined(workflowRunOutput) && isDefined(workflowVersionId))) {
-          set(flowState, undefined);
-          set(workflowDiagramState, undefined);
+  useEffect(() => {
+    if (!isDefined(workflowVersionId)) {
+      return;
+    }
 
-          return;
-        }
+    setWorkflowVisualizerWorkflowVersionId(workflowVersionId);
+  }, [setWorkflowVisualizerWorkflowVersionId, workflowVersionId]);
 
-        const workflowDiagramStatus = getSnapshotValue(
-          snapshot,
-          workflowDiagramStatusState,
-        );
+  const handleWorkflowRunDiagramGeneration = useCallback(
+    ({
+      workflowRunState,
+      workflowVersionId: versionId,
+      isInSidePanel: inSidePanel,
+    }: {
+      workflowRunState: WorkflowRunState | undefined;
+      workflowVersionId: string | undefined;
+      isInSidePanel: boolean;
+    }) => {
+      if (!(isDefined(workflowRunState) && isDefined(versionId))) {
+        store.set(flow, undefined);
+        store.set(workflowDiagram, undefined);
 
-        if (workflowDiagramStatus !== 'done') {
-          set(workflowDiagramStatusState, 'computing-diagram');
-        }
+        return;
+      }
 
-        set(flowState, {
-          workflowVersionId,
-          trigger: workflowRunOutput.flow.trigger,
-          steps: workflowRunOutput.flow.steps,
+      store.set(workflowDiagramStatusState, 'computing-diagram');
+
+      store.set(flow, {
+        workflowVersionId: versionId,
+        trigger: workflowRunState.flow.trigger,
+        steps: workflowRunState.flow.steps,
+      });
+
+      const { diagram: generatedWorkflowRunDiagram, stepToOpenByDefault } =
+        generateWorkflowRunDiagram({
+          trigger: workflowRunState.flow.trigger,
+          steps: workflowRunState.flow.steps,
+          stepInfos: workflowRunState.stepInfos,
         });
 
-        const { diagram: baseWorkflowRunDiagram, stepToOpenByDefault } =
-          generateWorkflowRunDiagram({
-            trigger: workflowRunOutput.flow.trigger,
-            steps: workflowRunOutput.flow.steps,
-            stepsOutput: workflowRunOutput.stepsOutput,
-          });
+      const previousNodesById = new Map(
+        (store.get(workflowDiagram)?.nodes ?? []).map((node) => [
+          node.id,
+          node,
+        ]),
+      );
 
-        if (isDefined(stepToOpenByDefault)) {
-          if (isInRightDrawer) {
-            set(workflowDiagramState, baseWorkflowRunDiagram);
+      const baseWorkflowRunDiagram = {
+        ...generatedWorkflowRunDiagram,
+        nodes: generatedWorkflowRunDiagram.nodes.map((node) => {
+          const previousNode = previousNodesById.get(node.id);
 
-            const workflowRunDiagramAutomaticallyOpenedSteps = getSnapshotValue(
-              snapshot,
-              workflowRunDiagramAutomaticallyOpenedStepsState,
-            );
-            const hasStepAlreadyBeenOpenedAutomatically =
-              workflowRunDiagramAutomaticallyOpenedSteps.includes(
-                stepToOpenByDefault.id,
-              );
-
-            if (
-              workflowDiagramStatus === 'done' &&
-              !hasStepAlreadyBeenOpenedAutomatically
-            ) {
-              set(workflowSelectedNodeState, stepToOpenByDefault.id);
-
-              const workflowVisualizerWorkflowId = getSnapshotValue(
-                snapshot,
-                workflowVisualizerWorkflowIdState,
-              );
-              if (!isDefined(workflowVisualizerWorkflowId)) {
-                throw new Error(
-                  'The workflow id must be set; ensure the workflow id is always set before rendering the workflow diagram.',
-                );
-              }
-
-              set(workflowRunDiagramAutomaticallyOpenedStepsState, [
-                ...workflowRunDiagramAutomaticallyOpenedSteps,
-                stepToOpenByDefault.id,
-              ]);
-              openWorkflowRunViewStepInCommandMenu({
-                workflowId: workflowVisualizerWorkflowId,
-                workflowRunId,
-                title: stepToOpenByDefault.data.name,
-                icon: getIcon(getWorkflowNodeIconKey(stepToOpenByDefault.data)),
-                workflowSelectedNode: stepToOpenByDefault.id,
-                stepExecutionStatus: stepToOpenByDefault.data.runStatus,
-              });
-            }
-          } else {
-            const workflowRunDiagram = selectWorkflowDiagramNode({
-              diagram: baseWorkflowRunDiagram,
-              nodeIdToSelect: stepToOpenByDefault.id,
-            });
-
-            set(workflowDiagramState, workflowRunDiagram);
-            set(workflowRunStepToOpenByDefaultState, {
-              id: stepToOpenByDefault.id,
-              data: stepToOpenByDefault.data,
-            });
+          if (!isDefined(previousNode?.measured)) {
+            return node;
           }
-        } else {
-          set(workflowDiagramState, baseWorkflowRunDiagram);
-        }
 
-        if (workflowDiagramStatus !== 'done') {
-          set(workflowDiagramStatusState, 'computing-dimensions');
-        }
-      },
+          return {
+            ...node,
+            measured: previousNode.measured,
+            width: previousNode.width,
+            height: previousNode.height,
+          };
+        }),
+      };
+
+      store.set(workflowDiagramStatusState, 'computing-dimensions');
+
+      if (!isDefined(stepToOpenByDefault)) {
+        store.set(workflowDiagram, baseWorkflowRunDiagram);
+
+        return;
+      }
+
+      const workflowRunDiagramAutomaticallyOpenedSteps = store.get(
+        workflowRunDiagramAutomaticallyOpenedStepsState,
+      );
+      const hasStepAlreadyBeenOpenedAutomatically =
+        workflowRunDiagramAutomaticallyOpenedSteps.some(
+          (step) =>
+            step.stepId === stepToOpenByDefault.id &&
+            step.isInSidePanel === inSidePanel,
+        );
+
+      const currentWorkflowVisualizerWorkflowId = store.get(
+        workflowVisualizerWorkflowId,
+      );
+      if (!isDefined(currentWorkflowVisualizerWorkflowId)) {
+        throw new Error(
+          doNotTranslate(
+            'The workflow id must be set; ensure the workflow id is always set before rendering the workflow diagram.',
+          ),
+        );
+      }
+
+      if (inSidePanel) {
+        store.set(workflowDiagram, baseWorkflowRunDiagram);
+      } else {
+        const workflowRunDiagram = selectWorkflowDiagramNode({
+          diagram: baseWorkflowRunDiagram,
+          nodeIdToSelect: stepToOpenByDefault.id,
+        });
+
+        store.set(workflowDiagram, workflowRunDiagram);
+      }
+
+      if (hasStepAlreadyBeenOpenedAutomatically) {
+        return;
+      }
+
+      store.set(workflowSelectedNode, stepToOpenByDefault.id);
+
+      store.set(workflowRunDiagramAutomaticallyOpenedStepsState, [
+        ...workflowRunDiagramAutomaticallyOpenedSteps,
+        {
+          stepId: stepToOpenByDefault.id,
+          isInSidePanel: inSidePanel,
+        },
+      ]);
+
+      openWorkflowRunViewStepInSidePanel({
+        workflowId: currentWorkflowVisualizerWorkflowId,
+        workflowRunId,
+        title: stepToOpenByDefault.data.name,
+        icon: getIcon(getWorkflowNodeIconKey(stepToOpenByDefault.data)),
+        workflowSelectedNode: stepToOpenByDefault.id,
+        stepExecutionStatus: stepToOpenByDefault.data.runStatus,
+      });
+    },
     [
-      flowState,
+      flow,
       getIcon,
-      openWorkflowRunViewStepInCommandMenu,
-      workflowDiagramState,
+      openWorkflowRunViewStepInSidePanel,
+      workflowDiagram,
       workflowDiagramStatusState,
       workflowRunDiagramAutomaticallyOpenedStepsState,
       workflowRunId,
-      workflowRunStepToOpenByDefaultState,
-      workflowSelectedNodeState,
-      workflowVisualizerWorkflowIdState,
+      workflowSelectedNode,
+      workflowVisualizerWorkflowId,
+      store,
     ],
   );
 
   useEffect(() => {
     handleWorkflowRunDiagramGeneration({
-      workflowRunOutput: workflowRun?.output ?? undefined,
-      workflowVersionId: workflowRun?.workflowVersionId,
-      isInRightDrawer,
+      workflowRunState: workflowRun?.state ?? undefined,
+      workflowVersionId,
+      isInSidePanel,
     });
   }, [
     handleWorkflowRunDiagramGeneration,
-    isInRightDrawer,
-    workflowRun?.output,
-    workflowRun?.workflowVersionId,
+    isInSidePanel,
+    workflowRun?.state,
+    workflowVersionId,
   ]);
 
   useEffect(() => {
-    if (!isDefined(workflowVersion)) {
+    if (!isDefined(workflowVersion) || !isDefined(workflowRun?.state)) {
       return;
     }
 
-    populateStepsOutputSchema(workflowVersion);
-  }, [populateStepsOutputSchema, workflowVersion]);
+    populateStepsOutputSchema({
+      ...workflowVersion,
+      trigger: workflowRun.state.flow.trigger,
+      steps: workflowRun.state.flow.steps,
+    });
+  }, [populateStepsOutputSchema, workflowRun?.state, workflowVersion]);
 
   return null;
 };

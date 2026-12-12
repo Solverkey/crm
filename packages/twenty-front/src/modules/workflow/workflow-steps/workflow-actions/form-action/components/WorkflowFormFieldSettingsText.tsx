@@ -1,11 +1,14 @@
-import { FormFieldInputContainer } from '@/object-record/record-field/form-types/components/FormFieldInputContainer';
-import { FormTextFieldInput } from '@/object-record/record-field/form-types/components/FormTextFieldInput';
-import { InputLabel } from '@/ui/input/components/InputLabel';
-import { WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
+import { FormTextFieldInput } from '@/object-record/record-field/ui/form-types/components/FormTextFieldInput';
+import { FormFieldInputContainer } from '@/ui/input/components/FormFieldInputContainer';
+import { InputLabel } from '@/ui/input/components/internal/InputLabel/InputLabel';
+import { type WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
 import { getDefaultFormFieldSettings } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getDefaultFormFieldSettings';
-import styled from '@emotion/styled';
+import { getFormFieldDisplayText } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getFormFieldDisplayText';
+import { styled } from '@linaria/react';
 import camelCase from 'lodash.camelcase';
 import { FieldMetadataType } from 'twenty-shared/types';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 type WorkflowFormFieldSettingsTextProps = {
   field: WorkflowFormActionField;
@@ -15,17 +18,18 @@ type WorkflowFormFieldSettingsTextProps = {
 const StyledContainer = styled.div`
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
 `;
 
 export const WorkflowFormFieldSettingsText = ({
   field,
   onChange,
 }: WorkflowFormFieldSettingsTextProps) => {
+  const { t } = useLingui();
   return (
     <StyledContainer>
       <FormFieldInputContainer>
-        <InputLabel>Label</InputLabel>
+        <InputLabel>{t`Label`}</InputLabel>
         <FormTextFieldInput
           onChange={(newLabel: string) => {
             onChange({
@@ -35,13 +39,14 @@ export const WorkflowFormFieldSettingsText = ({
             });
           }}
           defaultValue={field.label}
-          placeholder={
-            getDefaultFormFieldSettings(FieldMetadataType.TEXT).label
-          }
+          placeholder={getFormFieldDisplayText({
+            type: FieldMetadataType.TEXT,
+            text: getDefaultFormFieldSettings(FieldMetadataType.TEXT).label,
+          })}
         />
       </FormFieldInputContainer>
       <FormFieldInputContainer>
-        <InputLabel>Placeholder</InputLabel>
+        <InputLabel>{t`Placeholder`}</InputLabel>
         <FormTextFieldInput
           onChange={(newPlaceholder: string) => {
             onChange({
@@ -50,9 +55,11 @@ export const WorkflowFormFieldSettingsText = ({
             });
           }}
           defaultValue={field.placeholder}
-          placeholder={
-            getDefaultFormFieldSettings(FieldMetadataType.TEXT).placeholder
-          }
+          placeholder={getFormFieldDisplayText({
+            type: FieldMetadataType.TEXT,
+            text: getDefaultFormFieldSettings(FieldMetadataType.TEXT)
+              .placeholder,
+          })}
         />
       </FormFieldInputContainer>
     </StyledContainer>

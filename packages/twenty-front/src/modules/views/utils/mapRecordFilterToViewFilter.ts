@@ -1,11 +1,10 @@
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { ViewFilter } from '@/views/types/ViewFilter';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { type ViewFilter } from '@/views/types/ViewFilter';
 
 export const mapRecordFilterToViewFilter = (
   recordFilter: RecordFilter,
 ): ViewFilter => {
   return {
-    __typename: 'ViewFilter',
     displayValue: recordFilter.displayValue,
     fieldMetadataId: recordFilter.fieldMetadataId,
     id: recordFilter.id,
@@ -14,5 +13,7 @@ export const mapRecordFilterToViewFilter = (
     positionInViewFilterGroup: recordFilter.positionInRecordFilterGroup,
     viewFilterGroupId: recordFilter.recordFilterGroupId,
     subFieldName: recordFilter.subFieldName,
+    relationTargetFieldMetadataId:
+      recordFilter.relationTargetFieldMetadataId ?? null,
   };
 };

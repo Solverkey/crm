@@ -2,9 +2,8 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 
-import { BillingSubscriptionItem } from 'src/engine/core-modules/billing/entities/billing-subscription-item.entity';
 import { StripeSDKService } from 'src/engine/core-modules/billing/stripe/stripe-sdk/services/stripe-sdk.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
@@ -34,47 +33,65 @@ export class StripeSubscriptionService {
       query: `metadata['workspaceId']:'${workspaceId}'`,
       limit: 1,
     });
-    const stripeCustomerId = subscription.data[0].customer
-      ? String(subscription.data[0].customer)
-      : undefined;
 
-    return stripeCustomerId;
+    return subscription.data[0]?.customer ?? undefined;
   }
 
-  async collectLastInvoice(stripeSubscriptionId: string) {
-    const subscription = await this.stripe.subscriptions.retrieve(
-      stripeSubscriptionId,
-      { expand: ['latest_invoice'] },
-    );
-    const latestInvoice = subscription.latest_invoice;
+  async payOpenInvoices({
+    stripeSubscriptionId,
+    stripePaymentMethodId,
+  }: {
+    stripeSubscriptionId: string;
+    stripePaymentMethodId: string;
+  }) {
+    const openInvoices: Stripe.Invoice[] = [];
 
-    if (
-      !(
-        latestInvoice &&
-        typeof latestInvoice !== 'string' &&
-        latestInvoice.status === 'draft'
-      )
-    ) {
-      return;
+    for await (const invoice of this.stripe.invoices.list({
+      subscription: stripeSubscriptionId,
+      status: 'open',
+      collection_method: 'charge_automatically',
+      limit: 100,
+    })) {
+      openInvoices.push(invoice);
     }
-    await this.stripe.invoices.pay(latestInvoice.id);
+
+    // Stripe lists the most recent invoices first, settle the oldest overdue period first
+    for (const invoice of openInvoices.reverse()) {
+      try {
+        await this.stripe.invoices.pay(invoice.id, {
+          payment_method: stripePaymentMethodId,
+        });
+      } catch (error) {
+        // A decline is final for this webhook; Stripe dunning retries on its own schedule
+        if (error instanceof this.stripe.errors.StripeCardError) {
+          this.logger.error(
+            `Card declined for invoice ${invoice.id} of subscription ${stripeSubscriptionId}: ${error.message}`,
+          );
+
+          continue;
+        }
+
+        // Dunning or a concurrent webhook may have settled it; only a still-open invoice merits a retry
+        const refreshedInvoice = await this.stripe.invoices.retrieve(
+          invoice.id,
+        );
+
+        if (refreshedInvoice.status === 'open') {
+          throw error;
+        }
+      }
+    }
   }
 
-  async updateSubscriptionItems(
+  async getDefaultPaymentMethodId(
     stripeSubscriptionId: string,
-    billingSubscriptionItems: BillingSubscriptionItem[],
-  ) {
-    const stripeSubscriptionItemsToUpdate = billingSubscriptionItems.map(
-      (item) => ({
-        id: item.stripeSubscriptionItemId,
-        price: item.stripePriceId,
-        quantity: item.quantity === null ? undefined : item.quantity,
-      }),
-    );
+  ): Promise<string | undefined> {
+    const { default_payment_method: defaultPaymentMethod } =
+      await this.stripe.subscriptions.retrieve(stripeSubscriptionId);
 
-    await this.stripe.subscriptions.update(stripeSubscriptionId, {
-      items: stripeSubscriptionItemsToUpdate,
-    });
+    return typeof defaultPaymentMethod === 'string'
+      ? defaultPaymentMethod
+      : defaultPaymentMethod?.id;
   }
 
   async updateSubscription(

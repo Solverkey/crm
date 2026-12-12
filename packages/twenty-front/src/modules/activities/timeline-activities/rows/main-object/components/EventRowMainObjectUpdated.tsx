@@ -1,115 +1,104 @@
-import styled from '@emotion/styled';
+import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { EventCard } from '@/activities/timeline-activities/rows/components/EventCard';
 import { EventCardToggleButton } from '@/activities/timeline-activities/rows/components/EventCardToggleButton';
-import { StyledEventRowItemColumn } from '@/activities/timeline-activities/rows/components/EventRowDynamicComponent';
+import { EventRowDate } from '@/activities/timeline-activities/rows/components/EventRowDate';
+import { EventRowItem } from '@/activities/timeline-activities/rows/components/EventRowItem';
+import {
+  StyledEventRow,
+  StyledEventRowContainer,
+  StyledEventRowContent,
+} from '@/activities/timeline-activities/rows/components/EventRowStyles';
 import { EventFieldDiffContainer } from '@/activities/timeline-activities/rows/main-object/components/EventFieldDiffContainer';
-import { TimelineActivity } from '@/activities/timeline-activities/types/TimelineActivity';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { MOBILE_VIEWPORT } from 'twenty-ui/theme';
+import { type TimelineActivity } from '@/activities/timeline-activities/types/TimelineActivity';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 
 type EventRowMainObjectUpdatedProps = {
-  mainObjectMetadataItem: ObjectMetadataItem;
+  mainObjectMetadataItem: EnrichedObjectMetadataItem;
   authorFullName: string;
   labelIdentifierValue: string;
-  event: TimelineActivity;
-  createdAt?: string;
+  eventTypeLabel?: string;
+  event: Pick<TimelineActivity, 'id' | 'properties'>;
+  happensAt?: string;
+  hasRenderer?: boolean;
 };
-
-const StyledRowContainer = styled.div`
-  align-items: center;
-  display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
-  justify-content: space-between;
-`;
-
-const StyledItemTitleDate = styled.div`
-  @media (max-width: ${MOBILE_VIEWPORT}px) {
-    display: none;
-  }
-  color: ${({ theme }) => theme.font.color.tertiary};
-  padding: 0 ${({ theme }) => theme.spacing(1)};
-`;
-
-const StyledRow = styled.div`
-  align-items: center;
-  display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
-  overflow: hidden;
-`;
-
-const StyledEventRowMainObjectUpdatedContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(1)};
-  width: 100%;
-`;
 
 export const EventRowMainObjectUpdated = ({
   authorFullName,
   labelIdentifierValue,
+  eventTypeLabel,
   event,
   mainObjectMetadataItem,
-  createdAt,
+  happensAt,
+  hasRenderer,
 }: EventRowMainObjectUpdatedProps) => {
-  const diff: Record<string, { before: any; after: any }> =
-    event.properties?.diff;
+  const { t } = useLingui();
+  const diff = event.properties.diff ?? {};
 
   const [isOpen, setIsOpen] = useState(true);
 
-  const fieldMetadataItemMap: Record<string, FieldMetadataItem> =
-    mainObjectMetadataItem.fields.reduce(
-      (acc, field) => ({ ...acc, [field.name]: field }),
-      {},
-    );
-
   const diffEntries = Object.entries(diff);
   if (diffEntries.length === 0) {
-    throw new Error('Cannot render update description without changes');
+    return (
+      <StyledEventRow>
+        <StyledEventRowContainer>
+          <StyledEventRowContent>
+            <EventRowItem>{authorFullName}</EventRowItem>
+            <EventRowItem variant="action">
+              {eventTypeLabel ?? t`updated`}
+            </EventRowItem>
+            <EventRowItem>{labelIdentifierValue}</EventRowItem>
+          </StyledEventRowContent>
+          <EventRowDate happensAt={happensAt} />
+        </StyledEventRowContainer>
+      </StyledEventRow>
+    );
   }
 
+  const fieldCount = diffEntries.length;
+  const recordLabel = labelIdentifierValue;
+
   return (
-    <StyledEventRowMainObjectUpdatedContainer>
-      <StyledRowContainer>
-        <StyledRow>
-          <StyledEventRowItemColumn>{authorFullName}</StyledEventRowItemColumn>
-          updated
+    <StyledEventRow>
+      <StyledEventRowContainer>
+        <StyledEventRowContent>
+          <EventRowItem>{authorFullName}</EventRowItem>
+          <EventRowItem variant="action">
+            {eventTypeLabel ?? t`updated`}
+          </EventRowItem>
           {diffEntries.length === 1 && (
             <EventFieldDiffContainer
               mainObjectMetadataItem={mainObjectMetadataItem}
               diffKey={diffEntries[0][0]}
-              diffValue={diffEntries[0][1].after}
+              fieldDiff={diffEntries[0][1]}
               eventId={event.id}
-              fieldMetadataItemMap={fieldMetadataItemMap}
             />
           )}
           {diffEntries.length > 1 && (
             <>
-              <span>
-                {diffEntries.length} fields on {labelIdentifierValue}
-              </span>
-              <EventCardToggleButton isOpen={isOpen} setIsOpen={setIsOpen} />
+              <span>{t`${fieldCount} fields on ${recordLabel}`}</span>
+              {!hasRenderer && (
+                <EventCardToggleButton isOpen={isOpen} setIsOpen={setIsOpen} />
+              )}
             </>
           )}
-        </StyledRow>
-        <StyledItemTitleDate>{createdAt}</StyledItemTitleDate>
-      </StyledRowContainer>
-      {diffEntries.length > 1 && (
+        </StyledEventRowContent>
+        <EventRowDate happensAt={happensAt} />
+      </StyledEventRowContainer>
+      {diffEntries.length > 1 && !hasRenderer && (
         <EventCard isOpen={isOpen}>
           {diffEntries.map(([diffKey, diffValue]) => (
             <EventFieldDiffContainer
               key={diffKey}
               mainObjectMetadataItem={mainObjectMetadataItem}
               diffKey={diffKey}
-              diffValue={diffValue.after}
+              fieldDiff={diffValue}
               eventId={event.id}
-              fieldMetadataItemMap={fieldMetadataItemMap}
             />
           ))}
         </EventCard>
       )}
-    </StyledEventRowMainObjectUpdatedContainer>
+    </StyledEventRow>
   );
 };

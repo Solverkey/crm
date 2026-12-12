@@ -1,8 +1,18 @@
 import { FieldMetadataType } from 'twenty-shared/types';
 
-import { FieldMetadataSeed } from 'src/engine/workspace-manager/dev-seeder/metadata/types/field-metadata-seed.type';
+import { type FieldMetadataSeed } from 'src/engine/workspace-manager/dev-seeder/metadata/types/field-metadata-seed.type';
 
 export const COMPANY_CUSTOM_FIELD_SEEDS: FieldMetadataSeed[] = [
+  {
+    type: FieldMetadataType.NUMBER,
+    name: 'employees',
+    label: 'Employees',
+    description: 'Number of employees in the company',
+    icon: 'IconUsers',
+    isActive: true,
+    isNullable: true,
+    isUnique: false,
+  },
   {
     type: FieldMetadataType.TEXT,
     name: 'tagline',

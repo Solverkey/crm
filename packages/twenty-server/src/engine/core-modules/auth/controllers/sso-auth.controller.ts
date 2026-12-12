@@ -11,62 +11,75 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { msg } from '@lingui/core/macro';
 import { generateServiceProviderMetadata } from '@node-saml/node-saml';
-import { Response } from 'express';
+import { isNonEmptyString } from '@sniptt/guards';
+import { Request, Response } from 'express';
+import {
+  ApiPath,
+  AppPath,
+  ConnectedAccountProvider,
+} from 'twenty-shared/types';
+import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
 import { Repository } from 'typeorm';
 
+import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
-import { AuthOAuthExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-oauth-exception.filter';
 import { AuthRestApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-rest-api-exception.filter';
 import { EnterpriseFeaturesEnabledGuard } from 'src/engine/core-modules/auth/guards/enterprise-features-enabled.guard';
-import { OIDCAuthGuard } from 'src/engine/core-modules/auth/guards/oidc-auth.guard';
-import { SAMLAuthGuard } from 'src/engine/core-modules/auth/guards/saml-auth.guard';
+import { OidcAuthGuard } from 'src/engine/core-modules/auth/guards/oidc-auth.guard';
+import { SamlAuthGuard } from 'src/engine/core-modules/auth/guards/saml-auth.guard';
 import { AuthService } from 'src/engine/core-modules/auth/services/auth.service';
-import { OIDCRequest } from 'src/engine/core-modules/auth/strategies/oidc.auth.strategy';
-import { SAMLRequest } from 'src/engine/core-modules/auth/strategies/saml.auth.strategy';
+import { OidcRequest } from 'src/engine/core-modules/auth/strategies/oidc.auth.strategy';
+import { SamlRequest } from 'src/engine/core-modules/auth/strategies/saml.auth.strategy';
 import { LoginTokenService } from 'src/engine/core-modules/auth/token/services/login-token.service';
-import { DomainManagerService } from 'src/engine/core-modules/domain-manager/services/domain-manager.service';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { GuardRedirectService } from 'src/engine/core-modules/guard-redirect/services/guard-redirect.service';
-import { SSOService } from 'src/engine/core-modules/sso/services/sso.service';
+import { SsoService } from 'src/engine/core-modules/sso/services/sso.service';
 import {
   IdentityProviderType,
-  WorkspaceSSOIdentityProvider,
+  SsoIdentityProviderStatus,
+  WorkspaceSsoIdentityProviderEntity,
 } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { workspaceValidator } from 'src/engine/core-modules/workspace/workspace.validate';
+import { UserService } from 'src/engine/core-modules/user/services/user.service';
+import { AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
 
-@Controller('auth')
-export class SSOAuthController {
+@Controller(ApiPath.Auth)
+@UseFilters(AuthRestApiExceptionFilter)
+export class SsoAuthController {
   constructor(
     private readonly loginTokenService: LoginTokenService,
     private readonly authService: AuthService,
     private readonly guardRedirectService: GuardRedirectService,
-    private readonly domainManagerService: DomainManagerService,
-
-    private readonly sSOService: SSOService,
-    @InjectRepository(User, 'core')
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(WorkspaceSSOIdentityProvider, 'core')
-    private readonly workspaceSSOIdentityProviderRepository: Repository<WorkspaceSSOIdentityProvider>,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
+    private readonly userService: UserService,
+    private readonly ssoService: SsoService,
+    @InjectRepository(WorkspaceSsoIdentityProviderEntity)
+    private readonly workspaceSsoIdentityProviderRepository: Repository<WorkspaceSsoIdentityProviderEntity>,
   ) {}
 
   @Get('saml/metadata/:identityProviderId')
-  @UseGuards(EnterpriseFeaturesEnabledGuard, PublicEndpointGuard)
-  @UseFilters(AuthRestApiExceptionFilter)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async generateMetadata(@Req() req: any): Promise<string | void> {
+  @UseGuards(
+    EnterpriseFeaturesEnabledGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
+  async generateMetadata(
+    @Req() req: Pick<Request, 'params'>,
+  ): Promise<string | void> {
     return generateServiceProviderMetadata({
-      wantAssertionsSigned: false,
-      issuer: this.sSOService.buildIssuerURL({
+      wantAssertionsSigned: true,
+      issuer: this.ssoService.buildIssuerURL({
         id: req.params.identityProviderId,
         type: IdentityProviderType.SAML,
       }),
-      callbackUrl: this.sSOService.buildCallbackUrl({
+      callbackUrl: this.ssoService.buildCallbackUrl({
         id: req.params.identityProviderId,
         type: IdentityProviderType.SAML,
       }),
@@ -74,32 +87,52 @@ export class SSOAuthController {
   }
 
   @Get('oidc/login/:identityProviderId')
-  @UseGuards(EnterpriseFeaturesEnabledGuard, OIDCAuthGuard, PublicEndpointGuard)
-  @UseFilters(AuthRestApiExceptionFilter)
+  @UseGuards(
+    EnterpriseFeaturesEnabledGuard,
+    OidcAuthGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async oidcAuth() {
-    // As this method is protected by OIDC Auth guard, it will trigger OIDC SSO flow
     return;
   }
 
   @Get('saml/login/:identityProviderId')
-  @UseGuards(EnterpriseFeaturesEnabledGuard, SAMLAuthGuard, PublicEndpointGuard)
-  @UseFilters(AuthRestApiExceptionFilter)
+  @UseGuards(
+    EnterpriseFeaturesEnabledGuard,
+    SamlAuthGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async samlAuth() {
-    // As this method is protected by SAML Auth guard, it will trigger SAML SSO flow
     return;
   }
 
   @Get('oidc/callback')
-  @UseGuards(EnterpriseFeaturesEnabledGuard, OIDCAuthGuard, PublicEndpointGuard)
-  @UseFilters(AuthOAuthExceptionFilter)
-  async oidcAuthCallback(@Req() req: OIDCRequest, @Res() res: Response) {
+  @UseGuards(
+    EnterpriseFeaturesEnabledGuard,
+    OidcAuthGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
+  async oidcAuthCallback(
+    @Req() req: OidcRequest,
+    @Res() res: Pick<Response, 'redirect'>,
+  ) {
     return await this.authCallback(req, res);
   }
 
   @Post('saml/callback/:identityProviderId')
-  @UseGuards(EnterpriseFeaturesEnabledGuard, SAMLAuthGuard, PublicEndpointGuard)
-  @UseFilters(AuthOAuthExceptionFilter)
-  async samlAuthCallback(@Req() req: SAMLRequest, @Res() res: Response) {
+  @UseGuards(
+    EnterpriseFeaturesEnabledGuard,
+    SamlAuthGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
+  async samlAuthCallback(
+    @Req() req: SamlRequest,
+    @Res() res: Pick<Response, 'redirect'>,
+  ) {
     try {
       return await this.authCallback(req, res);
     } catch (err) {
@@ -110,15 +143,21 @@ export class SSOAuthController {
     }
   }
 
-  private async authCallback(req: OIDCRequest | SAMLRequest, res: Response) {
+  private async authCallback(
+    req: OidcRequest | SamlRequest,
+    res: Pick<Response, 'redirect'>,
+  ) {
     const workspaceIdentityProvider =
-      await this.workspaceSSOIdentityProviderRepository.findOne({
+      await this.workspaceSsoIdentityProviderRepository.findOne({
         where: { id: req.user.identityProviderId },
-        relations: ['workspace'],
+        relations: { workspace: true },
       });
 
     try {
-      if (!workspaceIdentityProvider) {
+      if (
+        !workspaceIdentityProvider ||
+        workspaceIdentityProvider.status !== SsoIdentityProviderStatus.Active
+      ) {
         throw new AuthException(
           'Identity provider not found',
           AuthExceptionCode.OAUTH_ACCESS_DENIED,
@@ -136,10 +175,10 @@ export class SSOAuthController {
         workspaceId: workspaceIdentityProvider.workspaceId,
         workspaceInviteHash: req.user.workspaceInviteHash,
         email: req.user.email,
-        authProvider: 'sso',
+        authProvider: AuthProviderEnum.SSO,
       });
 
-      workspaceValidator.assertIsDefinedOrThrow(
+      assertIsDefinedOrThrow(
         currentWorkspace,
         new AuthException(
           'Workspace not found',
@@ -147,10 +186,26 @@ export class SSOAuthController {
         ),
       );
 
-      const { loginToken } = await this.generateLoginToken(
-        req.user,
+      if (currentWorkspace.id !== workspaceIdentityProvider.workspaceId) {
+        throw new AuthException(
+          'Identity provider does not belong to this workspace',
+          AuthExceptionCode.OAUTH_ACCESS_DENIED,
+        );
+      }
+
+      const oidcTokenClaims =
+        'oidcTokenClaims' in req.user ? req.user.oidcTokenClaims : undefined;
+
+      const connectedAccountProvider =
+        workspaceIdentityProvider.type === IdentityProviderType.SAML
+          ? ConnectedAccountProvider.SAML
+          : ConnectedAccountProvider.OIDC;
+
+      const { loginToken } = await this.signInUpAndIssueLoginToken({
+        payload: req.user,
         currentWorkspace,
-      );
+        ssoContext: { oidcTokenClaims, connectedAccountProvider },
+      });
 
       return res.redirect(
         this.authService.computeRedirectURI({
@@ -163,58 +218,125 @@ export class SSOAuthController {
         this.guardRedirectService.getRedirectErrorUrlAndCaptureExceptions({
           error,
           workspace:
-            this.domainManagerService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
+            this.workspaceDomainsService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
               workspaceIdentityProvider?.workspace,
             ),
-          pathname: '/verify',
+          pathname: AppPath.Verify,
         }),
       );
     }
   }
 
-  private async generateLoginToken(
-    payload: { email: string; workspaceInviteHash?: string },
-    currentWorkspace: Workspace,
-  ) {
-    const invitation = payload.email
-      ? await this.authService.findInvitationForSignInUp({
-          currentWorkspace,
-          email: payload.email,
-        })
-      : undefined;
-
-    const existingUser = await this.userRepository.findOne({
-      where: {
-        email: payload.email,
-      },
-    });
+  private async signInUpAndIssueLoginToken({
+    payload: { workspacePersonalInviteToken, ...payload },
+    currentWorkspace,
+    ssoContext,
+  }: {
+    payload: Pick<
+      SamlRequest['user'],
+      'email' | 'workspaceInviteHash' | 'workspacePersonalInviteToken'
+    >;
+    currentWorkspace: WorkspaceEntity;
+    ssoContext?: {
+      oidcTokenClaims?: Record<string, unknown>;
+      connectedAccountProvider: ConnectedAccountProvider;
+    };
+  }) {
+    const existingUser = await this.userService.findUserByEmail(payload.email);
 
     const { userData } = this.authService.formatUserDataPayload(
-      payload,
+      { ...payload, isEmailAlreadyVerified: true },
       existingUser,
     );
 
-    await this.authService.checkAccessForSignIn({
-      userData,
-      invitation,
-      workspaceInviteHash: payload.workspaceInviteHash,
-      workspace: currentWorkspace,
-    });
+    let invitation: AppTokenEntity | undefined;
+
+    if (isDefined(existingUser)) {
+      invitation = isNonEmptyString(workspacePersonalInviteToken)
+        ? await this.authService.findInvitationForSignInUp({
+            currentWorkspace,
+            workspacePersonalInviteToken,
+            email: payload.email,
+          })
+        : undefined;
+
+      if (
+        isDefined(invitation) &&
+        (existingUser.canAccessFullAdminPanel || existingUser.canImpersonate)
+      ) {
+        throw new AuthException(
+          'Accounts with admin panel or impersonation access cannot join a workspace through SSO. Accept the invitation with another sign-in method.',
+          AuthExceptionCode.FORBIDDEN_EXCEPTION,
+          {
+            userFriendlyMessage: msg`Accounts with admin panel or impersonation access cannot join a workspace through SSO. Accept the invitation with another sign-in method.`,
+          },
+        );
+      }
+
+      if (
+        isDefined(invitation) &&
+        isNonEmptyString(existingUser.passwordHash) &&
+        !existingUser.isEmailVerified
+      ) {
+        throw new AuthException(
+          'An unverified account already exists for this email. Verify its email or reset its password before accepting the invitation through SSO.',
+          AuthExceptionCode.FORBIDDEN_EXCEPTION,
+          {
+            userFriendlyMessage: msg`An unverified account already exists for this email. Verify its email or reset its password before accepting the invitation through SSO.`,
+          },
+        );
+      }
+
+      if (!isDefined(invitation)) {
+        await this.userService.hasUserAccessToWorkspaceOrThrow(
+          existingUser.id,
+          currentWorkspace.id,
+        );
+      }
+    } else {
+      invitation = await this.authService.findInvitationForSignInUp({
+        currentWorkspace,
+        email: payload.email,
+      });
+
+      await this.authService.checkAccessForSignIn({
+        userData,
+        invitation,
+        workspaceInviteHash: payload.workspaceInviteHash,
+        workspace: currentWorkspace,
+      });
+    }
 
     const { workspace, user } = await this.authService.signInUp({
       userData,
       workspace: currentWorkspace,
       invitation,
       authParams: {
-        provider: 'sso',
+        provider: AuthProviderEnum.SSO,
       },
     });
+
+    if (!user.isEmailVerified && !isNonEmptyString(user.passwordHash)) {
+      await this.userService.markEmailAsVerified(user.id);
+    }
+
+    if (ssoContext) {
+      await this.authService.createSsoConnectedAccountIfFeatureFlagIsOn({
+        workspaceId: workspace.id,
+        userId: user.id,
+        handle: payload.email.toLowerCase(),
+        authProvider: AuthProviderEnum.SSO,
+        oidcTokenClaims: ssoContext.oidcTokenClaims,
+        connectedAccountProvider: ssoContext.connectedAccountProvider,
+      });
+    }
 
     return {
       workspace,
       loginToken: await this.loginTokenService.generateLoginToken(
         user.email,
         workspace.id,
+        AuthProviderEnum.SSO,
       ),
     };
   }

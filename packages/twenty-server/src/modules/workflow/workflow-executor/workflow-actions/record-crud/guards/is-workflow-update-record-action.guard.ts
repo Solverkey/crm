@@ -1,7 +1,7 @@
+import { WorkflowActionType } from 'twenty-shared/workflow';
 import {
-  WorkflowAction,
-  WorkflowActionType,
-  WorkflowUpdateRecordAction,
+  type WorkflowAction,
+  type WorkflowUpdateRecordAction,
 } from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
 
 export const isWorkflowUpdateRecordAction = (

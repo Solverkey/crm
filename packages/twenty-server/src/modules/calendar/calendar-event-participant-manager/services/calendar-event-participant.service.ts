@@ -1,119 +1,161 @@
 import { Injectable } from '@nestjs/common';
 
-import { isDefined } from 'class-validator';
-import differenceWith from 'lodash.differencewith';
-import { Any } from 'typeorm';
+import chunk from 'lodash.chunk';
+import { FieldActorSource } from 'twenty-shared/types';
+import { Any, In } from 'typeorm';
 
-import { WorkspaceEntityManager } from 'src/engine/twenty-orm/entity-manager/workspace-entity-manager';
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { CalendarEventParticipantWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-event-participant.workspace-entity';
-import { CalendarEventParticipantWithCalendarEventId } from 'src/modules/calendar/common/types/calendar-event';
+import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { type CalendarChannelEntity } from 'src/engine/metadata-modules/calendar-channel/entities/calendar-channel.entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { type WorkspaceTransactionScope } from 'src/engine/twenty-orm/types/workspace-transaction-scope.type';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { CALENDAR_EVENT_PARTICIPANT_CHUNK_SIZE } from 'src/modules/calendar/calendar-event-participant-manager/constants/calendar-event-participant-chunk-size';
+import { type CalendarEventParticipantSaveOperations } from 'src/modules/calendar/calendar-event-participant-manager/types/calendar-event-participant-save-operations.type';
+import { type CalendarEventParticipantWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-event-participant.workspace-entity';
+import { type FetchedCalendarEventParticipant } from 'src/modules/calendar/common/types/fetched-calendar-event.type';
+import {
+  CreateCompanyAndContactJob,
+  type CreateCompanyAndContactJobData,
+} from 'src/modules/contact-creation-manager/jobs/create-company-and-contact.job';
 import { MatchParticipantService } from 'src/modules/match-participant/match-participant.service';
 
 @Injectable()
 export class CalendarEventParticipantService {
   constructor(
-    private readonly twentyORMManager: TwentyORMManager,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
     private readonly matchParticipantService: MatchParticipantService<CalendarEventParticipantWorkspaceEntity>,
+    @InjectMessageQueue(MessageQueue.contactCreationQueue)
+    private readonly messageQueueService: MessageQueueService,
   ) {}
 
-  public async upsertAndDeleteCalendarEventParticipants(
-    participantsToSave: CalendarEventParticipantWithCalendarEventId[],
-    participantsToUpdate: CalendarEventParticipantWithCalendarEventId[],
-    transactionManager?: WorkspaceEntityManager,
-  ): Promise<void> {
+  public async findCalendarEventParticipantsByCalendarEventIds({
+    calendarEventIds,
+  }: {
+    calendarEventIds: string[];
+  }): Promise<CalendarEventParticipantWorkspaceEntity[]> {
     const calendarEventParticipantRepository =
-      await this.twentyORMManager.getRepository<CalendarEventParticipantWorkspaceEntity>(
+      this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<CalendarEventParticipantWorkspaceEntity>(
         'calendarEventParticipant',
       );
 
-    const existingCalendarEventParticipants =
-      await calendarEventParticipantRepository.find({
-        where: {
-          calendarEventId: Any(
-            participantsToUpdate
-              .map((participant) => participant.calendarEventId)
-              .filter(isDefined),
-          ),
-        },
+    return calendarEventParticipantRepository.find({
+      where: { calendarEventId: Any([...new Set(calendarEventIds)]) },
+    });
+  }
+
+  public async writeCalendarEventParticipants({
+    operations,
+    transactionScope,
+  }: {
+    operations: CalendarEventParticipantSaveOperations;
+    transactionScope: WorkspaceTransactionScope;
+  }): Promise<void> {
+    const calendarEventParticipantRepository =
+      transactionScope.getRepositoryWithoutPermissionChecks<CalendarEventParticipantWorkspaceEntity>(
+        'calendarEventParticipant',
+      );
+
+    if (operations.participantIdsToDelete.length > 0) {
+      await calendarEventParticipantRepository.delete({
+        id: Any(operations.participantIdsToDelete),
       });
-
-    const { calendarEventParticipantsToUpdate, newCalendarEventParticipants } =
-      participantsToUpdate.reduce(
-        (acc, calendarEventParticipant) => {
-          const existingCalendarEventParticipant =
-            existingCalendarEventParticipants.find(
-              (existingCalendarEventParticipant) =>
-                existingCalendarEventParticipant.handle ===
-                  calendarEventParticipant.handle &&
-                existingCalendarEventParticipant.calendarEventId ===
-                  calendarEventParticipant.calendarEventId,
-            );
-
-          if (existingCalendarEventParticipant) {
-            acc.calendarEventParticipantsToUpdate.push(
-              calendarEventParticipant,
-            );
-          } else {
-            acc.newCalendarEventParticipants.push(calendarEventParticipant);
-          }
-
-          return acc;
-        },
-        {
-          calendarEventParticipantsToUpdate:
-            [] as CalendarEventParticipantWithCalendarEventId[],
-          newCalendarEventParticipants:
-            [] as CalendarEventParticipantWithCalendarEventId[],
-        },
-      );
-
-    const calendarEventParticipantsToDelete = differenceWith(
-      existingCalendarEventParticipants,
-      participantsToUpdate,
-      (existingCalendarEventParticipant, participantToUpdate) =>
-        existingCalendarEventParticipant.handle ===
-          participantToUpdate.handle &&
-        existingCalendarEventParticipant.calendarEventId ===
-          participantToUpdate.calendarEventId,
-    );
-
-    await calendarEventParticipantRepository.delete(
-      {
-        id: Any(
-          calendarEventParticipantsToDelete.map(
-            (calendarEventParticipant) => calendarEventParticipant.id,
-          ),
-        ),
-      },
-      transactionManager,
-    );
-
-    for (const calendarEventParticipantToUpdate of calendarEventParticipantsToUpdate) {
-      await calendarEventParticipantRepository.update(
-        {
-          calendarEventId: calendarEventParticipantToUpdate.calendarEventId,
-          handle: calendarEventParticipantToUpdate.handle,
-        },
-        {
-          ...calendarEventParticipantToUpdate,
-        },
-        transactionManager,
-      );
     }
 
-    participantsToSave.push(...newCalendarEventParticipants);
+    for (const participantsChunk of chunk(
+      operations.participantsToUpdate,
+      CALENDAR_EVENT_PARTICIPANT_CHUNK_SIZE,
+    )) {
+      await calendarEventParticipantRepository.updateMany(participantsChunk);
+    }
 
-    const savedParticipants = await calendarEventParticipantRepository.save(
-      participantsToSave,
-      {},
-      transactionManager,
+    for (const participantsChunk of chunk(
+      operations.participantsToInsert,
+      CALENDAR_EVENT_PARTICIPANT_CHUNK_SIZE,
+    )) {
+      await calendarEventParticipantRepository.insert(participantsChunk);
+    }
+  }
+
+  public async matchParticipantsAndEnqueueContactCreationJob({
+    savedParticipantIds,
+    participantsOfLinkedEvents,
+    resourceHandles,
+    calendarChannel,
+    connectedAccount,
+    workspaceId,
+    calendarEventIds,
+  }: {
+    savedParticipantIds: string[];
+    participantsOfLinkedEvents: FetchedCalendarEventParticipant[];
+    resourceHandles: string[];
+    calendarChannel: CalendarChannelEntity;
+    connectedAccount: ConnectedAccountEntity;
+    workspaceId: string;
+    calendarEventIds: string[];
+  }): Promise<void> {
+    const authContext = buildSystemAuthContext(workspaceId);
+
+    await this.workspaceOrmManager.executeInWorkspaceContext(
+      async () => {
+        const calendarEventParticipantRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<CalendarEventParticipantWorkspaceEntity>(
+            'calendarEventParticipant',
+          );
+
+        const savedParticipants: CalendarEventParticipantWorkspaceEntity[] = [];
+
+        for (const savedParticipantIdsChunk of chunk(
+          savedParticipantIds,
+          CALENDAR_EVENT_PARTICIPANT_CHUNK_SIZE,
+        )) {
+          const participantsChunk =
+            await calendarEventParticipantRepository.find({
+              where: { id: In(savedParticipantIdsChunk) },
+            });
+
+          savedParticipants.push(...participantsChunk);
+        }
+
+        if (calendarChannel.isContactAutoCreationEnabled) {
+          await this.messageQueueService.add<CreateCompanyAndContactJobData>(
+            CreateCompanyAndContactJob.name,
+            {
+              workspaceId,
+              connectedAccount,
+              contactsToCreate: [
+                ...savedParticipants,
+                ...participantsOfLinkedEvents,
+              ]
+                .filter(
+                  (participant) =>
+                    !resourceHandles.includes(participant.handle ?? ''),
+                )
+                .map((participant) => ({
+                  handle: participant.handle ?? '',
+                  displayName:
+                    participant.displayName ?? participant.handle ?? '',
+                })),
+              source: FieldActorSource.CALENDAR,
+            },
+            {
+              workspaceId,
+              isWorkspaceJob: true,
+            },
+          );
+        }
+
+        await this.matchParticipantService.matchParticipants({
+          participants: savedParticipants,
+          sourceRecordIds: calendarEventIds,
+          objectMetadataName: 'calendarEventParticipant',
+          matchWith: 'workspaceMemberAndPerson',
+        });
+      },
+      authContext,
+      { lite: true },
     );
-
-    await this.matchParticipantService.matchParticipants({
-      participants: savedParticipants,
-      objectMetadataName: 'calendarEventParticipant',
-      transactionManager,
-    });
   }
 }

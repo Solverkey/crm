@@ -1,12 +1,12 @@
-import { Keys } from 'react-hotkeys-hook/dist/types';
+import { type Keys } from 'react-hotkeys-hook/dist/types';
 import { useNavigate } from 'react-router-dom';
 
 import { useGlobalHotkeysSequence } from '@/ui/utilities/hotkey/hooks/useGlobalHotkeysSequence';
-import { AppHotkeyScope } from '../types/AppHotkeyScope';
 
 type GoToHotkeysProps = {
   key: Keys;
   location: string;
+  isEnabled?: boolean;
   preNavigateFunction?: () => void;
 };
 
@@ -14,6 +14,7 @@ export const useGoToHotkeys = ({
   key,
   location,
   preNavigateFunction,
+  isEnabled = true,
 }: GoToHotkeysProps) => {
   const navigate = useNavigate();
 
@@ -21,15 +22,18 @@ export const useGoToHotkeys = ({
     'g',
     key,
     () => {
+      if (!isEnabled) {
+        return;
+      }
+
       preNavigateFunction?.();
       navigate(location);
     },
-    AppHotkeyScope.Goto,
     {
       enableOnContentEditable: true,
       enableOnFormTags: true,
       preventDefault: true,
     },
-    [navigate],
+    [navigate, location, preNavigateFunction, isEnabled],
   );
 };

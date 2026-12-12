@@ -1,14 +1,16 @@
-import { OBJECT_SORT_DROPDOWN_ID } from '@/object-record/object-sort-dropdown/constants/ObjectSortDropdownId';
+import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
+import { getObjectSortDropdownId } from '@/object-record/object-sort-dropdown/utils/getObjectSortDropdownId';
 import { useResetSortDropdown } from '@/object-record/object-sort-dropdown/hooks/useResetSortDropdown';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
 
 export const useCloseSortDropdown = () => {
   const { resetSortDropdown } = useResetSortDropdown();
 
-  const { closeDropdown } = useDropdown(OBJECT_SORT_DROPDOWN_ID);
+  const { closeDropdown } = useCloseDropdown();
+  const { recordIndexId } = useRecordIndexContextOrThrow();
 
   const closeSortDropdown = () => {
-    closeDropdown();
+    closeDropdown(getObjectSortDropdownId(recordIndexId));
     resetSortDropdown();
   };
 

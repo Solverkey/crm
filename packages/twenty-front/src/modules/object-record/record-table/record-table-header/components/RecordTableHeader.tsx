@@ -1,97 +1,49 @@
-import styled from '@emotion/styled';
-
+import { FieldDescriptionTooltipProvider } from '@/object-record/record-field/ui/components/FieldDescriptionTooltipProvider';
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
 import { TABLE_Z_INDEX } from '@/object-record/record-table/constants/TableZIndex';
-import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
-import { RecordTableHeaderCell } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderCell';
 import { RecordTableHeaderCheckboxColumn } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderCheckboxColumn';
+import { RecordTableHeaderDnd } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderDnd';
 import { RecordTableHeaderDragDropColumn } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderDragDropColumn';
-import { RecordTableHeaderLastColumn } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderLastColumn';
-import { MOBILE_VIEWPORT } from 'twenty-ui/theme';
+import { RecordTableHeaderFirstCell } from '@/object-record/record-table/record-table-header/components/RecordTableHeaderFirstCell';
+import { useResizeTableHeader } from '@/object-record/record-table/record-table-header/hooks/useResizeTableHeader';
+import { useIsRecordTableCheckboxColumnHidden } from '@/object-record/record-table/hooks/useIsRecordTableCheckboxColumnHidden';
+import { isRecordTableDragColumnHiddenComponentState } from '@/object-record/record-table/states/isRecordTableDragColumnHiddenComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { styled } from '@linaria/react';
+import { themeCssVariables } from 'twenty-ui/theme';
 
-export const FIRST_TH_WIDTH = '9px';
-
-const StyledTableHead = styled.thead`
-  cursor: pointer;
-
-  th:nth-of-type(1) {
-    width: ${FIRST_TH_WIDTH};
-    left: 0;
-    border-right-color: ${({ theme }) => theme.background.primary};
-  }
-
-  th:nth-of-type(2) {
-    border-right-color: ${({ theme }) => theme.background.primary};
-  }
-
-  &.first-columns-sticky {
-    th:nth-of-type(1) {
-      position: sticky;
-      left: 0;
-      z-index: ${TABLE_Z_INDEX.header.default};
-      transition: 0.3s ease;
-    }
-
-    th:nth-of-type(2) {
-      position: sticky;
-      left: 11px;
-      z-index: ${TABLE_Z_INDEX.header.default};
-      transition: 0.3s ease;
-    }
-
-    th:nth-of-type(3) {
-      position: sticky;
-      left: 43px;
-      z-index: ${TABLE_Z_INDEX.header.default};
-      transition: 0.3s ease;
-
-      &::after {
-        content: '';
-        position: absolute;
-        top: -1px;
-        height: calc(100% + 2px);
-        width: 4px;
-        right: 0px;
-        box-shadow: ${({ theme }) => theme.boxShadow.light};
-        clip-path: inset(0px -4px 0px 0px);
-      }
-
-      @media (max-width: ${MOBILE_VIEWPORT}px) {
-        width: 34px;
-        max-width: 34px;
-      }
-    }
-  }
-
-  &.header-sticky {
-    th {
-      position: sticky;
-      top: 0;
-      z-index: ${TABLE_Z_INDEX.header.default};
-    }
-  }
-
-  &.header-sticky.first-columns-sticky {
-    th:nth-of-type(1),
-    th:nth-of-type(2),
-    th:nth-of-type(3) {
-      z-index: ${TABLE_Z_INDEX.header.stickyColumn};
-    }
-  }
+// Takes the first slot of the virtualized row grid, pitched at RECORD_TABLE_ROW_HEIGHT + 1 (bottom border).
+const StyledHeaderContainer = styled.div`
+  background-color: ${themeCssVariables.background.primary};
+  box-shadow: 0 -1px 0 ${themeCssVariables.background.primary};
+  display: flex;
+  flex-direction: row;
+  height: ${RECORD_TABLE_ROW_HEIGHT + 1}px;
+  position: sticky;
+  top: 0;
+  z-index: ${TABLE_Z_INDEX.headerRow};
 `;
 
 export const RecordTableHeader = () => {
-  const { visibleTableColumns } = useRecordTableContextOrThrow();
+  const isRecordTableDragColumnHidden = useAtomComponentStateValue(
+    isRecordTableDragColumnHiddenComponentState,
+  );
+
+  const isRecordTableCheckboxColumnHidden =
+    useIsRecordTableCheckboxColumnHidden();
+
+  useResizeTableHeader();
 
   return (
-    <StyledTableHead id="record-table-header" data-select-disable>
-      <tr>
-        <RecordTableHeaderDragDropColumn />
-        <RecordTableHeaderCheckboxColumn />
-        {visibleTableColumns.map((column) => (
-          <RecordTableHeaderCell key={column.fieldMetadataId} column={column} />
-        ))}
-        <RecordTableHeaderLastColumn />
-      </tr>
-    </StyledTableHead>
+    <FieldDescriptionTooltipProvider>
+      <StyledHeaderContainer>
+        {!isRecordTableDragColumnHidden && <RecordTableHeaderDragDropColumn />}
+        {!isRecordTableCheckboxColumnHidden && (
+          <RecordTableHeaderCheckboxColumn />
+        )}
+        <RecordTableHeaderFirstCell />
+        <RecordTableHeaderDnd />
+      </StyledHeaderContainer>
+    </FieldDescriptionTooltipProvider>
   );
 };

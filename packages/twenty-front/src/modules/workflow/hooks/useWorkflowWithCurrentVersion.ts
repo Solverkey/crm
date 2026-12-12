@@ -1,62 +1,38 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import {
-  Workflow,
-  WorkflowWithCurrentVersion,
-} from '@/workflow/types/Workflow';
-import { useMemo } from 'react';
+import { useCoreWorkflowForShowPage } from '@/object-core/workflows/hooks/useCoreWorkflowForShowPage';
+import { useCoreWorkflowVersionContent } from '@/object-core/workflows/hooks/useCoreWorkflowVersionContent';
+import { getWorkflowCurrentVersion } from '@/workflow/utils/getWorkflowCurrentVersion';
+import { type WorkflowWithCurrentVersion } from '@/workflow/types/Workflow';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useWorkflowWithCurrentVersion = (
   workflowId: string | undefined,
 ): WorkflowWithCurrentVersion | undefined => {
-  const { record: workflow } = useFindOneRecord<Workflow>({
-    objectNameSingular: CoreObjectNameSingular.Workflow,
-    objectRecordId: workflowId,
-    recordGqlFields: {
-      id: true,
-      name: true,
-      statuses: true,
-      lastPublishedVersionId: true,
-      versions: {
-        id: true,
-        status: true,
-        name: true,
-        steps: true,
-        trigger: true,
-        workflowId: true,
-        deletedAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    },
-    skip: !isDefined(workflowId),
+  const { coreWorkflow, versions } = useCoreWorkflowForShowPage({
+    coreWorkflowId: workflowId,
   });
 
-  return useMemo(() => {
-    if (!isDefined(workflow)) {
-      return undefined;
-    }
+  const workflowVersions = [...versions].sort((a, b) =>
+    a.createdAt > b.createdAt ? -1 : 1,
+  );
 
-    const draftVersion = workflow.versions.find(
-      (workflowVersion) => workflowVersion.status === 'DRAFT',
-    );
+  const currentVersionId = getWorkflowCurrentVersion({
+    versions: workflowVersions,
+    lastPublishedVersionId: coreWorkflow?.lastPublishedVersionId,
+  })?.id;
 
-    const workflowVersions = [...workflow.versions];
+  const currentVersion = useCoreWorkflowVersionContent({
+    coreWorkflowId: workflowId,
+    coreWorkflowVersionId: currentVersionId,
+  });
 
-    workflowVersions.sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1));
+  if (!isDefined(coreWorkflow) || !isDefined(currentVersion)) {
+    return undefined;
+  }
 
-    const latestVersion = workflowVersions[0];
-
-    const currentVersion = draftVersion ?? latestVersion;
-
-    if (!isDefined(currentVersion)) {
-      return undefined;
-    }
-
-    return {
-      ...workflow,
-      currentVersion,
-    };
-  }, [workflow]);
+  return {
+    ...coreWorkflow,
+    __typename: 'Workflow',
+    versions: workflowVersions,
+    currentVersion,
+  };
 };

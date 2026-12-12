@@ -1,25 +1,21 @@
 import { Scope } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 
+import { Repository } from 'typeorm';
+
+import { MessageChannelSyncStage } from 'twenty-shared/types';
 import { Process } from 'src/engine/core-modules/message-queue/decorators/process.decorator';
 import { Processor } from 'src/engine/core-modules/message-queue/decorators/processor.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { ConnectedAccountRefreshAccessTokenExceptionCode } from 'src/modules/connected-account/refresh-tokens-manager/exceptions/connected-account-refresh-tokens.exception';
-import { ConnectedAccountRefreshTokensService } from 'src/modules/connected-account/refresh-tokens-manager/services/connected-account-refresh-tokens.service';
-import { isThrottled } from 'src/modules/connected-account/utils/is-throttled';
-import {
-  MessageChannelSyncStage,
-  MessageChannelWorkspaceEntity,
-} from 'src/modules/messaging/common/standard-objects/message-channel.workspace-entity';
-import { MessageImportDriverExceptionCode } from 'src/modules/messaging/message-import-manager/drivers/exceptions/message-import-driver.exception';
-import { MessageImportExceptionCode } from 'src/modules/messaging/message-import-manager/exceptions/message-import.exception';
-import { MessagingFullMessageListFetchService } from 'src/modules/messaging/message-import-manager/services/messaging-full-message-list-fetch.service';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 import {
   MessageImportExceptionHandlerService,
   MessageImportSyncStep,
 } from 'src/modules/messaging/message-import-manager/services/messaging-import-exception-handler.service';
-import { MessagingPartialMessageListFetchService } from 'src/modules/messaging/message-import-manager/services/messaging-partial-message-list-fetch.service';
+import { MessagingMessageListFetchService } from 'src/modules/messaging/message-import-manager/services/messaging-message-list-fetch.service';
 import { MessagingMonitoringService } from 'src/modules/messaging/monitoring/services/messaging-monitoring.service';
+import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 
 export type MessagingMessageListFetchJobData = {
   messageChannelId: string;
@@ -32,11 +28,11 @@ export type MessagingMessageListFetchJobData = {
 })
 export class MessagingMessageListFetchJob {
   constructor(
-    private readonly messagingFullMessageListFetchService: MessagingFullMessageListFetchService,
-    private readonly messagingPartialMessageListFetchService: MessagingPartialMessageListFetchService,
+    private readonly messagingMessageListFetchService: MessagingMessageListFetchService,
     private readonly messagingMonitoringService: MessagingMonitoringService,
-    private readonly twentyORMManager: TwentyORMManager,
-    private readonly connectedAccountRefreshTokensService: ConnectedAccountRefreshTokensService,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    @InjectRepository(MessageChannelEntity)
+    private readonly messageChannelRepository: Repository<MessageChannelEntity>,
     private readonly messageImportErrorHandlerService: MessageImportExceptionHandlerService,
   ) {}
 
@@ -50,125 +46,65 @@ export class MessagingMessageListFetchJob {
       workspaceId,
     });
 
-    const messageChannelRepository =
-      await this.twentyORMManager.getRepository<MessageChannelWorkspaceEntity>(
-        'messageChannel',
-      );
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    const messageChannel = await messageChannelRepository.findOne({
-      where: {
-        id: messageChannelId,
-      },
-      relations: ['connectedAccount', 'messageFolders'],
-    });
-
-    if (!messageChannel) {
-      await this.messagingMonitoringService.track({
-        eventName: 'message_list_fetch_job.error.message_channel_not_found',
-        messageChannelId,
-        workspaceId,
-      });
-
-      return;
-    }
-
-    try {
-      if (
-        isThrottled(
-          messageChannel.syncStageStartedAt,
-          messageChannel.throttleFailureCount,
-        )
-      ) {
-        return;
-      }
-
-      try {
-        messageChannel.connectedAccount.accessToken =
-          await this.connectedAccountRefreshTokensService.refreshAndSaveTokens(
-            messageChannel.connectedAccount,
+    await this.workspaceOrmManager.executeInWorkspaceContext(
+      async () => {
+        const messageChannel = await this.messageChannelRepository.findOne({
+          where: {
+            id: messageChannelId,
             workspaceId,
-          );
-      } catch (error) {
-        switch (error.code) {
-          case ConnectedAccountRefreshAccessTokenExceptionCode.REFRESH_ACCESS_TOKEN_FAILED:
-          case ConnectedAccountRefreshAccessTokenExceptionCode.REFRESH_TOKEN_NOT_FOUND:
-            await this.messagingMonitoringService.track({
-              eventName: `refresh_token.error.insufficient_permissions`,
-              workspaceId,
-              connectedAccountId: messageChannel.connectedAccountId,
-              messageChannelId: messageChannel.id,
-              message: `${error.code}: ${error.reason ?? ''}`,
-            });
-            throw {
-              code: MessageImportDriverExceptionCode.INSUFFICIENT_PERMISSIONS,
-              message: error.message,
-            };
-          case ConnectedAccountRefreshAccessTokenExceptionCode.PROVIDER_NOT_SUPPORTED:
-            throw {
-              code: MessageImportExceptionCode.PROVIDER_NOT_SUPPORTED,
-              message: error.message,
-            };
-          default:
-            throw error;
+          },
+          relations: { connectedAccount: true, messageFolders: true },
+        });
+
+        if (!messageChannel) {
+          await this.messagingMonitoringService.track({
+            eventName: 'message_list_fetch_job.error.message_channel_not_found',
+            messageChannelId,
+            workspaceId,
+          });
+
+          return;
         }
-      }
 
-      switch (messageChannel.syncStage) {
-        case MessageChannelSyncStage.PARTIAL_MESSAGE_LIST_FETCH_PENDING:
+        if (
+          messageChannel.syncStage !==
+          MessageChannelSyncStage.MESSAGE_LIST_FETCH_SCHEDULED
+        ) {
+          return;
+        }
+
+        try {
           await this.messagingMonitoringService.track({
-            eventName: 'partial_message_list_fetch.started',
+            eventName: 'message_list_fetch.started',
             workspaceId,
             connectedAccountId: messageChannel.connectedAccount.id,
             messageChannelId: messageChannel.id,
           });
 
-          await this.messagingPartialMessageListFetchService.processMessageListFetch(
-            messageChannel,
-            messageChannel.connectedAccount,
-            workspaceId,
-          );
-
-          await this.messagingMonitoringService.track({
-            eventName: 'partial_message_list_fetch.completed',
-            workspaceId,
-            connectedAccountId: messageChannel.connectedAccount.id,
-            messageChannelId: messageChannel.id,
-          });
-
-          break;
-
-        case MessageChannelSyncStage.FULL_MESSAGE_LIST_FETCH_PENDING:
-          await this.messagingMonitoringService.track({
-            eventName: 'full_message_list_fetch.started',
-            workspaceId,
-            connectedAccountId: messageChannel.connectedAccount.id,
-            messageChannelId: messageChannel.id,
-          });
-
-          await this.messagingFullMessageListFetchService.processMessageListFetch(
+          await this.messagingMessageListFetchService.processMessageListFetch(
             messageChannel,
             workspaceId,
           );
 
           await this.messagingMonitoringService.track({
-            eventName: 'full_message_list_fetch.completed',
+            eventName: 'message_list_fetch.completed',
             workspaceId,
             connectedAccountId: messageChannel.connectedAccount.id,
             messageChannelId: messageChannel.id,
           });
-
-          break;
-
-        default:
-          break;
-      }
-    } catch (error) {
-      await this.messageImportErrorHandlerService.handleDriverException(
-        error,
-        MessageImportSyncStep.FULL_OR_PARTIAL_MESSAGE_LIST_FETCH,
-        messageChannel,
-        workspaceId,
-      );
-    }
+        } catch (error) {
+          await this.messageImportErrorHandlerService.handleDriverException(
+            error,
+            MessageImportSyncStep.MESSAGE_LIST_FETCH,
+            messageChannel,
+            workspaceId,
+          );
+        }
+      },
+      authContext,
+      { lite: true },
+    );
   }
 }

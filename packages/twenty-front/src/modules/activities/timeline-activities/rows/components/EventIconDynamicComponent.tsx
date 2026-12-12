@@ -1,37 +1,24 @@
-import { TimelineActivity } from '@/activities/timeline-activities/types/TimelineActivity';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import {
-  IconCirclePlus,
-  IconEditCircle,
-  IconRestore,
-  IconTrash,
-  useIcons,
-} from 'twenty-ui/display';
+import { ObjectMetadataIcon } from '@/object-metadata/components/ObjectMetadataIcon';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { isDefined } from 'twenty-shared/utils';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { useTheme } from 'twenty-ui/theme';
 
 export const EventIconDynamicComponent = ({
-  event,
+  eventIcon,
   linkedObjectMetadataItem,
 }: {
-  event: TimelineActivity;
-  linkedObjectMetadataItem: ObjectMetadataItem | null;
+  eventIcon: string | null;
+  linkedObjectMetadataItem: EnrichedObjectMetadataItem | null;
 }) => {
   const { getIcon } = useIcons();
-  const [, eventAction] = event.name.split('.');
+  const theme = useTheme();
 
-  if (eventAction === 'created') {
-    return <IconCirclePlus />;
-  }
-  if (eventAction === 'updated') {
-    return <IconEditCircle />;
-  }
-  if (eventAction === 'deleted') {
-    return <IconTrash />;
-  }
-  if (eventAction === 'restored') {
-    return <IconRestore />;
+  if (!isDefined(eventIcon)) {
+    return <ObjectMetadataIcon objectMetadataItem={linkedObjectMetadataItem} />;
   }
 
-  const IconComponent = getIcon(linkedObjectMetadataItem?.icon);
+  const EventIcon = getIcon(eventIcon);
 
-  return <IconComponent />;
+  return <EventIcon size={theme.icon.size.md} />;
 };

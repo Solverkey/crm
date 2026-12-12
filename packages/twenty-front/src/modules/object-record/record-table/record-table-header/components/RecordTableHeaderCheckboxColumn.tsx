@@ -1,54 +1,66 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
+import { useLingui } from '@lingui/react/macro';
 
 import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
+import { themeCssVariables } from 'twenty-ui/theme';
+
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidth';
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH_CLASS_NAME } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidthClassName';
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
-import { useRecordTable } from '@/object-record/record-table/hooks/useRecordTable';
+import { useResetRecordSelection } from '@/object-record/record-selection/hooks/useResetRecordSelection';
+import { useSelectAllRows } from '@/object-record/record-table/hooks/internal/useSelectAllRows';
 import { isRecordTableInitialLoadingComponentState } from '@/object-record/record-table/states/isRecordTableInitialLoadingComponentState';
-import { isRecordTableRowActiveComponentFamilyState } from '@/object-record/record-table/states/isRecordTableRowActiveComponentFamilyState';
-import { isRecordTableRowFocusedComponentFamilyState } from '@/object-record/record-table/states/isRecordTableRowFocusedComponentFamilyState';
-import { allRowsSelectedStatusComponentSelector } from '@/object-record/record-table/states/selectors/allRowsSelectedStatusComponentSelector';
-import { useRecoilComponentFamilyValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyValueV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { Checkbox } from 'twenty-ui/input';
+import { allRecordsSelectedStatusComponentSelector } from '@/object-record/record-selection/states/selectors/allRecordsSelectedStatusComponentSelector';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { cx } from '@linaria/core';
+import { Checkbox } from 'twenty-ui/primitives/input';
 
 const StyledContainer = styled.div`
   align-items: center;
+  background-color: ${themeCssVariables.background.primary};
+  border-bottom: 1px solid ${themeCssVariables.border.color.light};
   display: flex;
-  height: 32px;
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
   justify-content: center;
-  background-color: ${({ theme }) => theme.background.primary};
+  min-width: 24px;
+  padding-right: ${themeCssVariables.spacing[1]};
 `;
 
-const StyledColumnHeaderCell = styled.th<{
-  isFirstRowActiveOrFocused: boolean;
-}>`
-  background-color: ${({ theme }) => theme.background.primary};
-  border-bottom: ${({ isFirstRowActiveOrFocused, theme }) =>
-    isFirstRowActiveOrFocused
-      ? 'none'
-      : `1px solid ${theme.border.color.light}`};
-  border-right: transparent;
-  width: 30px;
+const StyledColumnHeaderCell = styled.div`
+  background-color: ${themeCssVariables.background.primary};
+
+  cursor: pointer;
+
+  max-height: ${RECORD_TABLE_ROW_HEIGHT}px;
+
+  min-width: ${RECORD_TABLE_COLUMN_CHECKBOX_WIDTH}px;
 `;
 
 export const RecordTableHeaderCheckboxColumn = () => {
-  const allRowsSelectedStatus = useRecoilComponentValueV2(
-    allRowsSelectedStatusComponentSelector,
+  const { t } = useLingui();
+
+  const allRowsSelectedStatus = useAtomComponentSelectorValue(
+    allRecordsSelectedStatusComponentSelector,
   );
-  const { selectAllRows, resetTableRowSelection, setHasUserSelectedAllRows } =
-    useRecordTable();
+
+  const { selectAllRows } = useSelectAllRows();
+
+  const { resetRecordSelection } = useResetRecordSelection();
+
   const checked =
     allRowsSelectedStatus === 'all' || allRowsSelectedStatus === 'some';
   const indeterminate = allRowsSelectedStatus === 'some';
 
   const { recordTableId } = useRecordTableContextOrThrow();
 
-  const isRecordTableInitialLoading = useRecoilComponentValueV2(
+  const isRecordTableInitialLoading = useAtomComponentStateValue(
     isRecordTableInitialLoadingComponentState,
     recordTableId,
   );
 
-  const allRecordIds = useRecoilComponentValueV2(
+  const allRecordIds = useAtomComponentSelectorValue(
     recordIndexAllRecordIdsComponentSelector,
     recordTableId,
   );
@@ -58,37 +70,27 @@ export const RecordTableHeaderCheckboxColumn = () => {
 
   const onChange = () => {
     if (checked) {
-      setHasUserSelectedAllRows(false);
-      resetTableRowSelection();
+      resetRecordSelection();
     } else {
-      setHasUserSelectedAllRows(true);
       selectAllRows();
     }
   };
 
-  const isFirstRowActive = useRecoilComponentFamilyValueV2(
-    isRecordTableRowActiveComponentFamilyState,
-    0,
-  );
-
-  const isFirstRowFocused = useRecoilComponentFamilyValueV2(
-    isRecordTableRowFocusedComponentFamilyState,
-    0,
-  );
-
-  const isFirstRowActiveOrFocused = isFirstRowActive || isFirstRowFocused;
-
   return (
     <StyledColumnHeaderCell
-      isFirstRowActiveOrFocused={isFirstRowActiveOrFocused}
+      className={cx(
+        'header-cell',
+        RECORD_TABLE_COLUMN_CHECKBOX_WIDTH_CLASS_NAME,
+      )}
     >
       <StyledContainer data-select-disable>
         <Checkbox
           hoverable
           checked={checked}
-          onChange={onChange}
+          onCheckedChange={() => onChange()}
           indeterminate={indeterminate}
           disabled={recordTableIsEmpty}
+          aria-label={t`Select all rows`}
         />
       </StyledContainer>
     </StyledColumnHeaderCell>

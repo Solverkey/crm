@@ -1,75 +1,52 @@
-import { isNonEmptyString, isUndefined } from '@sniptt/guards';
-import { useRef } from 'react';
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
+import { isDefined } from 'twenty-shared/utils';
+import { isUndefined } from '@sniptt/guards';
 import { Key } from 'ts-key-enum';
 
-import { DropdownMenuSkeletonItem } from '@/ui/input/relation-picker/components/skeletons/DropdownMenuSkeletonItem';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
 import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
 
+import { RecordPickerInitialLoadingEmptyContainer } from '@/object-record/record-picker/components/RecordPickerInitialLoadingEmptyContainer';
+import { RecordPickerLoadingSkeletonList } from '@/object-record/record-picker/components/RecordPickerLoadingSkeletonList';
+import { RecordPickerNoRecordFoundMenuItem } from '@/object-record/record-picker/components/RecordPickerNoRecordFoundMenuItem';
 import { SingleRecordPickerMenuItem } from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerMenuItem';
 import { SingleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/single-record-picker/states/contexts/SingleRecordPickerComponentInstanceContext';
+import { singleRecordPickerSearchFilterComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSearchFilterComponentState';
 import { singleRecordPickerSelectedIdComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSelectedIdComponentState';
-import { SingleRecordPickerHotkeyScope } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerHotkeyScope';
-import { SingleRecordPickerRecord } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerRecord';
+import { singleRecordPickerShouldShowInitialLoadingComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerShouldShowInitialLoadingComponentState';
+import { singleRecordPickerShouldShowSkeletonComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerShouldShowSkeletonComponentState';
+import { getSingleRecordPickerPreselection } from '@/object-record/record-picker/single-record-picker/utils/getSingleRecordPickerPreselection';
 import { getSingleRecordPickerSelectableListId } from '@/object-record/record-picker/single-record-picker/utils/getSingleRecordPickerSelectableListId';
+import { type RecordPickerPickableMorphItem } from '@/object-record/record-picker/types/RecordPickerPickableMorphItem';
 import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
-import { isSelectedItemIdComponentFamilySelector } from '@/ui/layout/selectable-list/states/selectors/isSelectedItemIdComponentFamilySelector';
+import { isSelectedItemIdComponentFamilyState } from '@/ui/layout/selectable-list/states/isSelectedItemIdComponentFamilyState';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
-import { useRecoilComponentFamilyValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyValueV2';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
-import styled from '@emotion/styled';
-import { isDefined } from 'twenty-shared/utils';
-import { IconComponent } from 'twenty-ui/display';
-import { MenuItemSelect } from 'twenty-ui/navigation';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomComponentFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateValue';
+import { type IconComponent } from 'twenty-ui/icon';
 
 export type SingleRecordPickerMenuItemsProps = {
   EmptyIcon?: IconComponent;
   emptyLabel?: string;
-  recordsToSelect: SingleRecordPickerRecord[];
-  loading?: boolean;
+  pickableMorphItems: RecordPickerPickableMorphItem[];
   onCancel?: () => void;
-  onRecordSelected: (entity?: SingleRecordPickerRecord) => void;
-  selectedRecord?: SingleRecordPickerRecord;
-  hotkeyScope?: string;
-  isFiltered: boolean;
+  onMorphItemSelected: (morphItem?: RecordPickerPickableMorphItem) => void;
+  focusId: string;
+  isSearchLoading?: boolean;
 };
-
-const StyledContainer = styled.div`
-  display: flex;
-`;
 
 export const SingleRecordPickerMenuItems = ({
   EmptyIcon,
   emptyLabel,
-  recordsToSelect,
-  loading,
+  pickableMorphItems,
   onCancel,
-  onRecordSelected,
-  selectedRecord,
-  hotkeyScope = SingleRecordPickerHotkeyScope.SingleRecordPicker,
-  isFiltered,
+  onMorphItemSelected,
+  focusId,
+  isSearchLoading = false,
 }: SingleRecordPickerMenuItemsProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const selectNone = emptyLabel
-    ? {
-        __typename: '',
-        id: 'select-none',
-        name: emptyLabel,
-      }
-    : null;
-
-  const recordsInDropdown = [
-    selectNone,
-    selectedRecord,
-    ...recordsToSelect,
-  ].filter(
-    (entity): entity is SingleRecordPickerRecord =>
-      isDefined(entity) && isNonEmptyString(entity.name),
-  );
-
   const recordPickerComponentInstanceId =
     useAvailableComponentInstanceIdOrThrow(
       SingleRecordPickerComponentInstanceContext,
@@ -82,82 +59,106 @@ export const SingleRecordPickerMenuItems = ({
     selectableListComponentInstanceId,
   );
 
-  const isSelectedSelectNoneButton = useRecoilComponentFamilyValueV2(
-    isSelectedItemIdComponentFamilySelector,
-    selectableListComponentInstanceId,
+  const isSelectedItemId = useAtomComponentFamilyStateValue(
+    isSelectedItemIdComponentFamilyState,
     'select-none',
+    selectableListComponentInstanceId,
   );
 
-  useScopedHotkeys(
-    [Key.Escape],
-    () => {
+  useHotkeysOnFocusedElement({
+    keys: Key.Escape,
+    callback: () => {
       resetSelectedItem();
       onCancel?.();
     },
-    hotkeyScope,
-    [onCancel, resetSelectedItem],
+    focusId,
+    dependencies: [onCancel, resetSelectedItem],
+  });
+
+  const selectableItemIds = [
+    ...(emptyLabel ? ['select-none'] : []),
+    ...pickableMorphItems.map((morphItem) => morphItem.recordId),
+  ];
+  const [singleRecordPickerSelectedId, setSingleRecordPickerSelectedId] =
+    useAtomComponentState(singleRecordPickerSelectedIdComponentState);
+
+  const singleRecordPickerShouldShowSkeleton = useAtomComponentStateValue(
+    singleRecordPickerShouldShowSkeletonComponentState,
   );
 
-  const selectableItemIds = recordsInDropdown.map((entity) => entity.id);
-  const [selectedRecordId, setSelectedRecordId] = useRecoilComponentStateV2(
-    singleRecordPickerSelectedIdComponentState,
+  const singleRecordPickerShouldShowInitialLoading = useAtomComponentStateValue(
+    singleRecordPickerShouldShowInitialLoadingComponentState,
   );
+
+  const itemsMatchingSearchFilter = pickableMorphItems.filter(
+    (morphItem) => morphItem.isMatchingSearchFilter,
+  );
+
+  const singleRecordPickerSearchFilter = useAtomComponentStateValue(
+    singleRecordPickerSearchFilterComponentState,
+  );
+
+  const preselection = getSingleRecordPickerPreselection({
+    hasEmptyOption: isDefined(emptyLabel),
+    searchFilter: singleRecordPickerSearchFilter,
+    isSearchLoading,
+    firstMatchingRecordId: itemsMatchingSearchFilter[0]?.recordId,
+  });
+
+  const searchHasNoResults = itemsMatchingSearchFilter.length === 0;
+
+  const shouldShowInitialLoading =
+    singleRecordPickerShouldShowInitialLoading && searchHasNoResults;
 
   return (
-    <StyledContainer ref={containerRef}>
-      <SelectableList
-        selectableListInstanceId={selectableListComponentInstanceId}
-        selectableItemIdArray={selectableItemIds}
-        hotkeyScope={hotkeyScope}
-      >
-        <DropdownMenuItemsContainer hasMaxHeight>
-          {loading && !isFiltered ? (
-            <DropdownMenuSkeletonItem />
-          ) : recordsInDropdown.length === 0 && !loading ? (
-            <></>
-          ) : (
-            recordsInDropdown?.map((record) => {
-              switch (record.id) {
-                case 'select-none': {
-                  return (
-                    emptyLabel && (
-                      <SelectableListItem
-                        key={record.id}
-                        itemId={record.id}
-                        onEnter={() => {
-                          setSelectedRecordId(undefined);
-                          onRecordSelected();
-                        }}
-                      >
-                        <MenuItemSelect
-                          onClick={() => {
-                            setSelectedRecordId(undefined);
-                            onRecordSelected();
-                          }}
-                          LeftIcon={EmptyIcon}
-                          text={emptyLabel}
-                          selected={isUndefined(selectedRecordId)}
-                          focused={isSelectedSelectNoneButton}
-                        />
-                      </SelectableListItem>
-                    )
-                  );
-                }
-                default: {
-                  return (
-                    <SingleRecordPickerMenuItem
-                      key={record.id}
-                      record={record}
-                      onRecordSelected={onRecordSelected}
-                      selectedRecord={selectedRecord}
-                    />
-                  );
-                }
-              }
-            })
-          )}
-        </DropdownMenuItemsContainer>
-      </SelectableList>
-    </StyledContainer>
+    <SelectableList
+      selectableListInstanceId={selectableListComponentInstanceId}
+      selectableItemIdArray={selectableItemIds}
+      focusId={focusId}
+      preselection={preselection}
+    >
+      {emptyLabel && (
+        <SelectableListItem
+          key="select-none"
+          itemId="select-none"
+          onEnter={() => {
+            setSingleRecordPickerSelectedId(undefined);
+            onMorphItemSelected();
+          }}
+        >
+          <ListItemButton
+            onClick={() => {
+              setSingleRecordPickerSelectedId(undefined);
+              onMorphItemSelected();
+            }}
+            focused={isSelectedItemId}
+            role="option"
+            aria-selected={isUndefined(singleRecordPickerSelectedId)}
+            selected={isUndefined(singleRecordPickerSelectedId)}
+            indicator="check"
+            startIcon={<SelectOptionIcon Icon={EmptyIcon} />}
+          >
+            {emptyLabel}
+          </ListItemButton>
+        </SelectableListItem>
+      )}
+      {shouldShowInitialLoading ? (
+        <RecordPickerInitialLoadingEmptyContainer />
+      ) : singleRecordPickerShouldShowSkeleton ? (
+        <RecordPickerLoadingSkeletonList />
+      ) : (
+        itemsMatchingSearchFilter.map((morphItem) => (
+          <SingleRecordPickerMenuItem
+            key={morphItem.recordId}
+            morphItem={morphItem}
+            onMorphItemSelected={onMorphItemSelected}
+            isRecordSelected={
+              singleRecordPickerSelectedId === morphItem.recordId
+            }
+          />
+        ))
+      )}
+      {searchHasNoResults && <RecordPickerNoRecordFoundMenuItem />}
+    </SelectableList>
   );
 };

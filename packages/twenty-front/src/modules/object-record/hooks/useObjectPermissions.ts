@@ -1,29 +1,9 @@
-import { useRecoilValue } from 'recoil';
+import { objectPermissionsByObjectMetadataIdSelector } from '@/object-metadata/states/objectPermissionsByObjectMetadataIdSelector';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
-import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
-import { isDefined } from 'twenty-shared/utils';
-import { ObjectPermission } from '~/generated-metadata/graphql';
-
-type useObjectPermissionsReturnType = {
-  objectPermissionsByObjectMetadataId: Record<string, ObjectPermission>;
-};
-
-export const useObjectPermissions = (): useObjectPermissionsReturnType => {
-  const currentUserWorkspace = useRecoilValue(currentUserWorkspaceState);
-  const objectPermissions = currentUserWorkspace?.objectPermissions;
-
-  if (!isDefined(objectPermissions)) {
-    return {
-      objectPermissionsByObjectMetadataId: {},
-    };
-  }
-
-  const objectPermissionsByObjectMetadataId = objectPermissions?.reduce(
-    (acc: Record<string, ObjectPermission>, objectPermission) => {
-      acc[objectPermission.objectMetadataId] = objectPermission;
-      return acc;
-    },
-    {},
+export const useObjectPermissions = () => {
+  const objectPermissionsByObjectMetadataId = useAtomStateValue(
+    objectPermissionsByObjectMetadataIdSelector,
   );
 
   return {

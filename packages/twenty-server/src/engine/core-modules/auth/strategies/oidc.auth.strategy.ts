@@ -3,15 +3,16 @@
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 
-import { Request } from 'express';
-import { Strategy, StrategyOptions, TokenSet } from 'openid-client';
+import { isNonEmptyString } from '@sniptt/guards';
+import { type Request } from 'express';
+import { Strategy, type StrategyOptions, type TokenSet } from 'openid-client';
 
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
 
-export type OIDCRequest = Omit<
+export type OidcRequest = Omit<
   Request,
   'user' | 'workspace' | 'workspaceMetadataVersion'
 > & {
@@ -21,11 +22,13 @@ export type OIDCRequest = Omit<
     firstName?: string | null;
     lastName?: string | null;
     workspaceInviteHash?: string;
+    workspacePersonalInviteToken?: string;
+    oidcTokenClaims?: Record<string, unknown>;
   };
 };
 
 @Injectable()
-export class OIDCAuthStrategy extends PassportStrategy(
+export class OidcAuthStrategy extends PassportStrategy(
   Strategy,
   'openidconnect',
 ) {
@@ -45,14 +48,20 @@ export class OIDCAuthStrategy extends PassportStrategy(
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async authenticate(req: Request, options: any) {
+  // oxlint-disable-next-line typescript/no-explicit-any
+  authenticate(req: Request, options: any) {
     return super.authenticate(req, {
       ...options,
       state: JSON.stringify({
         identityProviderId: req.params.identityProviderId,
         ...(req.query.workspaceInviteHash
           ? { workspaceInviteHash: req.query.workspaceInviteHash }
+          : {}),
+        ...(isNonEmptyString(req.query.workspacePersonalInviteToken)
+          ? {
+              workspacePersonalInviteToken:
+                req.query.workspacePersonalInviteToken,
+            }
           : {}),
       }),
     });
@@ -61,6 +70,7 @@ export class OIDCAuthStrategy extends PassportStrategy(
   private extractState(req: Request): {
     identityProviderId: string;
     workspaceInviteHash?: string;
+    workspacePersonalInviteToken?: string;
   } {
     try {
       const state = JSON.parse(
@@ -76,8 +86,13 @@ export class OIDCAuthStrategy extends PassportStrategy(
       return {
         identityProviderId: state.identityProviderId,
         workspaceInviteHash: state.workspaceInviteHash,
+        workspacePersonalInviteToken: isNonEmptyString(
+          state.workspacePersonalInviteToken,
+        )
+          ? state.workspacePersonalInviteToken
+          : undefined,
       };
-    } catch (err) {
+    } catch {
       throw new AuthException('Invalid state', AuthExceptionCode.INVALID_INPUT);
     }
   }
@@ -85,8 +100,8 @@ export class OIDCAuthStrategy extends PassportStrategy(
   async validate(
     req: Request,
     tokenset: TokenSet,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    done: (err: any, user?: OIDCRequest['user']) => void,
+    // oxlint-disable-next-line typescript/no-explicit-any
+    done: (err: any, user?: OidcRequest['user']) => void,
   ) {
     try {
       const state = this.extractState(req);
@@ -107,9 +122,11 @@ export class OIDCAuthStrategy extends PassportStrategy(
       done(null, {
         email,
         workspaceInviteHash: state.workspaceInviteHash,
+        workspacePersonalInviteToken: state.workspacePersonalInviteToken,
         identityProviderId: state.identityProviderId,
         ...(userinfo.given_name ? { firstName: userinfo.given_name } : {}),
         ...(userinfo.family_name ? { lastName: userinfo.family_name } : {}),
+        oidcTokenClaims: tokenset.claims() as Record<string, unknown>,
       });
     } catch (err) {
       done(err);

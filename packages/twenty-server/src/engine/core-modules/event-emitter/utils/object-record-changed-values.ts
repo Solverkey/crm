@@ -1,36 +1,158 @@
-import deepEqual from 'deep-equal';
-import { FieldMetadataType } from 'twenty-shared/types';
+import {
+  FieldMetadataType,
+  RelationType,
+  type ObjectRecord,
+} from 'twenty-shared/types';
+import { fastDeepEqual, isDefined } from 'twenty-shared/utils';
 
-import { ObjectRecord } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
-import { ObjectMetadataInterface } from 'src/engine/metadata-modules/field-metadata/interfaces/object-metadata.interface';
+import { getFlatFieldsFromFlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/utils/get-flat-fields-for-flat-object-metadata.util';
+import { computeMorphOrRelationFieldJoinColumnName } from 'src/engine/metadata-modules/field-metadata/utils/compute-morph-or-relation-field-join-column-name.util';
+import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
+import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
+import { buildFieldMapsFromFlatObjectMetadata } from 'src/engine/metadata-modules/flat-field-metadata/utils/build-field-maps-from-flat-object-metadata.util';
+import { isMorphOrRelationFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/utils/is-morph-or-relation-flat-field-metadata.util';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
+
+export type RelationFieldChangeValue = {
+  id: string | null;
+};
+
+const buildRelationFieldChangeValue = (
+  relationId: string | null | undefined,
+): RelationFieldChangeValue => ({
+  id: isDefined(relationId) ? relationId : null,
+});
+
+const isManyToOneMorphOrRelationField = (
+  field: OrmFlatFieldMetadata,
+): boolean => {
+  return (
+    isMorphOrRelationFlatFieldMetadata(field) &&
+    field.settings?.relationType === RelationType.MANY_TO_ONE
+  );
+};
+
+export const computeUpdatedFieldsFromDiff = (
+  diff: Record<string, unknown>,
+  objectMetadataItem: FlatObjectMetadata,
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
+): string[] => {
+  const { fieldIdByName } = buildFieldMapsFromFlatObjectMetadata(
+    flatFieldMetadataMaps,
+    objectMetadataItem,
+  );
+
+  return Object.keys(diff).flatMap((diffKey) => {
+    const fieldId = fieldIdByName[diffKey];
+
+    if (!isDefined(fieldId)) {
+      return [diffKey];
+    }
+
+    const field = findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: fieldId,
+      flatEntityMaps: flatFieldMetadataMaps,
+    });
+
+    if (isDefined(field) && isManyToOneMorphOrRelationField(field)) {
+      return [
+        diffKey,
+        computeMorphOrRelationFieldJoinColumnName({ name: field.name }),
+      ];
+    }
+
+    return [diffKey];
+  });
+};
 
 export const objectRecordChangedValues = (
   oldRecord: Partial<ObjectRecord>,
   newRecord: Partial<ObjectRecord>,
-  updatedKeys: string[] | undefined,
-  objectMetadataItem: ObjectMetadataInterface,
+  objectMetadataItem: FlatObjectMetadata,
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
 ) => {
-  return Object.keys(newRecord).reduce(
-    (acc, key) => {
-      const field = objectMetadataItem.fields.find((f) => f.name === key);
+  const { fieldIdByName, fieldIdByJoinColumnName } =
+    buildFieldMapsFromFlatObjectMetadata(
+      flatFieldMetadataMaps,
+      objectMetadataItem,
+    );
+
+  const findFieldForKey = (key: string) => {
+    const fieldId = fieldIdByName[key] ?? fieldIdByJoinColumnName[key];
+
+    if (!isDefined(fieldId)) {
+      return undefined;
+    }
+
+    return findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: fieldId,
+      flatEntityMaps: flatFieldMetadataMaps,
+    });
+  };
+
+  const accumulator = Object.keys(newRecord).reduce(
+    (diffAccumulator, key) => {
+      const field = findFieldForKey(key);
+
       const oldRecordValue = oldRecord[key];
       const newRecordValue = newRecord[key];
 
       if (
         key === 'updatedAt' ||
-        !updatedKeys?.includes(key) ||
+        key === 'searchVector' ||
+        (isDefined(field) && isManyToOneMorphOrRelationField(field)) ||
         field?.type === FieldMetadataType.RELATION ||
-        deepEqual(oldRecordValue, newRecordValue)
+        field?.type === FieldMetadataType.MORPH_RELATION
       ) {
-        return acc;
+        return diffAccumulator;
       }
 
-      acc[key] = { before: oldRecordValue, after: newRecordValue };
+      if (fastDeepEqual(oldRecordValue, newRecordValue)) {
+        return diffAccumulator;
+      }
 
-      return acc;
+      diffAccumulator[key] = { before: oldRecordValue, after: newRecordValue };
+
+      return diffAccumulator;
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
+    // oxlint-disable-next-line typescript/no-explicit-any
     {} as Record<string, { before: any; after: any }>,
   );
+
+  const objectFields = getFlatFieldsFromFlatObjectMetadata(
+    objectMetadataItem,
+    flatFieldMetadataMaps,
+  );
+
+  for (const field of objectFields) {
+    if (
+      !isManyToOneMorphOrRelationField(field) ||
+      isDefined(accumulator[field.name])
+    ) {
+      continue;
+    }
+
+    const joinColumnName = computeMorphOrRelationFieldJoinColumnName({
+      name: field.name,
+    });
+    const oldJoinColumnValue = oldRecord[joinColumnName];
+    const newJoinColumnValue = newRecord[joinColumnName];
+
+    if (fastDeepEqual(oldJoinColumnValue, newJoinColumnValue)) {
+      continue;
+    }
+
+    accumulator[field.name] = {
+      before: buildRelationFieldChangeValue(
+        oldJoinColumnValue as string | null | undefined,
+      ),
+      after: buildRelationFieldChangeValue(
+        newJoinColumnValue as string | null | undefined,
+      ),
+    };
+  }
+
+  return accumulator;
 };

@@ -1,94 +1,80 @@
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { t } from '@lingui/core/macro';
 import {
   IconArchiveOff,
   IconDotsVertical,
   IconEye,
   IconPencil,
   IconTrash,
-} from 'twenty-ui/display';
-import { LightIconButton } from 'twenty-ui/input';
-import { MenuItem } from 'twenty-ui/navigation';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
+} from 'twenty-ui/icon';
+import { LightIconButton } from 'twenty-ui/components/input';
+import { Dropdown } from 'twenty-ui/components/navigation';
+
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { type FieldMetadataType } from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsObjectFieldInactiveActionDropdownProps = {
   isCustomField?: boolean;
+  isSystemField?: boolean;
   fieldType?: FieldMetadataType;
+  fieldMetadataItemId: string;
   onActivate: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  scopeKey: string;
+  readonly?: boolean;
 };
 
 export const SettingsObjectFieldInactiveActionDropdown = ({
+  fieldMetadataItemId,
   onActivate,
-  scopeKey,
+  readonly = false,
   onDelete,
   onEdit,
   isCustomField,
+  isSystemField,
 }: SettingsObjectFieldInactiveActionDropdownProps) => {
-  const dropdownId = `${scopeKey}-settings-field-disabled-action-dropdown`;
-
-  const { closeDropdown } = useDropdown(dropdownId);
-
-  const handleActivate = () => {
-    onActivate();
-    closeDropdown();
-  };
-
-  const handleDelete = () => {
-    onDelete();
-    closeDropdown();
-  };
-
-  const handleEdit = () => {
-    onEdit();
-    closeDropdown();
-  };
-
-  const isDeletable = isCustomField;
+  const { t } = useLingui();
+  const isDeletable = isCustomField && !isSystemField;
 
   return (
-    <Dropdown
-      dropdownId={dropdownId}
-      clickableComponent={
-        <LightIconButton
-          aria-label="Inactive Field Options"
-          Icon={IconDotsVertical}
-          accent="tertiary"
-        />
-      }
-      dropdownComponents={
-        <DropdownContent widthInPixels={GenericDropdownContentWidth.Narrow}>
-          <DropdownMenuItemsContainer>
-            <MenuItem
-              text={isCustomField ? t`Edit` : t`View`}
-              LeftIcon={isCustomField ? IconPencil : IconEye}
-              onClick={handleEdit}
-            />
-            <MenuItem
-              text={t`Activate`}
-              LeftIcon={IconArchiveOff}
-              onClick={handleActivate}
-            />
-            {isDeletable && (
-              <MenuItem
-                text={t`Delete`}
-                accent="danger"
-                LeftIcon={IconTrash}
-                onClick={handleDelete}
-              />
-            )}
-          </DropdownMenuItemsContainer>
-        </DropdownContent>
-      }
-      dropdownHotkeyScope={{
-        scope: dropdownId,
-      }}
-    />
+    <DropdownRoot
+      type="menu"
+      dropdownId={`${fieldMetadataItemId}-settings-field-disabled-action-dropdown`}
+    >
+      <Dropdown.Trigger
+        render={
+          <LightIconButton
+            aria-label={t`Inactive Field Options`}
+            emphasis="subtle"
+          >
+            <IconDotsVertical />
+          </LightIconButton>
+        }
+      />
+      <DropdownContent align="end" width={GenericDropdownContentWidth.Narrow}>
+        <Dropdown.Section>
+          <Dropdown.ActionItem
+            startIcon={isCustomField ? <IconPencil /> : <IconEye />}
+            onClick={onEdit}
+          >
+            {isCustomField && !readonly ? t`Edit` : t`View`}
+          </Dropdown.ActionItem>
+          {!readonly && (
+            <Dropdown.ActionItem
+              startIcon={<IconArchiveOff />}
+              onClick={onActivate}
+            >{t`Activate`}</Dropdown.ActionItem>
+          )}
+          {isDeletable && !readonly && (
+            <Dropdown.ActionItem
+              color="danger"
+              startIcon={<IconTrash />}
+              onClick={onDelete}
+            >{t`Delete`}</Dropdown.ActionItem>
+          )}
+        </Dropdown.Section>
+      </DropdownContent>
+    </DropdownRoot>
   );
 };

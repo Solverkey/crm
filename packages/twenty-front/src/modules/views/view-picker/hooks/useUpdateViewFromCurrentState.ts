@@ -1,78 +1,95 @@
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useChangeView } from '@/views/hooks/useChangeView';
-import { useUpdateView } from '@/views/hooks/useUpdateView';
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
+
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { usePerformViewApiUpdate } from '@/views/hooks/internal/usePerformViewApiUpdate';
+import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
 import { useCloseAndResetViewPicker } from '@/views/view-picker/hooks/useCloseAndResetViewPicker';
 import { viewPickerInputNameComponentState } from '@/views/view-picker/states/viewPickerInputNameComponentState';
 import { viewPickerIsDirtyComponentState } from '@/views/view-picker/states/viewPickerIsDirtyComponentState';
 import { viewPickerIsPersistingComponentState } from '@/views/view-picker/states/viewPickerIsPersistingComponentState';
+import { viewPickerModeComponentState } from '@/views/view-picker/states/viewPickerModeComponentState';
 import { viewPickerReferenceViewIdComponentState } from '@/views/view-picker/states/viewPickerReferenceViewIdComponentState';
 import { viewPickerSelectedIconComponentState } from '@/views/view-picker/states/viewPickerSelectedIconComponentState';
-import { useRecoilCallback } from 'recoil';
+import { viewPickerIsPrivateComponentState } from '@/views/view-picker/states/viewPickerIsPrivateComponentState';
 
 export const useUpdateViewFromCurrentState = () => {
+  const { canPersistChanges } = useCanPersistViewChanges();
   const { closeAndResetViewPicker } = useCloseAndResetViewPicker();
 
-  const viewPickerInputNameCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerInputNameCallbackState = useAtomComponentStateCallbackState(
     viewPickerInputNameComponentState,
   );
 
-  const viewPickerSelectedIconCallbackState = useRecoilComponentCallbackStateV2(
-    viewPickerSelectedIconComponentState,
-  );
+  const viewPickerSelectedIconCallbackState =
+    useAtomComponentStateCallbackState(viewPickerSelectedIconComponentState);
 
-  const viewPickerIsPersistingCallbackState = useRecoilComponentCallbackStateV2(
-    viewPickerIsPersistingComponentState,
-  );
+  const viewPickerIsPersistingCallbackState =
+    useAtomComponentStateCallbackState(viewPickerIsPersistingComponentState);
 
-  const viewPickerIsDirtyCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerIsDirtyCallbackState = useAtomComponentStateCallbackState(
     viewPickerIsDirtyComponentState,
   );
 
+  const viewPickerModeCallbackState = useAtomComponentStateCallbackState(
+    viewPickerModeComponentState,
+  );
+
   const viewPickerReferenceViewIdCallbackState =
-    useRecoilComponentCallbackStateV2(viewPickerReferenceViewIdComponentState);
+    useAtomComponentStateCallbackState(viewPickerReferenceViewIdComponentState);
 
-  const { updateView } = useUpdateView();
-  const { changeView } = useChangeView();
+  const viewPickerIsPrivateCallbackState = useAtomComponentStateCallbackState(
+    viewPickerIsPrivateComponentState,
+  );
 
-  const updateViewFromCurrentState = useRecoilCallback(
-    ({ set, snapshot }) =>
-      async () => {
-        set(viewPickerIsPersistingCallbackState, true);
-        set(viewPickerIsDirtyCallbackState, false);
-        closeAndResetViewPicker();
+  const { performViewApiUpdate } = usePerformViewApiUpdate();
 
-        const viewPickerReferenceViewId = getSnapshotValue(
-          snapshot,
-          viewPickerReferenceViewIdCallbackState,
-        );
-        const viewPickerInputName = getSnapshotValue(
-          snapshot,
-          viewPickerInputNameCallbackState,
-        );
-        const viewPickerSelectedIcon = getSnapshotValue(
-          snapshot,
-          viewPickerSelectedIconCallbackState,
-        );
+  const store = useStore();
 
-        await updateView({
-          id: viewPickerReferenceViewId,
+  const updateViewFromCurrentState = useCallback(async () => {
+    if (!canPersistChanges) {
+      closeAndResetViewPicker();
+      return;
+    }
+
+    store.set(viewPickerIsPersistingCallbackState, true);
+    store.set(viewPickerIsDirtyCallbackState, false);
+    store.set(viewPickerModeCallbackState, 'list');
+
+    const viewPickerReferenceViewId = store.get(
+      viewPickerReferenceViewIdCallbackState,
+    );
+    const viewPickerInputName = store.get(viewPickerInputNameCallbackState);
+    const viewPickerSelectedIcon = store.get(
+      viewPickerSelectedIconCallbackState,
+    );
+    const isPrivate = store.get(viewPickerIsPrivateCallbackState);
+
+    try {
+      await performViewApiUpdate({
+        id: viewPickerReferenceViewId,
+        input: {
           name: viewPickerInputName,
           icon: viewPickerSelectedIcon,
-        });
-        changeView(viewPickerReferenceViewId);
-      },
-    [
-      viewPickerIsPersistingCallbackState,
-      viewPickerIsDirtyCallbackState,
-      closeAndResetViewPicker,
-      viewPickerReferenceViewIdCallbackState,
-      viewPickerInputNameCallbackState,
-      viewPickerSelectedIconCallbackState,
-      updateView,
-      changeView,
-    ],
-  );
+          isPrivate,
+        },
+      });
+    } finally {
+      store.set(viewPickerIsPersistingCallbackState, false);
+    }
+  }, [
+    canPersistChanges,
+    viewPickerIsPersistingCallbackState,
+    viewPickerIsDirtyCallbackState,
+    viewPickerModeCallbackState,
+    closeAndResetViewPicker,
+    viewPickerReferenceViewIdCallbackState,
+    viewPickerInputNameCallbackState,
+    viewPickerSelectedIconCallbackState,
+    viewPickerIsPrivateCallbackState,
+    performViewApiUpdate,
+    store,
+  ]);
 
   return {
     updateViewFromCurrentState,

@@ -1,94 +1,13 @@
 import { gql } from '@apollo/client';
+import { OBJECT_METADATA_FRAGMENT } from '@/object-metadata/graphql/fragment';
 
 export const FIND_MANY_OBJECT_METADATA_ITEMS = gql`
+  ${OBJECT_METADATA_FRAGMENT}
   query ObjectMetadataItems {
     objects(paging: { first: 1000 }) {
       edges {
         node {
-          id
-          dataSourceId
-          nameSingular
-          namePlural
-          labelSingular
-          labelPlural
-          description
-          icon
-          isCustom
-          isRemote
-          isActive
-          isSystem
-          createdAt
-          updatedAt
-          labelIdentifierFieldMetadataId
-          imageIdentifierFieldMetadataId
-          shortcut
-          isLabelSyncedWithName
-          isSearchable
-          duplicateCriteria
-          indexMetadatas(paging: { first: 100 }) {
-            edges {
-              node {
-                id
-                createdAt
-                updatedAt
-                name
-                indexWhereClause
-                indexType
-                isUnique
-                indexFieldMetadatas(paging: { first: 100 }) {
-                  edges {
-                    node {
-                      id
-                      createdAt
-                      updatedAt
-                      order
-                      fieldMetadataId
-                    }
-                  }
-                }
-              }
-            }
-          }
-          fieldsList {
-            id
-            type
-            name
-            label
-            description
-            icon
-            isCustom
-            isActive
-            isSystem
-            isNullable
-            isUnique
-            createdAt
-            updatedAt
-            defaultValue
-            options
-            settings
-            isLabelSyncedWithName
-            relation {
-              type
-              sourceObjectMetadata {
-                id
-                nameSingular
-                namePlural
-              }
-              targetObjectMetadata {
-                id
-                nameSingular
-                namePlural
-              }
-              sourceFieldMetadata {
-                id
-                name
-              }
-              targetFieldMetadata {
-                id
-                name
-              }
-            }
-          }
+          ...ObjectMetadataFields
         }
       }
       pageInfo {
@@ -98,5 +17,20 @@ export const FIND_MANY_OBJECT_METADATA_ITEMS = gql`
         endCursor
       }
     }
+  }
+`;
+
+export const OBJECT_RECORD_COUNTS = gql`
+  query ObjectRecordCounts {
+    objectRecordCounts {
+      objectNamePlural
+      totalCount
+    }
+  }
+`;
+
+export const MOSTLY_EMPTY_FIELD_METADATA_IDS = gql`
+  query MostlyEmptyFieldMetadataIds($objectMetadataId: UUID!) {
+    mostlyEmptyFieldMetadataIds(objectMetadataId: $objectMetadataId)
   }
 `;

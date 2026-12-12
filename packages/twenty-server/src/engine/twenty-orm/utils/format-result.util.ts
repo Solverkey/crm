@@ -1,87 +1,134 @@
 import { isPlainObject } from '@nestjs/common/utils/shared.utils';
 
-import { isNonEmptyString } from '@sniptt/guards';
-import { FieldMetadataType } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
+import { isNull, isString } from '@sniptt/guards';
+import {
+  FieldActorSource,
+  FieldMetadataType,
+  compositeTypeDefinitions,
+} from 'twenty-shared/types';
+import { isDefined, stringifySafely } from 'twenty-shared/utils';
 
-import { FieldMetadataInterface } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata.interface';
-
-import { compositeTypeDefinitions } from 'src/engine/metadata-modules/field-metadata/composite-types';
+import {
+  DEFAULT_ARRAY_FIELD_NULL_EQUIVALENT_VALUE,
+  DEFAULT_COMPOSITE_FIELDS_NULL_EQUIVALENT_VALUE,
+  DEFAULT_TEXT_FIELD_NULL_EQUIVALENT_VALUE,
+} from 'src/engine/record-filter/constants/null-equivalent-values.constant';
+import { getFlatFieldsFromFlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/utils/get-flat-fields-for-flat-object-metadata.util';
 import { computeCompositeColumnName } from 'src/engine/metadata-modules/field-metadata/utils/compute-column-name.util';
-import { ObjectMetadataItemWithFieldMaps } from 'src/engine/metadata-modules/types/object-metadata-item-with-field-maps';
-import { ObjectMetadataMaps } from 'src/engine/metadata-modules/types/object-metadata-maps';
+import { isCompositeFieldMetadataType } from 'src/engine/metadata-modules/field-metadata/utils/is-composite-field-metadata-type.util';
+import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
+import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
+import {
+  buildFieldMapsFromFlatObjectMetadata,
+  type FieldMapsForObject,
+} from 'src/engine/metadata-modules/flat-field-metadata/utils/build-field-maps-from-flat-object-metadata.util';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
+import { formatCompositeFieldValue } from 'src/engine/twenty-orm/utils/format-composite-field-value.util';
 import { getCompositeFieldMetadataCollection } from 'src/engine/twenty-orm/utils/get-composite-field-metadata-collection';
-import { isFieldMetadataInterfaceOfType } from 'src/engine/utils/is-field-metadata-of-type.util';
-import { isDate } from 'src/utils/date/isDate';
-import { isValidDate } from 'src/utils/date/isValidDate';
+import { isFieldMetadataEntityOfType } from 'src/engine/utils/is-field-metadata-of-type.util';
+
+type CompositeFieldMetadataWithRequiredProperties = {
+  fieldMetadata: OrmFlatFieldMetadata;
+  requiredPropertyNames: string[];
+};
+
+type FormatResultObjectCache = {
+  fieldMaps: FieldMapsForObject;
+  compositeFieldMetadataMap: ReturnType<
+    typeof getCompositeFieldMetadataMapFromCollection
+  >;
+  compositeFieldMetadataWithRequiredProperties: CompositeFieldMetadataWithRequiredProperties[];
+  dateTimeFieldMetadataItems: OrmFlatFieldMetadata[];
+};
+
+type FormatResultCache = {
+  flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>;
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>;
+  objectCacheByObjectMetadataId: Map<string, FormatResultObjectCache>;
+};
 
 export function formatResult<T>(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   data: any,
-  objectMetadataItemWithFieldMaps: ObjectMetadataItemWithFieldMaps | undefined,
-  objectMetadataMaps: ObjectMetadataMaps,
+  flatObjectMetadata: FlatObjectMetadata | undefined,
+  flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>,
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
+  fieldMapsForObject?: FieldMapsForObject,
 ): T {
-  if (!data) {
-    return data;
-  }
+  return formatResultRecursively(
+    data,
+    flatObjectMetadata,
+    {
+      flatObjectMetadataMaps,
+      flatFieldMetadataMaps,
+      objectCacheByObjectMetadataId: new Map(),
+    },
+    fieldMapsForObject,
+  );
+}
 
-  if (Array.isArray(data)) {
-    return data.map((item) =>
-      formatResult(item, objectMetadataItemWithFieldMaps, objectMetadataMaps),
-    ) as T;
+function formatResultRecursively<T>(
+  // oxlint-disable-next-line typescript/no-explicit-any
+  data: any,
+  flatObjectMetadata: FlatObjectMetadata | undefined,
+  cache: FormatResultCache,
+  fieldMapsForObject?: FieldMapsForObject,
+): T {
+  if (!isDefined(data)) {
+    return data;
   }
 
   if (!isPlainObject(data)) {
+    if (Array.isArray(data)) {
+      return data.map((item) =>
+        formatResultRecursively(
+          item,
+          flatObjectMetadata,
+          cache,
+          fieldMapsForObject,
+        ),
+      ) as T;
+    }
+
     return data;
   }
 
-  if (!objectMetadataItemWithFieldMaps) {
+  if (!flatObjectMetadata) {
     throw new Error('Object metadata is missing');
   }
 
-  const compositeFieldMetadataMap = getCompositeFieldMetadataMap(
-    objectMetadataItemWithFieldMaps,
-  );
+  const objectCache = getOrCreateFormatResultObjectCache({
+    cache,
+    flatObjectMetadata,
+    fieldMapsForObject,
+  });
 
-  const newData: object = {};
-  const objectMetadaItemFieldsByName =
-    objectMetadataMaps.byId[objectMetadataItemWithFieldMaps.id]?.fieldsByName;
+  const { fieldIdByName, fieldIdByJoinColumnName } = objectCache.fieldMaps;
+
+  const newData: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(data)) {
-    const compositePropertyArgs = compositeFieldMetadataMap.get(key);
+    const compositePropertyArgs =
+      objectCache.compositeFieldMetadataMap.get(key);
 
-    const fieldMetadata = objectMetadataItemWithFieldMaps.fieldsByName[key] as
-      | FieldMetadataInterface<FieldMetadataType>
-      | undefined;
+    const fieldMetadataId =
+      fieldIdByName[key] ||
+      fieldIdByJoinColumnName[key] ||
+      fieldIdByName[compositePropertyArgs?.parentField ?? ''];
 
-    const isRelation = fieldMetadata
-      ? isFieldMetadataInterfaceOfType(
-          fieldMetadata,
-          FieldMetadataType.RELATION,
-        )
-      : false;
+    const fieldMetadata = findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: fieldMetadataId,
+      flatEntityMaps: cache.flatFieldMetadataMaps,
+    });
 
-    if (!compositePropertyArgs && !isRelation) {
-      if (isPlainObject(value)) {
-        // @ts-expect-error legacy noImplicitAny
-        newData[key] = formatResult(
-          value,
-          objectMetadataItemWithFieldMaps,
-          objectMetadataMaps,
-        );
-      } else if (objectMetadaItemFieldsByName[key]) {
-        // @ts-expect-error legacy noImplicitAny
-        newData[key] = formatFieldMetadataValue(
-          value,
-          objectMetadaItemFieldsByName[key],
-        );
-      } else {
-        // @ts-expect-error legacy noImplicitAny
-        newData[key] = value;
-      }
-
+    if (!isDefined(fieldMetadata)) {
       continue;
     }
+
+    const isRelation = fieldMetadata
+      ? isFieldMetadataEntityOfType(fieldMetadata, FieldMetadataType.RELATION)
+      : false;
 
     if (isRelation) {
       if (!isDefined(fieldMetadata?.relationTargetObjectMetadataId)) {
@@ -90,8 +137,10 @@ export function formatResult<T>(
         );
       }
 
-      const targetObjectMetadata =
-        objectMetadataMaps.byId[fieldMetadata.relationTargetObjectMetadataId];
+      const targetObjectMetadata = findFlatEntityByIdInFlatEntityMaps({
+        flatEntityId: fieldMetadata.relationTargetObjectMetadataId,
+        flatEntityMaps: cache.flatObjectMetadataMaps,
+      });
 
       if (!targetObjectMetadata) {
         throw new Error(
@@ -99,101 +148,167 @@ export function formatResult<T>(
         );
       }
 
-      // @ts-expect-error legacy noImplicitAny
-      newData[key] = formatResult(
+      newData[key] = formatResultRecursively(
         value,
         targetObjectMetadata,
-        objectMetadataMaps,
+        cache,
       );
-    }
-
-    if (!compositePropertyArgs) {
       continue;
     }
 
-    const { parentField, ...compositeProperty } = compositePropertyArgs;
+    if (isDefined(compositePropertyArgs)) {
+      const { parentField, ...compositeProperty } = compositePropertyArgs;
 
-    // @ts-expect-error legacy noImplicitAny
-    if (!newData[parentField]) {
-      // @ts-expect-error legacy noImplicitAny
-      newData[parentField] = {};
+      const existingParentValue = newData[parentField];
+      const parentValue = isPlainObject(existingParentValue)
+        ? existingParentValue
+        : {};
+
+      newData[parentField] = parentValue;
+
+      Object.assign(parentValue, {
+        [compositeProperty.name]: isNull(value)
+          ? transformCompositeFieldNullValue(
+              value,
+              compositeProperty.name,
+              fieldMetadata,
+            )
+          : formatCompositeFieldValue(
+              value,
+              compositeProperty.name,
+              fieldMetadata,
+            ),
+      });
+      continue;
     }
 
-    // @ts-expect-error legacy noImplicitAny
-    newData[parentField][compositeProperty.name] = value;
-  }
-
-  const dateFieldMetadataCollection =
-    objectMetadataItemWithFieldMaps.fields.filter(
-      (field) => field.type === FieldMetadataType.DATE,
+    const formattedFieldValue = formatFieldMetadataValue(
+      value,
+      fieldMetadata.type,
     );
 
-  // This is a temporary fix to handle a bug in the frontend where the date gets returned in the wrong timezone,
-  //   thus returning the wrong date.
-  //
-  // In short, for example :
-  //   - DB stores `2025-01-01`
-  //   - TypeORM .returning() returns `2024-12-31T23:00:00.000Z`
-  //   - we shift +1h (or whatever the timezone offset is on the server)
-  //   - we return `2025-01-01T00:00:00.000Z`
-  //
-  // See this PR for more details: https://github.com/twentyhq/twenty/pull/9700
-  const serverOffsetInMillisecondsToCounterActTypeORMAutomaticTimezoneShift =
-    new Date().getTimezoneOffset() * 60 * 1000;
+    newData[key] = formattedFieldValue;
+  }
 
-  for (const dateFieldMetadata of dateFieldMetadataCollection) {
-    // @ts-expect-error legacy noImplicitAny
-    const rawUpdatedDate = newData[dateFieldMetadata.name] as
+  handleEmptyCompositeFields(
+    newData,
+    objectCache.compositeFieldMetadataWithRequiredProperties,
+  );
+
+  for (const dateTimeField of objectCache.dateTimeFieldMetadataItems) {
+    const rawUpdatedDateTime = newData[dateTimeField.name] as
       | string
+      | Date
       | null
       | undefined
-      | Date;
+      | Record<string, unknown>;
 
-    if (!isDefined(rawUpdatedDate)) {
+    if (!isDefined(rawUpdatedDateTime)) {
       continue;
     }
 
-    if (isDate(rawUpdatedDate)) {
-      if (isValidDate(rawUpdatedDate)) {
-        const shiftedDate = new Date(
-          rawUpdatedDate.getTime() -
-            serverOffsetInMillisecondsToCounterActTypeORMAutomaticTimezoneShift,
-        );
+    if (
+      isString(rawUpdatedDateTime) ||
+      rawUpdatedDateTime instanceof Date ||
+      isPlainObject(rawUpdatedDateTime)
+    ) {
+      newData[dateTimeField.name] = isString(rawUpdatedDateTime)
+        ? new Date(rawUpdatedDateTime)
+        : rawUpdatedDateTime;
+    } else {
+      const stringifiedUnknownValue = stringifySafely(rawUpdatedDateTime);
 
-        // @ts-expect-error legacy noImplicitAny
-        newData[dateFieldMetadata.name] = shiftedDate;
-      }
-    } else if (isNonEmptyString(rawUpdatedDate)) {
-      // @ts-expect-error legacy noImplicitAny
-      const currentDate = new Date(newData[dateFieldMetadata.name]);
-
-      const shiftedDate = new Date(
-        new Date(currentDate).getTime() -
-          serverOffsetInMillisecondsToCounterActTypeORMAutomaticTimezoneShift,
+      throw new Error(
+        `Invalid DATE_TIME field "${dateTimeField.name}", value: "${stringifiedUnknownValue}", it should be a string, Date instance or plain object, (current type : ${typeof rawUpdatedDateTime}).`,
       );
-
-      // @ts-expect-error legacy noImplicitAny
-      newData[dateFieldMetadata.name] = shiftedDate;
     }
   }
 
   return newData as T;
 }
 
-export function getCompositeFieldMetadataMap(
-  objectMetadataItemWithFieldMaps: ObjectMetadataItemWithFieldMaps,
-) {
-  const compositeFieldMetadataCollection = getCompositeFieldMetadataCollection(
-    objectMetadataItemWithFieldMaps,
+function getOrCreateFormatResultObjectCache({
+  cache,
+  flatObjectMetadata,
+  fieldMapsForObject,
+}: {
+  cache: FormatResultCache;
+  flatObjectMetadata: FlatObjectMetadata;
+  fieldMapsForObject?: FieldMapsForObject;
+}): FormatResultObjectCache {
+  const cachedObjectCache = cache.objectCacheByObjectMetadataId.get(
+    flatObjectMetadata.id,
   );
 
+  if (isDefined(cachedObjectCache)) {
+    return cachedObjectCache;
+  }
+
+  const flatFieldMetadataItems = getFlatFieldsFromFlatObjectMetadata(
+    flatObjectMetadata,
+    cache.flatFieldMetadataMaps,
+  );
+  const compositeFieldMetadataCollection = flatFieldMetadataItems.filter(
+    (fieldMetadata) => isCompositeFieldMetadataType(fieldMetadata.type),
+  );
+
+  const objectCache = {
+    fieldMaps:
+      fieldMapsForObject ??
+      buildFieldMapsFromFlatObjectMetadata(
+        cache.flatFieldMetadataMaps,
+        flatObjectMetadata,
+      ),
+    compositeFieldMetadataMap: getCompositeFieldMetadataMapFromCollection(
+      compositeFieldMetadataCollection,
+    ),
+    compositeFieldMetadataWithRequiredProperties:
+      compositeFieldMetadataCollection.map((fieldMetadata) => {
+        const compositeType = compositeTypeDefinitions.get(fieldMetadata.type);
+
+        return {
+          fieldMetadata,
+          requiredPropertyNames:
+            compositeType?.properties
+              .filter((property) => property.isRequired)
+              .map((property) => property.name) ?? [],
+        };
+      }),
+    dateTimeFieldMetadataItems: flatFieldMetadataItems.filter(
+      (fieldMetadata) => fieldMetadata.type === FieldMetadataType.DATE_TIME,
+    ),
+  } satisfies FormatResultObjectCache;
+
+  cache.objectCacheByObjectMetadataId.set(flatObjectMetadata.id, objectCache);
+
+  return objectCache;
+}
+
+export function getCompositeFieldMetadataMap(
+  flatObjectMetadata: FlatObjectMetadata,
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
+) {
+  const compositeFieldMetadataCollection = getCompositeFieldMetadataCollection(
+    flatObjectMetadata,
+    flatFieldMetadataMaps,
+  );
+
+  return getCompositeFieldMetadataMapFromCollection(
+    compositeFieldMetadataCollection,
+  );
+}
+
+function getCompositeFieldMetadataMapFromCollection(
+  compositeFieldMetadataCollection: OrmFlatFieldMetadata[],
+) {
   return new Map(
     compositeFieldMetadataCollection.flatMap((fieldMetadata) => {
       const compositeType = compositeTypeDefinitions.get(fieldMetadata.type);
 
-      if (!compositeType) return [];
+      if (!compositeType) {
+        return [];
+      }
 
-      // Map each composite property to a [key, value] pair
       return compositeType.properties.map((compositeProperty) => [
         computeCompositeColumnName(fieldMetadata.name, compositeProperty),
         {
@@ -206,19 +321,129 @@ export function getCompositeFieldMetadataMap(
 }
 
 function formatFieldMetadataValue(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   value: any,
-  fieldMetadata: FieldMetadataInterface,
+  fieldMetadataType: FieldMetadataType,
 ) {
   if (
     typeof value === 'string' &&
-    (fieldMetadata.type === FieldMetadataType.MULTI_SELECT ||
-      fieldMetadata.type === FieldMetadataType.ARRAY)
+    (fieldMetadataType === FieldMetadataType.MULTI_SELECT ||
+      fieldMetadataType === FieldMetadataType.ARRAY)
   ) {
     const cleanedValue = value.replace(/{|}/g, '').trim();
 
     return cleanedValue ? cleanedValue.split(',') : [];
   }
 
+  if (isNull(value)) {
+    if (
+      fieldMetadataType === FieldMetadataType.MULTI_SELECT ||
+      fieldMetadataType === FieldMetadataType.ARRAY
+    ) {
+      return DEFAULT_ARRAY_FIELD_NULL_EQUIVALENT_VALUE;
+    }
+
+    if (fieldMetadataType === FieldMetadataType.TEXT) {
+      return DEFAULT_TEXT_FIELD_NULL_EQUIVALENT_VALUE;
+    }
+
+    return value;
+  }
+
   return value;
+}
+
+function transformCompositeFieldNullValue(
+  value: unknown,
+  compositePropertyName: string,
+  fieldMetadata: OrmFlatFieldMetadata,
+) {
+  if (!isNull(value)) {
+    return value;
+  }
+
+  return (
+    DEFAULT_COMPOSITE_FIELDS_NULL_EQUIVALENT_VALUE[fieldMetadata.type]?.[
+      compositePropertyName
+    ] ?? value
+  );
+}
+
+// Records created before the composite field was added, or with incomplete
+// data, can miss required subfields: nullable fields become null and
+// non-nullable ones get a default value so GraphQL does not error.
+function handleEmptyCompositeFields(
+  // oxlint-disable-next-line typescript/no-explicit-any
+  data: Record<string, any>,
+  compositeFieldMetadataWithRequiredProperties: CompositeFieldMetadataWithRequiredProperties[],
+) {
+  for (const {
+    fieldMetadata,
+    requiredPropertyNames,
+  } of compositeFieldMetadataWithRequiredProperties) {
+    const fieldValue = data[fieldMetadata.name];
+
+    if (!isDefined(fieldValue) || !isPlainObject(fieldValue)) {
+      continue;
+    }
+
+    // oxlint-disable-next-line typescript/no-explicit-any
+    const typedFieldValue = fieldValue as Record<string, any>;
+
+    // A subfield missing from the row was not selected, not stored empty.
+    const selectedRequiredPropertyNames = requiredPropertyNames.filter(
+      (propertyName) => propertyName in typedFieldValue,
+    );
+
+    const allSelectedRequiredPropertiesAreNull =
+      selectedRequiredPropertyNames.every(
+        (propertyName) => !isDefined(typedFieldValue[propertyName]),
+      );
+
+    if (selectedRequiredPropertyNames.length === 0) {
+      continue;
+    }
+
+    if (fieldMetadata.isNullable) {
+      if (allSelectedRequiredPropertiesAreNull) {
+        data[fieldMetadata.name] = null;
+      }
+      continue;
+    }
+
+    const defaultFieldValue = getDefaultCompositeFieldValue(fieldMetadata.type);
+
+    if (allSelectedRequiredPropertiesAreNull) {
+      data[fieldMetadata.name] = defaultFieldValue;
+      continue;
+    }
+
+    for (const propertyName of selectedRequiredPropertyNames) {
+      if (
+        !isDefined(typedFieldValue[propertyName]) &&
+        isDefined(defaultFieldValue)
+      ) {
+        typedFieldValue[propertyName] = defaultFieldValue[propertyName];
+      }
+    }
+  }
+}
+
+function getDefaultCompositeFieldValue(
+  fieldType: FieldMetadataType,
+  // oxlint-disable-next-line typescript/no-explicit-any
+): Record<string, any> | null {
+  switch (fieldType) {
+    case FieldMetadataType.ACTOR:
+      return {
+        source: FieldActorSource.MANUAL,
+        name: '',
+        workspaceMemberId: null,
+        context: {},
+      };
+    default:
+      // For other composite types, return null and let GraphQL handle the error
+      // This should be extended as needed for other non-nullable composite fields
+      return null;
+  }
 }

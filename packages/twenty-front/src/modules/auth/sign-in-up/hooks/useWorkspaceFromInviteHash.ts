@@ -1,51 +1,75 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useRecoilValue } from 'recoil';
 
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useToast } from 'twenty-ui/components/feedback';
 
-import { AppPath } from '@/types/AppPath';
+import { useQuery } from '@apollo/client/react';
+import { t } from '@lingui/core/macro';
+import { AppPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { useGetWorkspaceFromInviteHashQuery } from '~/generated/graphql';
+import { GetWorkspaceFromInviteHashDocument } from '~/generated-metadata/graphql';
 import { useNavigateApp } from '~/hooks/useNavigateApp';
 
 export const useWorkspaceFromInviteHash = () => {
-  const { enqueueSnackBar } = useSnackBar();
+  const { enqueueToast } = useToast();
   const navigate = useNavigateApp();
   const workspaceInviteHash = useParams().workspaceInviteHash;
-  const currentWorkspace = useRecoilValue(currentWorkspaceState);
+  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
   const [initiallyLoggedIn] = useState(isDefined(currentWorkspace));
+  const [hasRedirected, setHasRedirected] = useState(false);
 
-  const { data: workspaceFromInviteHash, loading } =
-    useGetWorkspaceFromInviteHashQuery({
-      skip: !workspaceInviteHash,
-      variables: { inviteHash: workspaceInviteHash || '' },
-      onError: (error) => {
-        enqueueSnackBar(error.message, {
-          variant: SnackBarVariant.Error,
+  const {
+    data: workspaceFromInviteHash,
+    loading,
+    error,
+  } = useQuery(GetWorkspaceFromInviteHashDocument, {
+    skip: !workspaceInviteHash,
+    variables: { inviteHash: workspaceInviteHash || '' },
+  });
+
+  useEffect(() => {
+    if (error) {
+      enqueueToast(getToastOptionsFromError({ error }));
+      navigate(AppPath.Index);
+    }
+  }, [error, enqueueToast, navigate]);
+
+  // TODO: Rework this useEffect - Charles will refactor as part of auth rework
+  useEffect(() => {
+    if (!workspaceFromInviteHash || hasRedirected) {
+      return;
+    }
+
+    const inviteWorkspace = workspaceFromInviteHash.findWorkspaceFromInviteHash;
+
+    if (
+      isDefined(currentWorkspace) &&
+      isDefined(inviteWorkspace) &&
+      currentWorkspace.id === inviteWorkspace.id
+    ) {
+      setHasRedirected(true);
+      const workspaceDisplayName = inviteWorkspace.displayName;
+      initiallyLoggedIn &&
+        enqueueToast({
+          status: 'info',
+          children: workspaceDisplayName
+            ? t`You already belong to the workspace ${workspaceDisplayName}`
+            : t`You already belong to this workspace`,
         });
-        navigate(AppPath.Index);
-      },
-      onCompleted: (data) => {
-        if (
-          isDefined(currentWorkspace) &&
-          data?.findWorkspaceFromInviteHash &&
-          currentWorkspace.id === data.findWorkspaceFromInviteHash.id
-        ) {
-          initiallyLoggedIn &&
-            enqueueSnackBar(
-              `You already belong to ${data?.findWorkspaceFromInviteHash?.displayName} workspace`,
-              {
-                variant: SnackBarVariant.Info,
-              },
-            );
-          navigate(AppPath.Index);
-        }
-      },
-    });
+      navigate(AppPath.Index);
+    }
+  }, [
+    workspaceFromInviteHash,
+    currentWorkspace,
+    hasRedirected,
+    initiallyLoggedIn,
+    enqueueToast,
+    navigate,
+  ]);
   return {
     workspace: workspaceFromInviteHash?.findWorkspaceFromInviteHash,
     workspaceInviteHash,

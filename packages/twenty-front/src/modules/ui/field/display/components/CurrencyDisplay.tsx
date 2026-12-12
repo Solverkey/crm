@@ -1,45 +1,72 @@
-import { useTheme } from '@emotion/react';
+import { useLingui } from '@lingui/react/macro';
+import { isNonEmptyString } from '@sniptt/guards';
+import { formatToShortNumber, isDefined } from 'twenty-shared/utils';
+import { Tooltip } from 'twenty-ui/primitives/surfaces';
 
-import { FieldCurrencyValue } from '@/object-record/record-field/types/FieldMetadata';
-import { SETTINGS_FIELD_CURRENCY_CODES } from '@/settings/data-model/constants/SettingsFieldCurrencyCodes';
-import { EllipsisDisplay } from '@/ui/field/display/components/EllipsisDisplay';
-import { isDefined } from 'twenty-shared/utils';
-import { formatAmount } from '~/utils/format/formatAmount';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
+import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
+import { getCurrencyLabel } from '@/localization/utils/getCurrencyLabel';
+import { getCurrencyPrefix } from '@/localization/utils/getCurrencyPrefix';
+import { type FieldDefinition } from '@/object-record/record-field/ui/types/FieldDefinition';
+import {
+  type FieldCurrencyMetadata,
+  type FieldCurrencyValue,
+} from '@/object-record/record-field/ui/types/FieldMetadata';
+import { EllipsisDisplay } from '@/ui/field/display/components/internal/EllipsisDisplay/EllipsisDisplay';
+import { TooltipDelay } from '@/ui/layout/tooltip/constants/TooltipDelay';
+import { DEFAULT_DECIMAL_VALUE } from '@/localization/utils/formatNumber';
 
 type CurrencyDisplayProps = {
   currencyValue: FieldCurrencyValue | null | undefined;
+  fieldDefinition: FieldDefinition<FieldCurrencyMetadata>;
 };
 
-export const CurrencyDisplay = ({ currencyValue }: CurrencyDisplayProps) => {
-  const theme = useTheme();
+export const CurrencyDisplay = ({
+  currencyValue,
+  fieldDefinition,
+}: CurrencyDisplayProps) => {
+  const { i18n } = useLingui();
 
-  const shouldDisplayCurrency = isDefined(currencyValue?.currencyCode);
-
-  const CurrencyIcon = isDefined(currencyValue?.currencyCode)
-    ? SETTINGS_FIELD_CURRENCY_CODES[currencyValue?.currencyCode]?.Icon
-    : null;
-
-  const amountToDisplay = isUndefinedOrNull(currencyValue?.amountMicros)
+  const currencyCode = currencyValue?.currencyCode;
+  const currencyPrefix = isDefined(currencyCode)
+    ? getCurrencyPrefix(currencyCode)
+    : undefined;
+  const amountToDisplay = !isDefined(currencyValue?.amountMicros)
     ? null
     : currencyValue?.amountMicros / 1000000;
 
-  if (!shouldDisplayCurrency) {
-    return <EllipsisDisplay>{0}</EllipsisDisplay>;
-  }
+  const format = fieldDefinition.metadata.settings?.format;
+  const decimals = fieldDefinition.metadata.settings?.decimals;
+  const decimalsToUse = decimals ?? DEFAULT_DECIMAL_VALUE;
+
+  const { formatNumber } = useNumberFormat();
+  const currencyLabel = isDefined(currencyCode)
+    ? getCurrencyLabel({ currencyCode, locale: i18n.locale })
+    : undefined;
+  const currencyTooltipContent = isDefined(currencyCode)
+    ? `${currencyCode}${isDefined(currencyLabel) ? ` - ${currencyLabel}` : ''}`
+    : undefined;
+  const shouldShowCurrencyTooltip =
+    isNonEmptyString(currencyPrefix) &&
+    amountToDisplay !== null &&
+    isDefined(currencyTooltipContent);
 
   return (
     <EllipsisDisplay>
-      {isDefined(CurrencyIcon) && amountToDisplay !== null && (
-        <>
-          <CurrencyIcon
-            color={theme.font.color.primary}
-            size={theme.icon.size.md}
-            stroke={theme.icon.stroke.sm}
-          />{' '}
-        </>
+      {shouldShowCurrencyTooltip && (
+        <Tooltip
+          content={currencyTooltipContent}
+          delay={TooltipDelay.shortDelay}
+          side="top"
+          positionMethod="fixed"
+        >
+          <span>{currencyPrefix}</span>
+        </Tooltip>
       )}
-      {amountToDisplay !== null ? formatAmount(amountToDisplay) : ''}
+      {amountToDisplay !== null
+        ? !isDefined(format) || format === 'short'
+          ? formatToShortNumber(amountToDisplay)
+          : formatNumber(amountToDisplay, { decimals: decimalsToUse })
+        : null}
     </EllipsisDisplay>
   );
 };

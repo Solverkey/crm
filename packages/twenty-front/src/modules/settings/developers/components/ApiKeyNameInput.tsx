@@ -1,18 +1,19 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 import { useCallback, useEffect } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
-import { ApiKey } from '@/settings/developers/types/api-key/ApiKey';
-import { TextInput } from '@/ui/input/components/TextInput';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
 import { isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useMutation } from '@apollo/client/react';
+import { UpdateApiKeyDocument } from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledComboInputContainer = styled.div`
   display: flex;
   flex-direction: row;
   > * + * {
-    margin-left: ${({ theme }) => theme.spacing(4)};
+    margin-left: ${themeCssVariables.spacing[4]};
   }
 `;
 
@@ -29,12 +30,11 @@ export const ApiKeyNameInput = ({
   disabled,
   onNameUpdate,
 }: ApiKeyNameInputProps) => {
-  const { updateOneRecord: updateApiKey } = useUpdateOneRecord<ApiKey>({
-    objectNameSingular: CoreObjectNameSingular.ApiKey,
-  });
+  const { t } = useLingui();
+  const [updateApiKey] = useMutation(UpdateApiKeyDocument);
 
   // TODO: Enhance this with react-web-hook-form (https://www.react-hook-form.com)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   const debouncedUpdate = useCallback(
     useDebouncedCallback(async (name: string) => {
       if (isDefined(onNameUpdate)) {
@@ -43,10 +43,18 @@ export const ApiKeyNameInput = ({
       if (!apiKeyName) {
         return;
       }
-      await updateApiKey({
-        idToUpdate: apiKeyId,
-        updateOneRecordInput: { name },
+      const { data: updatedApiKeyData } = await updateApiKey({
+        variables: {
+          input: {
+            id: apiKeyId,
+            name,
+          },
+        },
       });
+      const updatedApiKey = updatedApiKeyData?.updateApiKey;
+      if (isDefined(updatedApiKey)) {
+        onNameUpdate?.(updatedApiKey.name);
+      }
     }, 500),
     [updateApiKey, onNameUpdate],
   );
@@ -56,10 +64,13 @@ export const ApiKeyNameInput = ({
     return debouncedUpdate.cancel;
   }, [debouncedUpdate, apiKeyName]);
 
+  const nameTextInputId = `${apiKeyId}-name`;
+
   return (
     <StyledComboInputContainer>
-      <TextInput
-        placeholder="E.g. backoffice integration"
+      <SettingsTextInput
+        instanceId={nameTextInputId}
+        placeholder={t`E.g. backoffice integration`}
         onChange={onNameUpdate}
         fullWidth
         value={apiKeyName}

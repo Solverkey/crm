@@ -1,8 +1,22 @@
-import { TextInput } from '@/ui/input/components/TextInput';
-import styled from '@emotion/styled';
-import { castAsNumberOrNull } from '~/utils/cast-as-number-or-null';
-import { IconButton } from 'twenty-ui/input';
-import { IconMinus, IconPlus } from 'twenty-ui/display';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
+import { styled } from '@linaria/react';
+import { isInteger, isNonEmptyString } from '@sniptt/guards';
+import { useId, useRef } from 'react';
+import { Key } from 'ts-key-enum';
+import { isDefined } from 'twenty-shared/utils';
+import {
+  NumberStepper,
+  type NumberStepperProps,
+} from 'twenty-ui/components/input';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
+
+const SETTINGS_COUNTER_CARET_NAVIGATION_KEYS: string[] = [Key.Home, Key.End];
+
+const SETTINGS_COUNTER_SEPARATOR_AND_PLUS_SIGN_KEYS = ['.', ',', '+'];
 
 type SettingsCounterProps = {
   value: number;
@@ -10,85 +24,136 @@ type SettingsCounterProps = {
   minValue?: number;
   maxValue?: number;
   disabled?: boolean;
+  showButtons?: boolean;
+  'aria-labelledby': string;
+  'aria-describedby'?: string;
 };
 
-const StyledCounterContainer = styled.div`
+const StyledCounterContainer = styled.div<{ showButtons: boolean }>`
   align-items: center;
   display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
   margin-left: auto;
-  width: ${({ theme }) => theme.spacing(30)};
-`;
-
-const StyledTextInput = styled(TextInput)`
-  width: ${({ theme }) => theme.spacing(16)};
-  input {
-    width: ${({ theme }) => theme.spacing(16)};
-    height: ${({ theme }) => theme.spacing(6)};
-    text-align: center;
-    font-weight: ${({ theme }) => theme.font.weight.medium};
-  }
+  width: ${({ showButtons }) =>
+    showButtons
+      ? themeCssVariables.spacing[30]
+      : themeCssVariables.spacing[16]};
 `;
 
 export const SettingsCounter = ({
   value,
   onChange,
   minValue = 0,
-  maxValue = 100,
+  maxValue,
   disabled = false,
+  showButtons = true,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
 }: SettingsCounterProps) => {
-  const handleIncrementCounter = () => {
-    if (value < maxValue) {
-      onChange(value + 1);
-    }
+  const { t } = useLingui();
+  const instanceId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
+
+  const handleFocus = () => {
+    pushFocusItemToFocusStack({
+      focusId: instanceId,
+      component: {
+        type: FocusComponentType.TEXT_INPUT,
+        instanceId,
+      },
+      globalHotkeysConfig: {
+        enableGlobalHotkeysConflictingWithKeyboard: false,
+      },
+    });
   };
 
-  const handleDecrementCounter = () => {
-    if (value > minValue) {
-      onChange(value - 1);
-    }
-  };
+  const handleBlur: NonNullable<NumberStepperProps['onBlur']> = (event) => {
+    removeFocusItemFromFocusStackById({ focusId: instanceId });
 
-  const handleTextInputChange = (value: string) => {
-    const castedNumber = castAsNumberOrNull(value);
-    if (castedNumber === null) {
+    const isFieldLeftEmpty = !isNonEmptyString(
+      event.currentTarget.value.trim(),
+    );
+
+    if (isFieldLeftEmpty && value !== minValue) {
       onChange(minValue);
+    }
+  };
+
+  const handleKeyDown: NonNullable<NumberStepperProps['onKeyDown']> = (
+    event,
+  ) => {
+    if (SETTINGS_COUNTER_CARET_NAVIGATION_KEYS.includes(event.key)) {
+      event.preventBaseUIHandler();
       return;
     }
 
-    if (castedNumber < minValue) {
+    const isBlockedMinusSign = event.key === '-' && minValue >= 0;
+    const isSeparatorOrPlusSign =
+      SETTINGS_COUNTER_SEPARATOR_AND_PLUS_SIGN_KEYS.includes(event.key);
+
+    if (isBlockedMinusSign || isSeparatorOrPlusSign) {
+      event.preventDefault();
+    }
+  };
+
+  const handleEscape = () => {
+    inputRef.current?.blur();
+  };
+
+  useHotkeysOnFocusedElement({
+    keys: [Key.Escape],
+    callback: handleEscape,
+    focusId: instanceId,
+    dependencies: [handleEscape],
+    options: {
+      preventDefault: false,
+    },
+  });
+
+  const handleValueChange = (nextValue: number | null) => {
+    if (!isDefined(nextValue)) {
       return;
     }
 
-    if (castedNumber > maxValue) {
-      onChange(maxValue);
+    const isPersistableValue = isInteger(nextValue) && nextValue >= minValue;
+
+    if (!isPersistableValue) {
       return;
     }
-    onChange(castedNumber);
+
+    const nextSettingsValue = Math.min(
+      nextValue,
+      maxValue ?? Number.POSITIVE_INFINITY,
+    );
+
+    if (nextSettingsValue === value) {
+      return;
+    }
+
+    onChange(nextSettingsValue);
   };
 
   return (
-    <StyledCounterContainer>
-      <IconButton
-        size="small"
-        Icon={IconMinus}
-        variant="secondary"
-        onClick={handleDecrementCounter}
+    <StyledCounterContainer showButtons={showButtons}>
+      <NumberStepper
+        ref={inputRef}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-roledescription={t`Number field`}
+        value={value}
+        onValueChange={handleValueChange}
+        allowOutOfRange
+        min={minValue}
+        max={maxValue}
         disabled={disabled}
-      />
-      <StyledTextInput
-        name="counter"
-        fullWidth
-        value={value.toString()}
-        onChange={handleTextInputChange}
-        disabled={disabled}
-      />
-      <IconButton
-        size="small"
-        Icon={IconPlus}
-        variant="secondary"
-        onClick={handleIncrementCounter}
-        disabled={disabled}
+        showButtons={showButtons}
+        decrementLabel={t`Decrease value`}
+        incrementLabel={t`Increase value`}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
       />
     </StyledCounterContainer>
   );

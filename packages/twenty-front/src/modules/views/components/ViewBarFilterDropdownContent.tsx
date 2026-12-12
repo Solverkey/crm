@@ -1,23 +1,33 @@
-import { ObjectFilterDropdownFilterInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownFilterInput';
+import { objectFilterDropdownAnyFieldSearchIsSelectedComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownAnyFieldSearchIsSelectedComponentState';
 import { objectFilterDropdownFilterIsSelectedComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownFilterIsSelectedComponentState';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { ViewBarFilterDropdownAnyFieldSearchInput } from '@/views/components/ViewBarFilterDropdownAnyFieldSearchInput';
 import { ViewBarFilterDropdownFieldSelectMenu } from '@/views/components/ViewBarFilterDropdownFieldSelectMenu';
-import { VIEW_BAR_FILTER_DROPDOWN_ID } from '@/views/constants/ViewBarFilterDropdownId';
+import { ViewBarFilterDropdownFilterInput } from '@/views/components/ViewBarFilterDropdownFilterInput';
 
 export const ViewBarFilterDropdownContent = () => {
-  const [objectFilterDropdownFilterIsSelected] = useRecoilComponentStateV2(
+  const [objectFilterDropdownFilterIsSelected] = useAtomComponentState(
     objectFilterDropdownFilterIsSelectedComponentState,
-    VIEW_BAR_FILTER_DROPDOWN_ID,
   );
+
+  const objectFilterDropdownAnyFieldSearchIsSelected =
+    useAtomComponentStateValue(
+      objectFilterDropdownAnyFieldSearchIsSelectedComponentState,
+    );
+
+  const isAnyFieldSearchFilter = objectFilterDropdownAnyFieldSearchIsSelected;
+
+  if (isAnyFieldSearchFilter) {
+    return <ViewBarFilterDropdownAnyFieldSearchInput />;
+  }
 
   const shouldShowFilterInput = objectFilterDropdownFilterIsSelected;
 
   return (
     <>
       {shouldShowFilterInput ? (
-        <ObjectFilterDropdownFilterInput
-          filterDropdownId={VIEW_BAR_FILTER_DROPDOWN_ID}
-        />
+        <ViewBarFilterDropdownFilterInput />
       ) : (
         <ViewBarFilterDropdownFieldSelectMenu />
       )}

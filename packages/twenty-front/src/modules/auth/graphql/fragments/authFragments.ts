@@ -7,13 +7,34 @@ export const AUTH_TOKEN = gql`
   }
 `;
 
-export const AUTH_TOKENS = gql`
-  fragment AuthTokensFragment on AuthTokenPair {
-    accessToken {
-      ...AuthTokenFragment
+export const AVAILABLE_WORKSPACE_FOR_AUTH_FRAGMENT = gql`
+  fragment AvailableWorkspaceFragment on AvailableWorkspace {
+    id
+    displayName
+    loginToken
+    personalInviteToken
+    workspaceUrls {
+      subdomainUrl
+      customUrl
     }
-    refreshToken {
-      ...AuthTokenFragment
+    logo
+    sso {
+      type
+      id
+      issuer
+      name
+      status
+    }
+  }
+`;
+
+export const AVAILABLE_WORKSPACES_FOR_AUTH_FRAGMENT = gql`
+  fragment AvailableWorkspacesFragment on AvailableWorkspaces {
+    availableWorkspacesForSignIn {
+      ...AvailableWorkspaceFragment
+    }
+    availableWorkspacesForSignUp {
+      ...AvailableWorkspaceFragment
     }
   }
 `;

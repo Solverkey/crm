@@ -1,18 +1,17 @@
 import { MultipleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/multiple-record-picker/states/contexts/MultipleRecordPickerComponentInstanceContext';
 import { multipleRecordPickerPickableMorphItemsComponentState } from '@/object-record/record-picker/multiple-record-picker/states/multipleRecordPickerPickableMorphItemsComponentState';
-import { createComponentFamilySelectorV2 } from '@/ui/utilities/state/component-state/utils/createComponentFamilySelectorV2';
+import { createAtomComponentFamilySelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentFamilySelector';
 
 export const multipleRecordPickerIsSelectedComponentFamilySelector =
-  createComponentFamilySelectorV2<boolean, string>({
-    key: 'visibleRecordGroupIdsComponentFamilySelector',
+  createAtomComponentFamilySelector<boolean, string>({
+    key: 'multipleRecordPickerIsSelectedComponentFamilySelector',
     componentInstanceContext: MultipleRecordPickerComponentInstanceContext,
     get:
       ({ instanceId, familyKey: recordId }) =>
       ({ get }) => {
         const pickableMorphItems = get(
-          multipleRecordPickerPickableMorphItemsComponentState.atomFamily({
-            instanceId,
-          }),
+          multipleRecordPickerPickableMorphItemsComponentState,
+          { instanceId },
         );
 
         const pickableMorphItem = pickableMorphItems.find(

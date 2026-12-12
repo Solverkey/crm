@@ -1,13 +1,16 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 import { MatchColumnToFieldSelect } from '@/spreadsheet-import/components/MatchColumnToFieldSelect';
 import { DO_NOT_IMPORT_OPTION_KEY } from '@/spreadsheet-import/constants/DoNotImportOptionKey';
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
+import { suggestedFieldsByColumnHeaderState } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/states/suggestedFieldsByColumnHeaderState';
 import { SpreadsheetColumnType } from '@/spreadsheet-import/types/SpreadsheetColumnType';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { spreadsheetImportBuildFieldOptions } from '@/spreadsheet-import/utils/spreadsheetImportBuildFieldOptions';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useLingui } from '@lingui/react/macro';
-import { FieldMetadataType } from 'twenty-shared/types';
-import { IconForbid } from 'twenty-ui/display';
+import { IconForbid } from 'twenty-ui/icon';
 
 const StyledContainer = styled.div`
   display: flex;
@@ -16,41 +19,39 @@ const StyledContainer = styled.div`
   width: 100%;
 `;
 
-type TemplateColumnProps<T extends string> = {
-  columns: SpreadsheetColumns<string>;
+const StyledErrorMessage = styled.span`
+  color: ${themeCssVariables.font.color.danger};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.regular};
+  margin-top: ${themeCssVariables.spacing[1]};
+`;
+
+type TemplateColumnProps = {
+  columns: SpreadsheetColumns;
   columnIndex: number;
-  onChange: (val: T, index: number) => void;
+  onChange: (val: string, index: number) => void;
 };
 
-export const TemplateColumn = <T extends string>({
+export const TemplateColumn = ({
   columns,
   columnIndex,
   onChange,
-}: TemplateColumnProps<T>) => {
-  const { fields } = useSpreadsheetImportInternal<T>();
+}: TemplateColumnProps) => {
+  const { spreadsheetImportFields: fields } = useSpreadsheetImportInternal();
+  const suggestedFieldsByColumnHeader = useAtomStateValue(
+    suggestedFieldsByColumnHeaderState,
+  );
+
   const column = columns[columnIndex];
   const isIgnored = column.type === SpreadsheetColumnType.ignored;
 
   const { t } = useLingui();
 
-  const fieldOptions = fields
-    .filter((field) => field.fieldMetadataType !== FieldMetadataType.RICH_TEXT)
-    .map(({ Icon, label, key }) => {
-      const isSelected =
-        columns.findIndex((column) => {
-          if ('value' in column) {
-            return column.value === key;
-          }
-          return false;
-        }) !== -1;
-
-      return {
-        Icon: Icon,
-        value: key,
-        label: label,
-        disabled: isSelected,
-      } as const;
-    });
+  const fieldOptions = spreadsheetImportBuildFieldOptions(fields, columns);
+  const suggestedFieldOptions = spreadsheetImportBuildFieldOptions(
+    suggestedFieldsByColumnHeader[column.header] ?? [],
+    columns,
+  );
 
   const selectOptions = [
     {
@@ -74,10 +75,14 @@ export const TemplateColumn = <T extends string>({
       <MatchColumnToFieldSelect
         placeholder={t`Select column...`}
         value={isIgnored ? ignoreValue : selectValue}
-        onChange={(value) => onChange(value?.value as T, column.index)}
+        onChange={(value) => onChange(value.value, column.index)}
         options={selectOptions}
+        suggestedOptions={suggestedFieldOptions}
         columnIndex={column.index.toString()}
       />
+      {column.type === SpreadsheetColumnType.matchedError && (
+        <StyledErrorMessage>{`"${column.header}" ${column.errorMessage}`}</StyledErrorMessage>
+      )}
     </StyledContainer>
   );
 };

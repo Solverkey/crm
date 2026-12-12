@@ -1,59 +1,28 @@
-import { VariablePickerComponent } from '@/object-record/record-field/form-types/types/VariablePickerComponent';
+import { type VariablePickerComponent } from '@/ui/input/types/VariablePickerComponent';
 import { WorkflowVariablesDropdown } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdown';
-import { css } from '@emotion/react';
-import styled from '@emotion/styled';
-
-export const StyledSearchVariablesDropdownContainer = styled.div<{
-  multiline?: boolean;
-  readonly?: boolean;
-}>`
-  align-items: center;
-  display: flex;
-  justify-content: center;
-
-  ${({ theme, readonly }) =>
-    !readonly &&
-    css`
-      :hover {
-        background-color: ${theme.background.transparent.light};
-      }
-    `}
-
-  ${({ theme, multiline }) =>
-    multiline
-      ? css`
-          border-radius: ${theme.border.radius.sm};
-          padding: ${theme.spacing(0.5)} ${theme.spacing(0)};
-          position: absolute;
-          right: ${theme.spacing(0)};
-          top: ${theme.spacing(0)};
-        `
-      : css`
-          background-color: ${theme.background.transparent.lighter};
-          border-top-right-radius: ${theme.border.radius.sm};
-          border-bottom-right-radius: ${theme.border.radius.sm};
-          border: 1px solid ${theme.border.color.medium};
-        `}
-`;
+import { VariablePickerContainer } from '@/ui/input/components/VariablePickerContainer';
 
 export const WorkflowVariablePicker: VariablePickerComponent = ({
-  inputId,
+  instanceId,
   disabled,
   multiline,
   onVariableSelect,
-  objectNameSingularToSelect,
+  shouldDisplayRecordObjects = false,
+  shouldDisplayRecordFields = true,
+  shouldDisplayRecordLists = false,
+  objectNameSingularsToSelect,
 }) => {
   return (
-    <StyledSearchVariablesDropdownContainer
-      multiline={multiline}
-      readonly={disabled}
-    >
+    <VariablePickerContainer isReadonly={disabled} multiline={multiline}>
       <WorkflowVariablesDropdown
-        inputId={inputId}
+        instanceId={instanceId}
         onVariableSelect={onVariableSelect}
         disabled={disabled}
-        objectNameSingularToSelect={objectNameSingularToSelect}
+        shouldDisplayRecordObjects={shouldDisplayRecordObjects}
+        shouldDisplayRecordFields={shouldDisplayRecordFields}
+        shouldDisplayRecordLists={shouldDisplayRecordLists}
+        objectNameSingularsToSelect={objectNameSingularsToSelect}
       />
-    </StyledSearchVariablesDropdownContainer>
+    </VariablePickerContainer>
   );
 };

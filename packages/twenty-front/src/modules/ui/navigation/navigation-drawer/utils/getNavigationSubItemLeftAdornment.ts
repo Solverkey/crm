@@ -1,4 +1,4 @@
-import { NavigationDrawerSubItemState } from '@/ui/navigation/navigation-drawer/types/NavigationDrawerSubItemState';
+import { type NavigationDrawerSubItemState } from '@/ui/navigation/navigation-drawer/types/NavigationDrawerSubItemState';
 
 export const getNavigationSubItemLeftAdornment = ({
   index,
@@ -20,16 +20,14 @@ export const getNavigationSubItemLeftAdornment = ({
   if (thereIsOnlyOneItem || itsTheLastItem) {
     if (itsTheSelectedItem) {
       return 'last-selected';
-    } else {
-      return 'last-not-selected';
     }
-  } else {
-    if (itsTheSelectedItem) {
-      return 'intermediate-selected';
-    } else if (itsBeforeTheSelectedItem) {
-      return 'intermediate-before-selected';
-    } else {
-      return 'intermediate-after-selected';
-    }
+    return 'last-not-selected';
   }
+  if (itsTheSelectedItem) {
+    return 'intermediate-selected';
+  }
+  if (itsBeforeTheSelectedItem) {
+    return 'intermediate-before-selected';
+  }
+  return 'intermediate-after-selected';
 };

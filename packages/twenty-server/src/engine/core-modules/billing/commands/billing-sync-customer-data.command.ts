@@ -1,45 +1,44 @@
 /* @license Enterprise */
 
-import { InjectRepository } from '@nestjs/typeorm';
-
 import chalk from 'chalk';
 import { Command } from 'nest-commander';
-import { Repository } from 'typeorm';
 
+import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
+
+import { WorkspaceIteratorService } from 'src/database/commands/command-runners/workspace-iterator.service';
 import {
-  ActiveOrSuspendedWorkspacesMigrationCommandRunner,
-  RunOnWorkspaceArgs,
-} from 'src/database/commands/command-runners/active-or-suspended-workspaces-migration.command-runner';
-import { BillingCustomer } from 'src/engine/core-modules/billing/entities/billing-customer.entity';
+  type RunOnWorkspaceArgs,
+  WorkspaceCommandRunner,
+} from 'src/database/commands/command-runners/workspace.command-runner';
+import { BillingCustomerEntity } from 'src/engine/core-modules/billing/entities/billing-customer.entity';
 import { StripeSubscriptionService } from 'src/engine/core-modules/billing/stripe/services/stripe-subscription.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 @Command({
   name: 'billing:sync-customer-data',
   description: 'Sync customer data from Stripe for all active workspaces',
 })
-export class BillingSyncCustomerDataCommand extends ActiveOrSuspendedWorkspacesMigrationCommandRunner {
+export class BillingSyncCustomerDataCommand extends WorkspaceCommandRunner {
   constructor(
-    @InjectRepository(Workspace, 'core')
-    protected readonly workspaceRepository: Repository<Workspace>,
+    protected readonly workspaceIteratorService: WorkspaceIteratorService,
     private readonly stripeSubscriptionService: StripeSubscriptionService,
-    @InjectRepository(BillingCustomer, 'core')
-    protected readonly billingCustomerRepository: Repository<BillingCustomer>,
-    protected readonly twentyORMGlobalManager: TwentyORMGlobalManager,
+    @InjectWorkspaceScopedRepository(BillingCustomerEntity)
+    protected readonly billingCustomerRepository: WorkspaceScopedRepository<BillingCustomerEntity>,
   ) {
-    super(workspaceRepository, twentyORMGlobalManager);
+    super(workspaceIteratorService, [
+      WorkspaceActivationStatus.ACTIVE,
+      WorkspaceActivationStatus.SUSPENDED,
+    ]);
   }
 
   override async runOnWorkspace({
     workspaceId,
     options,
   }: RunOnWorkspaceArgs): Promise<void> {
-    const billingCustomer = await this.billingCustomerRepository.findOne({
-      where: {
-        workspaceId,
-      },
-    });
+    const billingCustomer = await this.billingCustomerRepository.findOne(
+      workspaceId,
+      { where: {} },
+    );
 
     if (!options.dryRun && !billingCustomer) {
       const stripeCustomerId =
@@ -47,15 +46,11 @@ export class BillingSyncCustomerDataCommand extends ActiveOrSuspendedWorkspacesM
           workspaceId,
         );
 
-      if (stripeCustomerId) {
+      if (typeof stripeCustomerId === 'string') {
         await this.billingCustomerRepository.upsert(
-          {
-            stripeCustomerId,
-            workspaceId,
-          },
-          {
-            conflictPaths: ['workspaceId'],
-          },
+          workspaceId,
+          { stripeCustomerId },
+          { conflictPaths: ['workspaceId'] },
         );
       }
     }

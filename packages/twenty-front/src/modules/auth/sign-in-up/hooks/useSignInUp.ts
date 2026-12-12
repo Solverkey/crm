@@ -1,30 +1,46 @@
 import { useCallback, useState } from 'react';
-import { SubmitHandler, UseFormReturn } from 'react-hook-form';
+import { type SubmitHandler, type UseFormReturn } from 'react-hook-form';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
-import { Form } from '@/auth/sign-in-up/hooks/useSignInUpForm';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
+
+import { useAuth } from '@/auth/hooks/useAuth';
+import { type Form } from '@/auth/sign-in-up/hooks/useSignInUpForm';
+import { lastAuthenticatedMethodState } from '@/auth/states/lastAuthenticatedMethodState';
 import { signInUpModeState } from '@/auth/states/signInUpModeState';
 import {
   SignInUpStep,
   signInUpStepState,
 } from '@/auth/states/signInUpStepState';
-import { SignInUpMode } from '@/auth/types/signInUpMode';
-import { useReadCaptchaToken } from '@/captcha/hooks/useReadCaptchaToken';
-import { useRequestFreshCaptchaToken } from '@/captcha/hooks/useRequestFreshCaptchaToken';
+import { workspacePublicDataState } from '@/auth/states/workspacePublicDataState';
+import { AuthenticatedMethod } from '@/auth/types/AuthenticatedMethod';
+import { SignInUpMode } from '@/auth/types/SignInUpMode';
+import { useGetCaptchaToken } from '@/captcha/hooks/useGetCaptchaToken';
 import { useBuildSearchParamsFromUrlSyncedStates } from '@/domain-manager/hooks/useBuildSearchParamsFromUrlSyncedStates';
-import { AppPath } from '@/types/AppPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { useRecoilState } from 'recoil';
+import { useIsCurrentLocationOnAWorkspace } from '@/domain-manager/hooks/useIsCurrentLocationOnAWorkspace';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+
+import { useLingui } from '@lingui/react/macro';
+import { AppPath } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
 import { buildAppPathWithQueryParams } from '~/utils/buildAppPathWithQueryParams';
 import { isMatchingLocation } from '~/utils/isMatchingLocation';
-import { useAuth } from '../../hooks/useAuth';
 
 export const useSignInUp = (form: UseFormReturn<Form>) => {
-  const { enqueueSnackBar } = useSnackBar();
+  const { enqueueToast } = useToast();
+  const { t } = useLingui();
 
-  const [signInUpStep, setSignInUpStep] = useRecoilState(signInUpStepState);
-  const [signInUpMode, setSignInUpMode] = useRecoilState(signInUpModeState);
+  const [signInUpStep, setSignInUpStep] = useAtomState(signInUpStepState);
+  const [signInUpMode, setSignInUpMode] = useAtomState(signInUpModeState);
+  const { isOnAWorkspace } = useIsCurrentLocationOnAWorkspace();
+  const workspacePublicData = useAtomStateValue(workspacePublicDataState);
+  const setLastAuthenticatedMethod = useSetAtomState(
+    lastAuthenticatedMethodState,
+  );
 
   const location = useLocation();
 
@@ -38,104 +54,145 @@ export const useSignInUp = (form: UseFormReturn<Form>) => {
   );
 
   const {
+    signInWithCredentialsInWorkspace,
     signInWithCredentials,
+    signUpWithCredentialsInWorkspace,
     signUpWithCredentials,
     checkUserExists: { checkUserExistsQuery },
   } = useAuth();
 
-  const { requestFreshCaptchaToken } = useRequestFreshCaptchaToken();
-  const { readCaptchaToken } = useReadCaptchaToken();
+  const { getCaptchaToken } = useGetCaptchaToken();
 
   const { buildSearchParamsFromUrlSyncedStates } =
     useBuildSearchParamsFromUrlSyncedStates();
 
   const continueWithEmail = useCallback(() => {
-    requestFreshCaptchaToken();
     setSignInUpStep(SignInUpStep.Email);
-  }, [requestFreshCaptchaToken, setSignInUpStep]);
+  }, [setSignInUpStep]);
 
+  const userExistenceCheckErrorMessage = t`An error occurred while checking user existence`;
   const continueWithCredentials = useCallback(async () => {
-    const token = await readCaptchaToken();
     if (!form.getValues('email')) {
-      return;
+      return enqueueToast({ status: 'error', children: t`Email is required` });
     }
-    checkUserExistsQuery({
-      variables: {
-        email: form.getValues('email').toLowerCase().trim(),
-        captchaToken: token,
-      },
-      onError: (error) => {
-        enqueueSnackBar(`${error.message}`, {
-          variant: SnackBarVariant.Error,
-        });
-      },
-      onCompleted: (data) => {
-        requestFreshCaptchaToken();
-        if (data?.checkUserExists.exists) {
-          setSignInUpMode(SignInUpMode.SignIn);
-        } else {
-          setSignInUpMode(SignInUpMode.SignUp);
-        }
-        setSignInUpStep(SignInUpStep.Password);
-      },
-    });
+    try {
+      const token = await getCaptchaToken();
+
+      const { data, error } = await checkUserExistsQuery({
+        variables: {
+          email: form.getValues('email').toLowerCase().trim(),
+          captchaToken: token,
+        },
+      });
+
+      if (isDefined(error)) {
+        return enqueueToast(getToastOptionsFromError({ error }));
+      }
+
+      setSignInUpMode(
+        data?.checkUserExists.exists
+          ? SignInUpMode.SignIn
+          : SignInUpMode.SignUp,
+      );
+      setSignInUpStep(SignInUpStep.Password);
+    } catch (error) {
+      enqueueToast(
+        CombinedGraphQLErrors.is(error)
+          ? getToastOptionsFromError({ error })
+          : { status: 'error', children: userExistenceCheckErrorMessage },
+      );
+    }
   }, [
-    readCaptchaToken,
+    getCaptchaToken,
     form,
+    enqueueToast,
+    t,
     checkUserExistsQuery,
-    enqueueSnackBar,
-    requestFreshCaptchaToken,
-    setSignInUpStep,
     setSignInUpMode,
+    setSignInUpStep,
+    userExistenceCheckErrorMessage,
   ]);
 
   const submitCredentials: SubmitHandler<Form> = useCallback(
     async (data) => {
-      const token = await readCaptchaToken();
-      try {
-        if (!data.email || !data.password) {
-          throw new Error('Email and password are required');
-        }
+      if (!data.email || !data.password) {
+        throw new Error(t`Email and password are required`);
+      }
 
-        if (signInUpMode === SignInUpMode.SignIn && !isInviteMode) {
-          await signInWithCredentials(
+      try {
+        const token = await getCaptchaToken();
+
+        setLastAuthenticatedMethod(AuthenticatedMethod.EMAIL);
+
+        if (
+          !isInviteMode &&
+          signInUpMode === SignInUpMode.SignIn &&
+          isOnAWorkspace
+        ) {
+          return await signInWithCredentialsInWorkspace(
             data.email.toLowerCase().trim(),
             data.password,
             token,
           );
-        } else {
-          const verifyEmailNextPath = buildAppPathWithQueryParams(
-            AppPath.PlanRequired,
-            await buildSearchParamsFromUrlSyncedStates(),
-          );
-
-          await signUpWithCredentials({
-            email: data.email.toLowerCase().trim(),
-            password: data.password,
-            workspaceInviteHash,
-            workspacePersonalInviteToken,
-            captchaToken: token,
-            verifyEmailNextPath,
-          });
         }
-      } catch (err: any) {
-        enqueueSnackBar(err?.message, {
-          variant: SnackBarVariant.Error,
+
+        if (
+          !isInviteMode &&
+          signInUpMode === SignInUpMode.SignIn &&
+          !isOnAWorkspace
+        ) {
+          return await signInWithCredentials(
+            data.email.toLowerCase().trim(),
+            data.password,
+            token,
+          );
+        }
+
+        if (
+          !isInviteMode &&
+          signInUpMode === SignInUpMode.SignUp &&
+          (!isOnAWorkspace || !isDefined(workspacePublicData))
+        ) {
+          return await signUpWithCredentials(
+            data.email.toLowerCase().trim(),
+            data.password,
+            token,
+          );
+        }
+
+        const verifyEmailRedirectPath = buildAppPathWithQueryParams(
+          AppPath.PlanRequired,
+          await buildSearchParamsFromUrlSyncedStates(),
+        );
+
+        await signUpWithCredentialsInWorkspace({
+          email: data.email.toLowerCase().trim(),
+          password: data.password,
+          workspaceInviteHash,
+          workspacePersonalInviteToken,
+          captchaToken: token,
+          verifyEmailRedirectPath,
         });
-        requestFreshCaptchaToken();
+      } catch (error: unknown) {
+        enqueueToast(getToastOptionsFromError({ error }));
       }
     },
     [
-      readCaptchaToken,
+      getCaptchaToken,
       signInUpMode,
       isInviteMode,
+      signInWithCredentialsInWorkspace,
       signInWithCredentials,
       signUpWithCredentials,
+      signUpWithCredentialsInWorkspace,
       workspaceInviteHash,
       workspacePersonalInviteToken,
-      enqueueSnackBar,
-      requestFreshCaptchaToken,
+      enqueueToast,
       buildSearchParamsFromUrlSyncedStates,
+      isOnAWorkspace,
+      workspacePublicData,
+      setLastAuthenticatedMethod,
+      t,
     ],
   );
 

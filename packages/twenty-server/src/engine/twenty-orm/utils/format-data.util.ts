@@ -1,56 +1,59 @@
-import { FieldMetadataType } from 'twenty-shared/types';
+import {
+  FieldMetadataType,
+  compositeTypeDefinitions,
+} from 'twenty-shared/types';
 import { capitalize } from 'twenty-shared/utils';
 
-import { FieldMetadataInterface } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata.interface';
-
-import { compositeTypeDefinitions } from 'src/engine/metadata-modules/field-metadata/composite-types';
+import { type CompositeFieldMetadataType } from 'src/engine/metadata-modules/field-metadata/types/composite-field-metadata-type.type';
 import { isCompositeFieldMetadataType } from 'src/engine/metadata-modules/field-metadata/utils/is-composite-field-metadata-type.util';
-import { ObjectMetadataItemWithFieldMaps } from 'src/engine/metadata-modules/types/object-metadata-item-with-field-maps';
-import { CompositeFieldMetadataType } from 'src/engine/metadata-modules/workspace-migration/factories/composite-column-action.factory';
-import { isFieldMetadataInterfaceOfType } from 'src/engine/utils/is-field-metadata-of-type.util';
+import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
+import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
+import {
+  buildFieldMapsFromFlatObjectMetadata,
+  type FieldMapsForObject,
+} from 'src/engine/metadata-modules/flat-field-metadata/utils/build-field-maps-from-flat-object-metadata.util';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 
 export function formatData<T>(
   data: T,
-  objectMetadataItemWithFieldMaps: ObjectMetadataItemWithFieldMaps,
+  flatObjectMetadata: FlatObjectMetadata,
+  flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>,
+  fieldMapsForObject?: FieldMapsForObject,
 ): T {
   if (!data) {
     return data;
   }
 
+  const fieldMaps =
+    fieldMapsForObject ??
+    buildFieldMapsFromFlatObjectMetadata(
+      flatFieldMetadataMaps,
+      flatObjectMetadata,
+    );
+
   if (Array.isArray(data)) {
     return data.map((item) =>
-      formatData(item, objectMetadataItemWithFieldMaps),
+      formatData(item, flatObjectMetadata, flatFieldMetadataMaps, fieldMaps),
     ) as T;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { fieldIdByName, fieldIdByJoinColumnName } = fieldMaps;
+
+  // oxlint-disable-next-line typescript/no-explicit-any
   const newData: Record<string, any> = {};
-  const fieldMetadataByJoinColumnName =
-    objectMetadataItemWithFieldMaps.fields.reduce((acc, fieldMetadata) => {
-      if (
-        isFieldMetadataInterfaceOfType(
-          fieldMetadata,
-          FieldMetadataType.RELATION,
-        )
-      ) {
-        const joinColumnName = fieldMetadata.settings?.joinColumnName;
-
-        if (joinColumnName) {
-          acc.set(joinColumnName, fieldMetadata);
-        }
-      }
-
-      return acc;
-    }, new Map<string, FieldMetadataInterface>());
 
   for (const [key, value] of Object.entries(data)) {
-    const fieldMetadata =
-      objectMetadataItemWithFieldMaps.fieldsByName[key] ||
-      fieldMetadataByJoinColumnName.get(key);
+    const fieldMetadataId = fieldIdByName[key] || fieldIdByJoinColumnName[key];
+
+    const fieldMetadata = findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: fieldMetadataId,
+      flatEntityMaps: flatFieldMetadataMaps,
+    });
 
     if (!fieldMetadata) {
       throw new Error(
-        `Field metadata for field "${key}" is missing in object metadata`,
+        `Field metadata for field "${key}" is missing in object metadata ${flatObjectMetadata.nameSingular}`,
       );
     }
 
@@ -69,11 +72,11 @@ export function formatData<T>(
   return newData as T;
 }
 
-function formatCompositeField(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function formatCompositeField(
+  // oxlint-disable-next-line typescript/no-explicit-any
   value: any,
-  fieldMetadata: FieldMetadataInterface,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  fieldMetadata: OrmFlatFieldMetadata,
+  // oxlint-disable-next-line typescript/no-explicit-any
 ): Record<string, any> {
   const compositeType = compositeTypeDefinitions.get(
     fieldMetadata.type as CompositeFieldMetadataType,
@@ -85,7 +88,7 @@ function formatCompositeField(
     );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   const formattedCompositeField: Record<string, any> = {};
 
   for (const property of compositeType.properties) {
@@ -95,7 +98,7 @@ function formatCompositeField(
     if (value && value[subFieldKey] !== undefined) {
       formattedCompositeField[fullFieldName] = formatFieldMetadataValue(
         value[subFieldKey],
-        property as unknown as FieldMetadataInterface,
+        property,
       );
     }
   }
@@ -104,9 +107,9 @@ function formatCompositeField(
 }
 
 function formatFieldMetadataValue(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   value: any,
-  fieldMetadata: FieldMetadataInterface,
+  fieldMetadata: Pick<OrmFlatFieldMetadata, 'type'>,
 ) {
   if (
     fieldMetadata.type === FieldMetadataType.RAW_JSON &&

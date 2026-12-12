@@ -1,50 +1,42 @@
-/// <reference types='vitest' />
 import react from '@vitejs/plugin-react-swc';
-import wyw from '@wyw-in-js/vite';
+import * as fs from 'fs';
+import { Features } from 'lightningcss';
 import * as path from 'path';
 import { defineConfig } from 'vite';
 import checker from 'vite-plugin-checker';
-import dts, { PluginOptions } from 'vite-plugin-dts';
+import dts, { type PluginOptions } from 'vite-plugin-dts';
+import sassDts from 'vite-plugin-sass-dts';
 import svgr from 'vite-plugin-svgr';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
-import { UserPluginConfig } from 'vite-plugin-checker/dist/esm/types';
+type Checkers = Parameters<typeof checker>[0];
 
+import { wrapInTwentyUiCascadeLayer } from './build-tools/wrapInTwentyUiCascadeLayer';
+import { THEME_CSS_FILE_NAME_BY_SCHEME } from './design-tokens/themeCssFileNameByScheme';
 import packageJson from './package.json';
+import { isDefined } from './src/utilities/utils/isDefined';
 
-const entries = Object.keys(packageJson.exports)
-  .filter((el) => el !== './style.css')
-  .map((module) => `src/${module}/index.ts`);
+const assetFileNames = ({ names }: { names: string[] }) =>
+  names.includes('style.css') ? 'style.css' : 'assets/[name]-[hash][extname]';
 
-const entryFileNames = (chunk: any, extension: 'cjs' | 'mjs') => {
-  if (!chunk.isEntry) {
-    throw new Error(
-      `Should never occurs, encountered a non entry chunk ${chunk.facadeModuleId}`,
-    );
-  }
+const isVitest = isDefined(process.env.VITEST);
 
-  const splitFaceModuleId = chunk.facadeModuleId?.split('/');
-  if (splitFaceModuleId === undefined) {
-    throw new Error(
-      `Should never occurs splitFaceModuleId is undefined ${chunk.facadeModuleId}`,
-    );
-  }
-
-  const moduleDirectory = splitFaceModuleId[splitFaceModuleId?.length - 2];
-  if (moduleDirectory === 'src') {
-    return `${chunk.name}.${extension}`;
-  }
-  return `${moduleDirectory}.${extension}`;
-};
+const entries = Object.fromEntries(
+  Object.keys(packageJson.exports)
+    .filter((subpath) => !subpath.endsWith('.css'))
+    .map((subpath) => [
+      subpath === '.' ? 'index' : subpath.slice(2),
+      `src/${subpath}/index.ts`,
+    ]),
+);
 
 export default defineConfig(({ command }) => {
   const isBuildCommand = command === 'build';
 
   const tsConfigPath = isBuildCommand
     ? path.resolve(__dirname, './tsconfig.lib.json')
-    : path.resolve(__dirname, './tsconfig.dev.json');
+    : path.resolve(__dirname, './tsconfig.json');
 
-  const checkersConfig: UserPluginConfig = {
+  const checkersConfig: Checkers = {
     typescript: {
       tsconfigPath: tsConfigPath,
     },
@@ -55,53 +47,95 @@ export default defineConfig(({ command }) => {
     tsconfigPath: tsConfigPath,
   };
 
+  const BUNDLED_DEPS: string[] = [];
+
+  const externalDeps = Object.keys({
+    ...(packageJson.dependencies || {}),
+    ...(packageJson.peerDependencies || {}),
+  }).filter((dep) => !BUNDLED_DEPS.includes(dep));
+
   return {
+    base: isBuildCommand ? './' : undefined,
+    resolve: {
+      tsconfigPaths: true,
+      alias: {
+        '@ui/': path.resolve(__dirname, 'src') + '/',
+        '@assets/': path.resolve(__dirname, 'src/assets') + '/',
+        '@styles/': path.resolve(__dirname, 'src/styles') + '/',
+      },
+    },
     css: {
       modules: {
         localsConvention: 'camelCaseOnly',
       },
+      postcss: {
+        plugins: [
+          wrapInTwentyUiCascadeLayer({
+            sourceDirectory: path.resolve(__dirname, 'src'),
+          }),
+        ],
+      },
+      lightningcss: {
+        exclude: Features.DirSelector,
+      },
+      preprocessorOptions: {
+        scss: {
+          api: 'modern-compiler',
+          loadPaths: [path.resolve(__dirname, 'src/styles')],
+          additionalData: [
+            `@use 'abstracts/functions' as *;`,
+            `@use 'abstracts/mixins' as *;`,
+            `@use 'abstracts/breakpoints' as *;`,
+            '',
+          ].join('\n'),
+        },
+      },
     },
     optimizeDeps: {
-      exclude: ['../../node_modules/.vite', '../../node_modules/.cache'],
+      // Pre-bundle React and Jotai so Vite's dep optimizer doesn't re-bundle them
+      // mid-run during browser-mode Storybook tests — re-bundling rotates the
+      // optimized chunk hash and 404s in-flight dynamic imports (vite 8 / rolldown).
+      include: [
+        '@base-ui/utils/store',
+        'react-datepicker',
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+      ],
     },
     root: __dirname,
-    cacheDir: '../../node_modules/.vite/packages/twenty-ui',
+    cacheDir: 'node_modules/.vite',
     assetsInclude: ['src/**/*.svg'],
     plugins: [
-      react({
-        jsxImportSource: '@emotion/react',
-        plugins: [['@swc/plugin-emotion', {}]],
-      }),
-      tsconfigPaths({
-        projects: ['tsconfig.json'],
-      }),
+      react(),
       svgr(),
+      // Generates typed *.module.scss.d.ts siblings (dev mode only — backed by
+      // sass-embedded). CI/build relies on the ambient src/scss-modules.d.ts.
+      sassDts({ esmExport: true, legacyFileFormat: true }),
       dts(dtsConfig),
-      checker(checkersConfig),
-      wyw({
-        include: [
-          '**/OverflowingTextWithTooltip.tsx',
-          '**/Tag.tsx',
-          '**/Avatar.tsx',
-          '**/Chip.tsx',
-          '**/LinkChip.tsx',
-          '**/Avatar.tsx',
-          '**/AvatarChipLeftComponent.tsx',
-          '**/ContactLink.tsx',
-          '**/RoundedLink.tsx',
-        ],
-        babelOptions: {
-          presets: ['@babel/preset-typescript', '@babel/preset-react'],
+      ...(isVitest ? [] : [checker(checkersConfig)]),
+      {
+        name: 'copy-theme-css',
+        apply: 'build',
+        closeBundle() {
+          const distDir = path.resolve(__dirname, 'dist');
+          fs.mkdirSync(distDir, { recursive: true });
+          for (const file of Object.values(THEME_CSS_FILE_NAME_BY_SCHEME)) {
+            fs.copyFileSync(
+              path.resolve(__dirname, `src/theme/${file}`),
+              path.resolve(distDir, file),
+            );
+          }
         },
-      }),
+      },
     ],
-
-    // Configuration for building your library.
-    // See: https://vitejs.dev/guide/build.html#library-mode
     build: {
       cssCodeSplit: false,
       minify: 'esbuild',
       sourcemap: false,
+      emptyOutDir: false,
       outDir: './dist',
       reportCompressedSize: true,
       commonjsOptions: {
@@ -111,36 +145,38 @@ export default defineConfig(({ command }) => {
         requireReturnsDefault: 'auto',
       },
       lib: {
-        entry: ['src/index.ts', ...entries],
+        entry: entries,
         name: 'twenty-ui',
+        cssFileName: 'style',
       },
       rollupOptions: {
-        // External packages that should not be bundled into your library.
-        external: Object.keys(packageJson.dependencies || {}),
+        external: (id: string) =>
+          id !== 'react-datepicker/dist/react-datepicker.css' &&
+          externalDeps.some((dep) => id === dep || id.startsWith(dep + '/')),
         output: [
           {
-            assetFileNames: 'style.css',
+            assetFileNames,
             globals: {
               react: 'React',
               'react-dom': 'ReactDOM',
             },
             format: 'es',
-            entryFileNames: (chunk) => entryFileNames(chunk, 'mjs'),
+            entryFileNames: '[name].mjs',
           },
           {
-            assetFileNames: 'style.css',
+            assetFileNames,
             format: 'cjs',
             globals: {
               react: 'React',
               'react-dom': 'ReactDOM',
             },
-            interop: 'auto',
             esModule: true,
             exports: 'named',
-            entryFileNames: (chunk) => entryFileNames(chunk, 'cjs'),
+            entryFileNames: '[name].cjs',
           },
         ],
       },
     },
+    logLevel: 'error',
   };
 });

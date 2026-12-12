@@ -1,21 +1,43 @@
-import { PREVIEWABLE_EXTENSIONS } from '@/activities/files/const/previewable-extensions.const';
-import { fetchCsvPreview } from '@/activities/files/utils/fetchCsvPreview';
+import { UnavailableFilePreview } from '@/activities/files/components/UnavailableFilePreview';
+import { VideoPreview } from '@/activities/files/components/VideoPreview';
+import { PREVIEWABLE_EXTENSIONS } from '@/activities/files/constants/PreviewableExtensions';
+import { downloadFile } from '@/activities/files/utils/downloadFile';
+import {
+  type CsvPreviewData,
+  fetchCsvPreview,
+} from '@/activities/files/utils/fetchCsvPreview';
+import { getFileType } from '@/activities/files/utils/getFileType';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import DocViewer, { DocViewerRenderers } from '@cyntler/react-doc-viewer';
 import '@cyntler/react-doc-viewer/dist/index.css';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { Trans } from '@lingui/react/macro';
+import { styled } from '@linaria/react';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
+import { IconDownload } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 import { getFileNameAndExtension } from '~/utils/file/getFileNameAndExtension';
 
+const MS_OFFICE_EXTENSIONS = [
+  'doc',
+  'docx',
+  'ppt',
+  'pptx',
+  'xls',
+  'xlsx',
+  'odt',
+];
+
 const StyledDocumentViewerContainer = styled.div`
+  background: ${themeCssVariables.background.secondary};
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 200px);
+  height: calc(100vh / var(--t-zoom, 1) - 200px);
   min-height: 500px;
+  position: relative;
   width: 100%;
-  background: ${({ theme }) => theme.background.secondary};
 
   #react-doc-viewer #header-bar {
     display: none;
@@ -27,19 +49,114 @@ const StyledDocumentViewerContainer = styled.div`
 
   #react-doc-viewer,
   #proxy-renderer,
-  #msdoc-renderer {
+  #msdoc-renderer,
+  #html-renderer,
+  #html-renderer iframe,
+  iframe {
+    background: none;
     display: flex;
     flex-direction: column;
     height: 100%;
-    width: 100%;
     overflow: auto;
-    background: none;
+    width: 100%;
+  }
+`;
+
+const StyledUnavailablePreviewContainer = styled.div`
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[4]};
+  height: 100%;
+  justify-content: center;
+  padding: ${themeCssVariables.spacing[8]};
+  text-align: center;
+`;
+
+const StyledLightMessage = styled.div`
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.sm};
+`;
+
+const StyledCsvTable = styled.table`
+  border-collapse: collapse;
+  font-size: ${themeCssVariables.font.size.sm};
+  text-align: left;
+  width: 100%;
+
+  th {
+    border-bottom: 1px solid ${themeCssVariables.border.color.light};
+    color: ${themeCssVariables.font.color.tertiary};
+    font-weight: ${themeCssVariables.font.weight.medium};
+    height: ${themeCssVariables.spacing[8]};
+    padding: 0 ${themeCssVariables.spacing[2]};
+  }
+
+  td {
+    color: ${themeCssVariables.font.color.secondary};
+    height: ${themeCssVariables.spacing[8]};
+    max-width: 200px;
+    overflow: hidden;
+    padding: 0 ${themeCssVariables.spacing[2]};
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid ${themeCssVariables.border.color.light};
+  }
+
+  tbody tr:hover {
+    background-color: ${themeCssVariables.background.transparent.light};
   }
 `;
 
 type DocumentViewerProps = {
   documentName: string;
   documentUrl: string;
+  documentExtension?: string;
+};
+
+// MS Office Online only fetches public URLs and its failure is undetectable (no postMessage, CORS, cross-origin),
+// so localhost and private IPs are caught by URL; other private hosts get Microsoft's error page but can still download.
+// See https://github.com/twentyhq/twenty/issues/16900
+const isPrivateUrl = (url: string): boolean => {
+  try {
+    const { hostname } = new URL(url);
+
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]'
+    ) {
+      return true;
+    }
+
+    const ipParts = hostname.split('.').map(Number);
+    if (ipParts.length === 4 && ipParts.every((part) => !isNaN(part))) {
+      if (ipParts[0] === 10) {
+        return true;
+      }
+      if (ipParts[0] === 172 && ipParts[1] >= 16 && ipParts[1] <= 31) {
+        return true;
+      }
+      if (ipParts[0] === 192 && ipParts[1] === 168) {
+        return true;
+      }
+    }
+
+    if (
+      hostname.endsWith('.local') ||
+      hostname.endsWith('.localhost') ||
+      hostname.endsWith('.internal')
+    ) {
+      return true;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
 };
 
 const MIME_TYPE_MAPPING: Record<
@@ -71,42 +188,130 @@ const MIME_TYPE_MAPPING: Record<
 export const DocumentViewer = ({
   documentName,
   documentUrl,
+  documentExtension,
 }: DocumentViewerProps) => {
   const theme = useTheme();
-  const [csvPreview, setCsvPreview] = useState<string | undefined>(undefined);
+  const { t } = useLingui();
+  const hasDownloadPermission = useHasPermissionFlag(
+    PermissionFlagType.DOWNLOAD_FILE,
+  );
+  const [csvPreview, setCsvPreview] = useState<CsvPreviewData | undefined>(
+    undefined,
+  );
 
   const { extension } = getFileNameAndExtension(documentName);
-  const fileExtension = extension?.toLowerCase().replace('.', '') ?? '';
-  const mimeType = PREVIEWABLE_EXTENSIONS.includes(fileExtension)
-    ? MIME_TYPE_MAPPING[fileExtension]
-    : undefined;
+  const fileExtension = isDefined(documentExtension)
+    ? documentExtension.toLowerCase().replace('.', '')
+    : (extension?.toLowerCase().replace('.', '') ?? '');
+  const fileCategory = getFileType(documentName);
+  const isPreviewable = PREVIEWABLE_EXTENSIONS.includes(fileExtension);
+  const isMsOfficeFile = MS_OFFICE_EXTENSIONS.includes(fileExtension);
+
+  const mimeType = isPreviewable ? MIME_TYPE_MAPPING[fileExtension] : undefined;
+  const isVideo = mimeType?.startsWith('video/') === true;
 
   useEffect(() => {
     if (fileExtension === 'csv') {
-      fetchCsvPreview(documentUrl).then((content) => {
-        setCsvPreview(content);
-      });
+      fetchCsvPreview(documentUrl).then(setCsvPreview);
     }
   }, [documentUrl, fileExtension]);
 
-  if (fileExtension === 'csv' && !isDefined(csvPreview))
+  if (!isPreviewable) {
     return (
       <StyledDocumentViewerContainer>
-        <Trans>Loading csv ... </Trans>
+        <UnavailableFilePreview
+          fileName={documentName}
+          fileUrl={documentUrl}
+          message={
+            fileCategory === 'ARCHIVE' ? (
+              <Trans>
+                Archive files cannot be previewed. Please download the file to
+                access its contents.
+              </Trans>
+            ) : (
+              <Trans>
+                This file type cannot be previewed. Please download the file to
+                view it.
+              </Trans>
+            )
+          }
+        />
       </StyledDocumentViewerContainer>
     );
+  }
+
+  if (isVideo) {
+    return (
+      <StyledDocumentViewerContainer>
+        <VideoPreview
+          key={documentUrl}
+          videoName={documentName}
+          videoUrl={documentUrl}
+        />
+      </StyledDocumentViewerContainer>
+    );
+  }
+
+  if (fileExtension === 'csv') {
+    if (!isDefined(csvPreview)) {
+      return (
+        <StyledDocumentViewerContainer>
+          <Trans>Loading csv ... </Trans>
+        </StyledDocumentViewerContainer>
+      );
+    }
+    return (
+      <StyledDocumentViewerContainer style={{ background: 'transparent' }}>
+        <StyledCsvTable>
+          <thead>
+            <tr>
+              {csvPreview.headers.map((header, columnIndex) => (
+                <th key={columnIndex}>{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {csvPreview.rows.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((cell, cellIndex) => (
+                  <td key={cellIndex}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </StyledCsvTable>
+      </StyledDocumentViewerContainer>
+    );
+  }
+
+  if (isMsOfficeFile && isPrivateUrl(documentUrl)) {
+    return (
+      <StyledDocumentViewerContainer>
+        <StyledUnavailablePreviewContainer>
+          <StyledLightMessage>
+            <Trans>
+              This file cannot be previewed because it is hosted locally.
+            </Trans>
+          </StyledLightMessage>
+          {hasDownloadPermission && (
+            <Button
+              startIcon={<IconDownload />}
+              onClick={() => downloadFile(documentUrl, documentName)}
+              size="sm"
+              variant="outline"
+            >{t`Download`}</Button>
+          )}
+        </StyledUnavailablePreviewContainer>
+      </StyledDocumentViewerContainer>
+    );
+  }
 
   return (
     <StyledDocumentViewerContainer>
       <DocViewer
         documents={[
           {
-            uri:
-              fileExtension === 'csv' && isDefined(csvPreview)
-                ? window.URL.createObjectURL(
-                    new Blob([csvPreview], { type: 'text/csv' }),
-                  )
-                : documentUrl,
+            uri: documentUrl,
             fileName: documentName,
             fileType: mimeType,
           },

@@ -1,4 +1,4 @@
-import { MESSAGE_CHANNEL_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/message-channel-data-seeds.constant';
+import { MESSAGE_CHANNEL_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/core/constants/message-channel-seed-ids.constant';
 import { MESSAGE_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/message-data-seeds.constant';
 import { MessageDirection } from 'src/modules/messaging/common/enums/message-direction.enum';
 
@@ -7,10 +7,10 @@ type MessageChannelMessageAssociationDataSeed = {
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
-  messageThreadExternalId: string | null;
-  messageExternalId: string | null;
-  messageId: string;
+  messageExternalId: string;
+  messageThreadExternalId: string;
   messageChannelId: string;
+  messageId: string;
   direction: MessageDirection;
 };
 
@@ -20,52 +20,89 @@ export const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_COLUMNS: (keyof Messa
     'createdAt',
     'updatedAt',
     'deletedAt',
-    'messageThreadExternalId',
     'messageExternalId',
-    'messageId',
+    'messageThreadExternalId',
     'messageChannelId',
+    'messageId',
     'direction',
   ];
 
-export const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS = {
-  ID_1: '20202020-cc69-44ef-a82c-600c0dbf39ba',
-  ID_2: '20202020-d80e-4a13-b10b-72ba09082668',
-  ID_3: '20202020-e6ec-4c8a-b431-0901eaf395a9',
+const GENERATE_MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_IDS = (): Record<
+  string,
+  string
+> => {
+  const ASSOCIATION_IDS: Record<string, string> = {};
+
+  for (let INDEX = 1; INDEX <= 600; INDEX++) {
+    const HEX_INDEX = INDEX.toString(16).padStart(4, '0');
+
+    ASSOCIATION_IDS[`ID_${INDEX}`] =
+      `20202020-${HEX_INDEX}-4e7c-8001-123456789bcd`;
+  }
+
+  return ASSOCIATION_IDS;
 };
 
-export const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEEDS: MessageChannelMessageAssociationDataSeed[] =
-  [
-    {
-      id: MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS.ID_1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      messageThreadExternalId: null,
-      messageExternalId: null,
-      messageId: MESSAGE_DATA_SEED_IDS.ID_1,
-      messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.TIM,
-      direction: MessageDirection.OUTGOING,
-    },
-    {
-      id: MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS.ID_2,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      messageThreadExternalId: null,
-      messageExternalId: null,
-      messageId: MESSAGE_DATA_SEED_IDS.ID_2,
-      messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.TIM,
-      direction: MessageDirection.OUTGOING,
-    },
-    {
-      id: MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS.ID_3,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      messageThreadExternalId: null,
-      messageExternalId: null,
-      messageId: MESSAGE_DATA_SEED_IDS.ID_3,
-      messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.TIM,
-      direction: MessageDirection.INCOMING,
-    },
-  ];
+export const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS =
+  GENERATE_MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_IDS();
+
+const GENERATE_MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_SEEDS =
+  (): MessageChannelMessageAssociationDataSeed[] => {
+    const ASSOCIATION_SEEDS: MessageChannelMessageAssociationDataSeed[] = [];
+
+    const MESSAGE_IDS = Object.keys(MESSAGE_DATA_SEED_IDS).map(
+      (key) => MESSAGE_DATA_SEED_IDS[key as keyof typeof MESSAGE_DATA_SEED_IDS],
+    );
+
+    MESSAGE_IDS.forEach((messageId, index) => {
+      const ASSOCIATION_INDEX = index + 1;
+
+      const NOW = new Date();
+      const RANDOM_DAYS_OFFSET = Math.floor(Math.random() * 90);
+      const ASSOCIATION_DATE = new Date(
+        NOW.getTime() - RANDOM_DAYS_OFFSET * 24 * 60 * 60 * 1000,
+      );
+
+      const CHANNEL_WEIGHT = Math.random();
+      let CHANNEL_ID: string;
+
+      if (CHANNEL_WEIGHT < 0.4) {
+        CHANNEL_ID = MESSAGE_CHANNEL_DATA_SEED_IDS.TIM;
+      } else if (CHANNEL_WEIGHT < 0.6) {
+        CHANNEL_ID = MESSAGE_CHANNEL_DATA_SEED_IDS.JONY;
+      } else if (CHANNEL_WEIGHT < 0.75) {
+        CHANNEL_ID = MESSAGE_CHANNEL_DATA_SEED_IDS.PHIL;
+      } else if (CHANNEL_WEIGHT < 0.9) {
+        CHANNEL_ID = MESSAGE_CHANNEL_DATA_SEED_IDS.SUPPORT;
+      } else {
+        CHANNEL_ID = MESSAGE_CHANNEL_DATA_SEED_IDS.SALES;
+      }
+
+      const DIRECTION: MessageDirection =
+        Math.random() < 0.5
+          ? MessageDirection.INCOMING
+          : MessageDirection.OUTGOING;
+
+      const MESSAGE_EXTERNAL_ID = `msg-${ASSOCIATION_INDEX}-${Date.now()}`;
+      const MESSAGE_THREAD_EXTERNAL_ID = `thread-${Math.floor(ASSOCIATION_INDEX / 2)}-${Date.now()}`;
+
+      ASSOCIATION_SEEDS.push({
+        id: MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEED_IDS[
+          `ID_${ASSOCIATION_INDEX}`
+        ],
+        createdAt: ASSOCIATION_DATE,
+        updatedAt: ASSOCIATION_DATE,
+        deletedAt: null,
+        messageExternalId: MESSAGE_EXTERNAL_ID,
+        messageThreadExternalId: MESSAGE_THREAD_EXTERNAL_ID,
+        messageChannelId: CHANNEL_ID,
+        messageId: messageId,
+        direction: DIRECTION,
+      });
+    });
+
+    return ASSOCIATION_SEEDS;
+  };
+
+export const MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_DATA_SEEDS =
+  GENERATE_MESSAGE_CHANNEL_MESSAGE_ASSOCIATION_SEEDS();

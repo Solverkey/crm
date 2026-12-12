@@ -1,9 +1,7 @@
-import { ContextStoreComponentInstanceContext } from '@/context-store/states/contexts/ContextStoreComponentInstanceContext';
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { createContextStoreComponentState } from '@/context-store/utils/createContextStoreComponentState';
 
 export const contextStoreNumberOfSelectedRecordsComponentState =
-  createComponentStateV2<number>({
+  createContextStoreComponentState({
     key: 'contextStoreNumberOfSelectedRecordsComponentState',
-    defaultValue: 0,
-    componentInstanceContext: ContextStoreComponentInstanceContext,
+    fieldName: 'numberOfSelectedRecords',
   });

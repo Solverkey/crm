@@ -10,7 +10,8 @@
     "allowSyntheticDefaultImports": true,
     "allowUnreachableCode": false,
     "esModuleInterop": true,
-    "target": "es2017",
+    "target": "es2018",
+    "lib": ["es2020", "dom", "dom.asynciterable"],
     "sourceMap": true,
     "inlineSources": true,
     "outDir": "./dist",
@@ -33,5 +34,9 @@
     "files": true,
     "require": ["tsconfig-paths/register"]
   },
-  "exclude": ["dist"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/engine/metadata-modules/front-component/constants/seed-project"
+  ]
 }

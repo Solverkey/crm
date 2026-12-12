@@ -4,33 +4,29 @@ import * as crypto from 'crypto';
 
 import {
   registerDecorator,
-  ValidationOptions,
+  type ValidationOptions,
   ValidatorConstraint,
-  ValidatorConstraintInterface,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 
+import { getCertificateBase64Body } from 'src/engine/core-modules/sso/utils/get-certificate-base64-body.util';
+
 @ValidatorConstraint({ async: false })
-export class IsX509CertificateConstraint
-  implements ValidatorConstraintInterface
-{
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  validate(value: any) {
+export class IsX509CertificateConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown) {
     if (typeof value !== 'string') {
       return false;
     }
 
     try {
-      const cleanCert = value.replace(
-        /-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\n|\r/g,
-        '',
+      const base64Body = getCertificateBase64Body(value);
+
+      const cert = new crypto.X509Certificate(
+        Buffer.from(base64Body, 'base64'),
       );
 
-      const der = Buffer.from(cleanCert, 'base64');
-
-      const cert = new crypto.X509Certificate(der);
-
-      return cert instanceof crypto.X509Certificate;
-    } catch (error) {
+      return cert.raw.toString('base64') === base64Body;
+    } catch {
       return false;
     }
   }

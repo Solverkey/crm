@@ -1,29 +1,69 @@
-import { useRecoilCallback } from 'recoil';
-
+import { filterRecordOnGqlFields } from '@/object-record/cache/utils/filterRecordOnGqlFields';
+import { type RecordGqlFields } from 'twenty-shared/types';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
+import { fastDeepEqual, isDefined } from 'twenty-shared/utils';
+
+type UpsertRecordsInStoreProps = {
+  partialRecords: ObjectRecord[];
+  recordGqlFields?: RecordGqlFields;
+};
 
 export const useUpsertRecordsInStore = () => {
-  const upsertRecords = useRecoilCallback(
-    ({ set, snapshot }) =>
-      (records: ObjectRecord[]) => {
-        for (const record of records) {
-          const currentRecord = snapshot
-            .getLoadable(recordStoreFamilyState(record.id))
-            .getValue();
+  const store = useStore();
 
-          if (JSON.stringify(currentRecord) !== JSON.stringify(record)) {
-            set(recordStoreFamilyState(record.id), {
-              ...currentRecord,
-              ...record,
-            });
-          }
+  const upsertRecordsInStore = useCallback(
+    ({ partialRecords, recordGqlFields }: UpsertRecordsInStoreProps) => {
+      for (const partialRecord of partialRecords) {
+        const currentRecord = store.get(
+          recordStoreFamilyState.atomFamily(partialRecord.id),
+        );
+
+        const filteredPartialRecord = isDefined(recordGqlFields)
+          ? filterRecordOnGqlFields({
+              record: partialRecord,
+              recordGqlFields,
+            })
+          : partialRecord;
+
+        if (!isDefined(currentRecord)) {
+          const newRecord = {
+            id: partialRecord.id,
+            __typename: partialRecord.__typename,
+            ...filteredPartialRecord,
+          };
+          store.set(
+            recordStoreFamilyState.atomFamily(partialRecord.id),
+            newRecord,
+          );
+          continue;
         }
-      },
-    [],
+
+        const filteredCurrentRecord = isDefined(recordGqlFields)
+          ? filterRecordOnGqlFields({
+              record: currentRecord,
+              recordGqlFields,
+            })
+          : currentRecord;
+
+        if (!fastDeepEqual(filteredCurrentRecord, filteredPartialRecord)) {
+          const updatedRecord = {
+            ...currentRecord,
+            ...filteredPartialRecord,
+          };
+          store.set(
+            recordStoreFamilyState.atomFamily(partialRecord.id),
+            updatedRecord,
+          );
+        }
+      }
+    },
+    [store],
   );
 
   return {
-    upsertRecords,
+    upsertRecordsInStore,
   };
 };

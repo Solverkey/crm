@@ -1,104 +1,138 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { isCompositeFieldType } from '@/object-record/object-filter-dropdown/utils/isCompositeFieldType';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { getFieldMetadataTypeLabel } from '@/object-record/object-filter-dropdown/utils/getFieldMetadataTypeLabel';
 import { DO_NOT_IMPORT_OPTION_KEY } from '@/spreadsheet-import/constants/DoNotImportOptionKey';
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuHeader } from '@/ui/layout/dropdown/components/DropdownMenuHeader/DropdownMenuHeader';
-import { DropdownMenuHeaderLeftComponent } from '@/ui/layout/dropdown/components/DropdownMenuHeader/internal/DropdownMenuHeaderLeftComponent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
+import { hasNestedFields } from '@/spreadsheet-import/utils/spreadsheetImportHasNestedFields';
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
-import { IconForbid, IconX, useIcons } from 'twenty-ui/display';
-import { SelectOption } from 'twenty-ui/input';
-import { MenuItemSelect } from 'twenty-ui/navigation';
-import { ReadonlyDeep } from 'type-fest';
+import { isNonEmptyArray } from 'twenty-shared/utils';
+import { Dropdown, useDropdownPage } from 'twenty-ui/components/navigation';
+import { IconForbid } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { type SelectOption } from 'twenty-ui/primitives/input';
+import { type ReadonlyDeep } from 'type-fest';
+import { normalizeSearchText } from 'twenty-ui/utilities';
+
+const StyledContainer = styled.div`
+  max-height: 360px;
+  overflow-y: auto;
+`;
+
+type MatchColumnSelectFieldSelectDropdownContentProps = {
+  selectedValue: SelectOption | undefined;
+  onSelectFieldMetadataItem: (fieldMetadataItem: FieldMetadataItem) => void;
+  onSelectSuggestedOption: (suggestedOption: SelectOption) => void;
+  onDoNotImportSelect: () => void;
+  suggestedOptions: readonly ReadonlyDeep<
+    SelectOption & { fieldMetadataTypeLabel?: string }
+  >[];
+};
 
 export const MatchColumnSelectFieldSelectDropdownContent = ({
   selectedValue,
   onSelectFieldMetadataItem,
-  onCancelSelect,
+  onSelectSuggestedOption,
   onDoNotImportSelect,
-  options,
-}: {
-  selectedValue: SelectOption | undefined;
-  onSelectFieldMetadataItem: (
-    selectedFieldMetadataItem: FieldMetadataItem,
-  ) => void;
-  onCancelSelect: () => void;
-  onDoNotImportSelect: () => void;
-  options: readonly ReadonlyDeep<SelectOption>[];
-}) => {
+  suggestedOptions,
+}: MatchColumnSelectFieldSelectDropdownContentProps) => {
   const [searchFilter, setSearchFilter] = useState('');
-
-  const handleFilterChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = event.currentTarget.value;
-
-    setSearchFilter(value);
-  };
-
   const { availableFieldMetadataItems } = useSpreadsheetImportInternal();
+  const { goToPage } = useDropdownPage();
+  const { getIcon } = useIcons();
+  const { t } = useLingui();
 
+  const searchTerm = normalizeSearchText(searchFilter);
   const filteredAvailableFieldMetadataItems =
     availableFieldMetadataItems.filter(
       (field) =>
-        field.label.toLowerCase().includes(searchFilter.toLowerCase()) ||
-        field.name.toLowerCase().includes(searchFilter.toLowerCase()),
+        normalizeSearchText(field.label).includes(searchTerm) ||
+        normalizeSearchText(field.name).includes(searchTerm),
     );
+  const filteredSuggestedOptions = suggestedOptions.filter((option) =>
+    normalizeSearchText(option.label).includes(searchTerm),
+  );
+  const shouldShowDoNotImport = normalizeSearchText(t`Do not import`).includes(
+    searchTerm,
+  );
+  const hasSuggestedOptions = isNonEmptyArray(filteredSuggestedOptions);
+  const hasAvailableFields = isNonEmptyArray(
+    filteredAvailableFieldMetadataItems,
+  );
 
-  const { getIcon } = useIcons();
-
-  const handleFieldClick = (fieldMetadataItem: FieldMetadataItem) => {
+  const handleFieldSelect = (fieldMetadataItem: FieldMetadataItem) => {
     onSelectFieldMetadataItem(fieldMetadataItem);
-  };
 
-  const handleCancelClick = () => {
-    onCancelSelect();
+    if (hasNestedFields(fieldMetadataItem)) {
+      goToPage('sub-field');
+    }
   };
-
-  const { t } = useLingui();
 
   return (
-    <DropdownContent>
-      <DropdownMenuHeader
-        StartComponent={
-          <DropdownMenuHeaderLeftComponent
-            onClick={handleCancelClick}
-            Icon={IconX}
-          />
-        }
-      >
-        Select matching field
-      </DropdownMenuHeader>
-      <DropdownMenuSearchInput
+    <>
+      <Dropdown.Header>
+        <Dropdown.Title>{t`Select matching field`}</Dropdown.Title>
+        <Dropdown.Close aria-label={t`Cancel field selection`} />
+      </Dropdown.Header>
+      <Dropdown.Search
         value={searchFilter}
-        onChange={handleFilterChange}
-        autoFocus
+        onValueChange={setSearchFilter}
+        placeholder={t`Search fields`}
+        aria-label={t`Search fields`}
       />
-      <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer hasMaxHeight>
-        <MenuItemSelect
-          selected={selectedValue?.value === DO_NOT_IMPORT_OPTION_KEY}
-          onClick={onDoNotImportSelect}
-          LeftIcon={IconForbid}
-          text={t`Do not import`}
-        />
-        {filteredAvailableFieldMetadataItems.map((field) => (
-          <MenuItemSelect
-            key={field.id}
-            selected={selectedValue?.value === field.name}
-            onClick={() => handleFieldClick(field)}
-            disabled={
-              options.find((option) => option.value === field.name)?.disabled &&
-              selectedValue?.value !== field.name
-            }
-            LeftIcon={getIcon(field.icon)}
-            text={field.label}
-            hasSubMenu={isCompositeFieldType(field.type)}
-          />
-        ))}
-      </DropdownMenuItemsContainer>
-    </DropdownContent>
+      <Dropdown.Separator />
+      <StyledContainer>
+        {shouldShowDoNotImport && (
+          <Dropdown.Section>
+            <Dropdown.OptionItem
+              onSelect={onDoNotImportSelect}
+              selected={selectedValue?.value === DO_NOT_IMPORT_OPTION_KEY}
+              startIcon={<SelectOptionIcon Icon={IconForbid} />}
+            >{t`Do not import`}</Dropdown.OptionItem>
+          </Dropdown.Section>
+        )}
+        {shouldShowDoNotImport && hasSuggestedOptions && <Dropdown.Separator />}
+        {hasSuggestedOptions && (
+          <Dropdown.Section label={t`Suggested`}>
+            {filteredSuggestedOptions.map((option) => (
+              <Dropdown.OptionItem
+                key={option.value}
+                onSelect={() => onSelectSuggestedOption(option)}
+                selected={selectedValue?.value === option.value}
+                description={option.fieldMetadataTypeLabel}
+                startIcon={<SelectOptionIcon Icon={option.Icon} />}
+              >
+                {option.label}
+              </Dropdown.OptionItem>
+            ))}
+          </Dropdown.Section>
+        )}
+        {(shouldShowDoNotImport || hasSuggestedOptions) &&
+          hasAvailableFields && <Dropdown.Separator />}
+        {hasAvailableFields && (
+          <Dropdown.Section label={t`All fields`}>
+            {filteredAvailableFieldMetadataItems.map((field) => (
+              <Dropdown.OptionItem
+                key={field.id}
+                onSelect={() => handleFieldSelect(field)}
+                selected={selectedValue?.value === field.name}
+                closeOnSelect={!hasNestedFields(field)}
+                hasSubmenu={hasNestedFields(field)}
+                description={getFieldMetadataTypeLabel(field.type)}
+                startIcon={<SelectOptionIcon Icon={getIcon(field.icon)} />}
+              >
+                {field.label}
+              </Dropdown.OptionItem>
+            ))}
+          </Dropdown.Section>
+        )}
+        {!shouldShowDoNotImport &&
+          !hasSuggestedOptions &&
+          !hasAvailableFields && (
+            <Dropdown.Empty>{t`No fields found`}</Dropdown.Empty>
+          )}
+      </StyledContainer>
+    </>
   );
 };

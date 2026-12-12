@@ -1,22 +1,44 @@
-import { getOperationName } from '@apollo/client/utilities';
-import { Meta, StoryObj } from '@storybook/react';
-import { fireEvent, within } from '@storybook/test';
+import { getOperationName } from '~/utils/getOperationName';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { HttpResponse, graphql } from 'msw';
+import { useEffect } from 'react';
+import { fireEvent, within } from 'storybook/test';
 
+import { captchaTokenState } from '@/captcha/states/captchaTokenState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 import { GET_CURRENT_USER } from '@/users/graphql/queries/getCurrentUser';
 import { GET_WORKSPACE_FROM_INVITE_HASH } from '@/workspace/graphql/queries/getWorkspaceFromInviteHash';
 import {
   PageDecorator,
-  PageDecoratorArgs,
+  type PageDecoratorArgs,
 } from '~/testing/decorators/PageDecorator';
 import { graphqlMocks } from '~/testing/graphqlMocks';
 
-import { AppPath } from '@/types/AppPath';
-import { SignInUp } from '../SignInUp';
+import { AppPath } from 'twenty-shared/types';
+import { SignInUp } from '~/pages/auth/SignInUp';
+
+const CaptchaTokenSetterEffect = () => {
+  const setCaptchaToken = useSetAtomState(captchaTokenState);
+
+  useEffect(() => {
+    setCaptchaToken({ token: 'MOCKED_CAPTCHA_TOKEN', issuedAt: Date.now() });
+  }, [setCaptchaToken]);
+
+  return null;
+};
+
+const SignInUpWithCaptcha = () => {
+  return (
+    <>
+      <CaptchaTokenSetterEffect />
+      <SignInUp />
+    </>
+  );
+};
 
 const meta: Meta<PageDecoratorArgs> = {
   title: 'Pages/Auth/Invite',
-  component: SignInUp,
+  component: SignInUpWithCaptcha,
   decorators: [PageDecorator],
   args: {
     routePath: AppPath.Invite,
@@ -31,7 +53,7 @@ const meta: Meta<PageDecoratorArgs> = {
             return HttpResponse.json({
               data: {
                 findWorkspaceFromInviteHash: {
-                  __typename: 'Workspace',
+                  __typename: 'WorkspaceFromInviteHash',
                   id: '20202020-91f0-46d0-acab-cb5afef3cc3b',
                   displayName: 'Twenty dev',
                   logo: null,
@@ -67,11 +89,11 @@ const meta: Meta<PageDecoratorArgs> = {
 
 export default meta;
 
-export type Story = StoryObj<typeof SignInUp>;
+export type Story = StoryObj<typeof SignInUpWithCaptcha>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
 
     await canvas.findByText('Join Twenty dev team', undefined, {
       timeout: 5000,

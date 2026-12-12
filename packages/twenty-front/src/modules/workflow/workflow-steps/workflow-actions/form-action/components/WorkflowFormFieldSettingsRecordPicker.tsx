@@ -1,14 +1,18 @@
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
-import { FormFieldInputContainer } from '@/object-record/record-field/form-types/components/FormFieldInputContainer';
-import { FormTextFieldInput } from '@/object-record/record-field/form-types/components/FormTextFieldInput';
-import { InputLabel } from '@/ui/input/components/InputLabel';
+import { useObjectMetadataSelectHelpers } from '@/object-metadata/hooks/useObjectMetadataSelectHelpers';
+import { FormTextFieldInput } from '@/object-record/record-field/ui/form-types/components/FormTextFieldInput';
+import { FormFieldInputContainer } from '@/ui/input/components/FormFieldInputContainer';
 import { Select } from '@/ui/input/components/Select';
-import { WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
+import { InputLabel } from '@/ui/input/components/internal/InputLabel/InputLabel';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { type WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
 import { getDefaultFormFieldSettings } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getDefaultFormFieldSettings';
-import styled from '@emotion/styled';
+import { getFormFieldDisplayText } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getFormFieldDisplayText';
+import { styled } from '@linaria/react';
 import camelCase from 'lodash.camelcase';
-import { useIcons } from 'twenty-ui/display';
-import { SelectOption } from 'twenty-ui/input';
+import { type SelectOption } from 'twenty-ui/primitives/input';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 type WorkflowFormFieldSettingsRecordPickerProps = {
   field: WorkflowFormActionField;
@@ -18,23 +22,24 @@ type WorkflowFormFieldSettingsRecordPickerProps = {
 const StyledContainer = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
 `;
 
 export const WorkflowFormFieldSettingsRecordPicker = ({
   field,
   onChange,
 }: WorkflowFormFieldSettingsRecordPickerProps) => {
-  const { getIcon } = useIcons();
-
+  const { t } = useLingui();
+  const { getSelectIconPropsFromObjectMetadataItem } =
+    useObjectMetadataSelectHelpers();
   const { activeNonSystemObjectMetadataItems } =
     useFilteredObjectMetadataItems();
 
   const availableMetadata: Array<SelectOption<string>> =
     activeNonSystemObjectMetadataItems.map((item) => ({
-      Icon: getIcon(item.icon),
       label: item.labelPlural,
       value: item.nameSingular,
+      ...getSelectIconPropsFromObjectMetadataItem(item),
     }));
 
   return (
@@ -42,10 +47,10 @@ export const WorkflowFormFieldSettingsRecordPicker = ({
       <FormFieldInputContainer>
         <Select
           dropdownId="workflow-form-field-settings-record-picker-object-name"
-          label="Object"
+          label={t`Object`}
           fullWidth
           value={field.settings?.objectName}
-          emptyOption={{ label: 'Select an option', value: '' }}
+          emptyOption={{ label: t`Select an option`, value: '' }}
           options={availableMetadata}
           onChange={(updatedObjectName) => {
             onChange({
@@ -53,7 +58,7 @@ export const WorkflowFormFieldSettingsRecordPicker = ({
               placeholder: `Select a ${
                 activeNonSystemObjectMetadataItems.find(
                   (item) => item.nameSingular === updatedObjectName,
-                )?.labelSingular || 'record'
+                )?.labelSingular || t`record`
               }`,
               settings: {
                 ...field.settings,
@@ -62,10 +67,12 @@ export const WorkflowFormFieldSettingsRecordPicker = ({
             });
           }}
           withSearchInput
+          dropdownSideOffset={4}
+          dropdownWidth={GenericDropdownContentWidth.ExtraLarge}
         />
       </FormFieldInputContainer>
       <FormFieldInputContainer>
-        <InputLabel>Label</InputLabel>
+        <InputLabel>{t`Label`}</InputLabel>
         <FormTextFieldInput
           onChange={(newLabel: string) => {
             onChange({
@@ -75,7 +82,10 @@ export const WorkflowFormFieldSettingsRecordPicker = ({
             });
           }}
           defaultValue={field.label}
-          placeholder={getDefaultFormFieldSettings('RECORD').label}
+          placeholder={getFormFieldDisplayText({
+            type: 'RECORD',
+            text: getDefaultFormFieldSettings('RECORD').label,
+          })}
         />
       </FormFieldInputContainer>
     </StyledContainer>

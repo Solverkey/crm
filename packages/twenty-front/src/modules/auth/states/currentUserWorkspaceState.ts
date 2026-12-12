@@ -1,13 +1,30 @@
-import { createState } from 'twenty-ui/utilities';
-import { UserWorkspace } from '~/generated/graphql';
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
+import { type InboxAttentionPreferences } from 'twenty-shared/ai';
+import { type ObjectRecordsPermissions } from 'twenty-shared/types';
+import { type UserWorkspace } from '~/generated-metadata/graphql';
 
 export type CurrentUserWorkspace = Pick<
   UserWorkspace,
-  'settingsPermissions' | 'objectRecordsPermissions' | 'objectPermissions'
->;
+  | 'permissionFlags'
+  | 'twoFactorAuthenticationMethodSummary'
+  | 'isImpersonating'
+  | 'isInboxNotificationPreviewEnabled'
+> & {
+  inboxAttentionPreferences?: InboxAttentionPreferences;
+  objectRecordsPermissions: (ObjectRecordsPermissions & {
+    objectMetadataId: string;
+    // TODO(@charlesBochet): remove with its fragment selection and fallback once values persisted before 2.57 are gone
+    restrictedFields?: Record<
+      string,
+      { canRead?: boolean | null; canUpdate?: boolean | null }
+    >;
+  })[];
+};
 
 export const currentUserWorkspaceState =
-  createState<CurrentUserWorkspace | null>({
+  createAtomState<CurrentUserWorkspace | null>({
     key: 'currentUserWorkspaceState',
     defaultValue: null,
+    useLocalStorage: true,
+    localStorageOptions: { getOnInit: true },
   });

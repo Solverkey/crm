@@ -1,9 +1,9 @@
-import { SpreadsheetImportFields } from '@/spreadsheet-import/types';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { type SpreadsheetImportFields } from '@/spreadsheet-import/types';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
 
-export const findUnmatchedRequiredFields = <T extends string>(
-  fields: SpreadsheetImportFields<T>,
-  columns: SpreadsheetColumns<T>,
+export const findUnmatchedRequiredFields = (
+  fields: SpreadsheetImportFields,
+  columns: SpreadsheetColumns,
 ) =>
   fields
     .filter((field) =>
@@ -17,4 +17,4 @@ export const findUnmatchedRequiredFields = <T extends string>(
           (column) => 'value' in column && column.value === field.key,
         ) === -1,
     )
-    .map((field) => field.label) || [];
+    .map((field) => field.label) ?? [];

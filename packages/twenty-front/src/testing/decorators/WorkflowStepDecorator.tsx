@@ -1,75 +1,123 @@
-import { useStepsOutputSchema } from '@/workflow/hooks/useStepsOutputSchema';
-import { WorkflowStepContextProvider } from '@/workflow/states/context/WorkflowStepContext';
+import { sidePanelWorkflowIdComponentState } from '@/side-panel/pages/workflow/states/sidePanelWorkflowIdComponentState';
+import { SidePanelPageComponentInstanceContext } from '@/side-panel/states/contexts/SidePanelPageComponentInstanceContext';
 import { flowComponentState } from '@/workflow/states/flowComponentState';
 import { workflowVisualizerWorkflowIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowIdComponentState';
-import { WorkflowVersion } from '@/workflow/types/Workflow';
+import { workflowVisualizerWorkflowRunIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowRunIdComponentState';
+import { workflowVisualizerWorkflowVersionIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowVersionIdComponentState';
+import { type WorkflowVersion } from '@/workflow/types/Workflow';
 import { WorkflowVisualizerComponentInstanceContext } from '@/workflow/workflow-diagram/states/contexts/WorkflowVisualizerComponentInstanceContext';
 import { workflowSelectedNodeComponentState } from '@/workflow/workflow-diagram/states/workflowSelectedNodeComponentState';
-import { Decorator } from '@storybook/react';
-import { useEffect, useState } from 'react';
-import { useRecoilCallback } from 'recoil';
+import { useStepsOutputSchema } from '@/workflow/workflow-variables/hooks/useStepsOutputSchema';
+import { type Decorator } from '@storybook/react-vite';
+import { useAtomValue, useStore } from 'jotai';
+import { useEffect, useState, type ReactNode } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+import { ToastProvider } from 'twenty-ui/components/feedback';
+import { useLoadMockedMetadata } from '~/testing/hooks/useLoadMockedMetadata';
 import {
-  getWorkflowMock,
-  getWorkflowNodeIdMock,
+  mockedWorkflow,
+  mockedWorkflowNodeId,
+  mockedWorkflowVersion,
 } from '~/testing/mock-data/workflow';
 
-export const WorkflowStepDecorator: Decorator = (Story) => {
+type WorkflowStepDecoratorContentProps = { children: ReactNode };
+
+const WorkflowStepDecoratorContent = ({
+  children,
+}: WorkflowStepDecoratorContentProps) => {
   const workflowVisualizerComponentInstanceId = 'workflow-visualizer-test-id';
 
-  const workflowVersion = getWorkflowMock().versions.edges[0]
-    .node as WorkflowVersion;
+  const workflowVersion = mockedWorkflowVersion as WorkflowVersion;
   const { populateStepsOutputSchema } = useStepsOutputSchema();
+  const { loadMockedMetadataAtomic } = useLoadMockedMetadata();
+
   const [ready, setReady] = useState(false);
 
-  const handleMount = useRecoilCallback(
-    ({ set }) =>
-      () => {
-        set(
-          workflowVisualizerWorkflowIdComponentState.atomFamily({
-            instanceId: workflowVisualizerComponentInstanceId,
-          }),
-          getWorkflowMock().id,
-        );
-        set(
-          workflowSelectedNodeComponentState.atomFamily({
-            instanceId: workflowVisualizerComponentInstanceId,
-          }),
-          getWorkflowNodeIdMock(),
-        );
-        set(
-          flowComponentState.atomFamily({
-            instanceId: workflowVisualizerComponentInstanceId,
-          }),
-          {
-            workflowVersionId: workflowVersion.id,
-            trigger: workflowVersion.trigger,
-            steps: workflowVersion.steps,
-          },
-        );
-        populateStepsOutputSchema(workflowVersion);
-        setReady(true);
-      },
-    [populateStepsOutputSchema, workflowVersion],
-  );
+  const store = useStore();
 
   useEffect(() => {
-    handleMount();
-  }, [handleMount]);
+    const setup = async () => {
+      await loadMockedMetadataAtomic();
+
+      store.set(
+        workflowVisualizerWorkflowIdComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        mockedWorkflow.id,
+      );
+      store.set(
+        workflowVisualizerWorkflowVersionIdComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        workflowVersion.id,
+      );
+      store.set(
+        workflowVisualizerWorkflowRunIdComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        '123',
+      );
+      store.set(
+        workflowSelectedNodeComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        mockedWorkflowNodeId,
+      );
+      store.set(
+        flowComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        {
+          workflowVersionId: workflowVersion.id,
+          trigger: workflowVersion.trigger,
+          steps: workflowVersion.steps,
+        },
+      );
+      store.set(
+        sidePanelWorkflowIdComponentState.atomFamily({
+          instanceId: workflowVisualizerComponentInstanceId,
+        }),
+        mockedWorkflow.id,
+      );
+      populateStepsOutputSchema(workflowVersion);
+      setReady(true);
+    };
+
+    setup();
+  }, [
+    loadMockedMetadataAtomic,
+    populateStepsOutputSchema,
+    workflowVersion,
+    store,
+  ]);
+
+  const workflowVersionId = useAtomValue(
+    workflowVisualizerWorkflowVersionIdComponentState.atomFamily({
+      instanceId: workflowVisualizerComponentInstanceId,
+    }),
+  );
 
   return (
-    <WorkflowVisualizerComponentInstanceContext.Provider
+    <SidePanelPageComponentInstanceContext.Provider
       value={{
         instanceId: workflowVisualizerComponentInstanceId,
       }}
     >
-      <WorkflowStepContextProvider
+      <WorkflowVisualizerComponentInstanceContext.Provider
         value={{
-          workflowVersionId: workflowVersion.id,
-          workflowRunId: '123',
+          instanceId: workflowVisualizerComponentInstanceId,
         }}
       >
-        {ready && <Story />}
-      </WorkflowStepContextProvider>
-    </WorkflowVisualizerComponentInstanceContext.Provider>
+        {ready && isDefined(workflowVersionId) && children}
+      </WorkflowVisualizerComponentInstanceContext.Provider>
+    </SidePanelPageComponentInstanceContext.Provider>
   );
 };
+
+export const WorkflowStepDecorator: Decorator = (Story) => (
+  <ToastProvider>
+    <WorkflowStepDecoratorContent>
+      <Story />
+    </WorkflowStepDecoratorContent>
+  </ToastProvider>
+);

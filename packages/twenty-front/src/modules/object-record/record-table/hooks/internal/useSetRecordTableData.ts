@@ -1,132 +1,147 @@
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
 
+import { activeRecordGroupTabIdComponentSelector } from '@/object-record/record-group/states/selectors/activeRecordGroupTabIdComponentSelector';
+import { isRecordGroupTabsDisplayedComponentSelector } from '@/object-record/record-group/states/selectors/isRecordGroupTabsDisplayedComponentSelector';
 import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
-import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
+import {
+  NO_RECORD_GROUP_FAMILY_KEY,
+  recordIndexAllRecordIdsComponentSelector,
+} from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
 
-import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { useSetIsRecordTableFocusActive } from '@/object-record/record-table/record-table-cell/hooks/useSetIsRecordTableFocusActive';
-import { hasUserSelectedAllRowsComponentState } from '@/object-record/record-table/record-table-row/states/hasUserSelectedAllRowsFamilyState';
-import { isRowSelectedComponentFamilyState } from '@/object-record/record-table/record-table-row/states/isRowSelectedComponentFamilyState';
+import { useUpsertRecordsInStore } from '@/object-record/record-store/hooks/useUpsertRecordsInStore';
+import { useGetLookupRelationRecordKeys } from '@/object-record/record-column-scope/hooks/useGetLookupRelationRecordKeys';
+import { getRecordsWithLookupRelatedRecords } from '@/object-record/record-column-lookup/utils/getRecordsWithLookupRelatedRecords';
+import { useFocusedRecordTableRow } from '@/object-record/record-table/hooks/useFocusedRecordTableRow';
+import { useUnfocusRecordTableCell } from '@/object-record/record-table/record-table-cell/hooks/useUnfocusRecordTableCell';
+import { hasUserSelectedAllRecordsComponentState } from '@/object-record/record-selection/states/hasUserSelectedAllRecordsComponentState';
+import { isRecordSelectedComponentFamilyState } from '@/object-record/record-selection/states/isRecordSelectedComponentFamilyState';
 import { recordTableHoverPositionComponentState } from '@/object-record/record-table/states/recordTableHoverPositionComponentState';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { isDefined } from 'twenty-shared/utils';
-import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
+
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
+import { useAtomComponentSelectorCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorCallbackState';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { fastDeepEqual, isDefined } from 'twenty-shared/utils';
 
 type useSetRecordTableDataProps = {
   recordTableId?: string;
-  onEntityCountChange: (
-    entityCount?: number,
-    currentRecordGroupId?: string,
-  ) => void;
 };
 
 export const useSetRecordTableData = ({
   recordTableId,
-  onEntityCountChange,
 }: useSetRecordTableDataProps) => {
   const recordIndexRecordIdsByGroupFamilyState =
-    useRecoilComponentCallbackStateV2(
+    useAtomComponentFamilyStateCallbackState(
       recordIndexRecordIdsByGroupComponentFamilyState,
-      recordTableId,
     );
 
-  const recordIndexAllRecordIdsSelector = useRecoilComponentCallbackStateV2(
+  const recordIndexAllRecordIdsSelector = useAtomComponentSelectorCallbackState(
     recordIndexAllRecordIdsComponentSelector,
     recordTableId,
   );
 
-  const isRowSelectedFamilyState = useRecoilComponentCallbackStateV2(
-    isRowSelectedComponentFamilyState,
+  const isRowSelectedFamilyState = useAtomComponentFamilyStateCallbackState(
+    isRecordSelectedComponentFamilyState,
     recordTableId,
   );
 
-  const hasUserSelectedAllRowsState = useRecoilComponentCallbackStateV2(
-    hasUserSelectedAllRowsComponentState,
+  const hasUserSelectedAllRecords = useAtomComponentStateCallbackState(
+    hasUserSelectedAllRecordsComponentState,
     recordTableId,
   );
 
-  const { setIsFocusActiveForCurrentPosition } =
-    useSetIsRecordTableFocusActive(recordTableId);
+  const isRecordGroupTabsDisplayed = useAtomComponentSelectorCallbackState(
+    isRecordGroupTabsDisplayedComponentSelector,
+    recordTableId,
+  );
 
-  const setRecordTableHoverPosition = useSetRecoilComponentStateV2(
+  const activeRecordGroupTabId = useAtomComponentSelectorCallbackState(
+    activeRecordGroupTabIdComponentSelector,
+    recordTableId,
+  );
+
+  const setRecordTableHoverPosition = useSetAtomComponentState(
     recordTableHoverPositionComponentState,
     recordTableId,
   );
 
-  return useRecoilCallback(
-    ({ set, snapshot }) =>
-      <T extends ObjectRecord>({
-        records,
-        currentRecordGroupId,
-        totalCount,
-      }: {
-        records: T[];
-        currentRecordGroupId?: string;
-        totalCount?: number;
-      }) => {
-        for (const record of records) {
-          // TODO: refactor with scoped state later
-          const currentRecord = snapshot
-            .getLoadable(recordStoreFamilyState(record.id))
-            .getValue();
+  const { unfocusRecordTableCell } = useUnfocusRecordTableCell(recordTableId);
+  const { unfocusRecordTableRow } = useFocusedRecordTableRow(recordTableId);
+  const store = useStore();
+  const { upsertRecordsInStore } = useUpsertRecordsInStore();
+  const getLookupRelationRecordKeys =
+    useGetLookupRelationRecordKeys(recordTableId);
 
-          if (JSON.stringify(currentRecord) !== JSON.stringify(record)) {
-            const newRecord = {
-              ...currentRecord,
-              ...record,
-            };
+  return useCallback(
+    <T extends ObjectRecord>({
+      records,
+      currentRecordGroupId,
+    }: {
+      records: T[];
+      currentRecordGroupId?: string;
+    }) => {
+      upsertRecordsInStore({
+        partialRecords: getRecordsWithLookupRelatedRecords({
+          records: records,
+          lookupRelationRecordKeys: getLookupRelationRecordKeys(),
+        }),
+      });
 
-            set(recordStoreFamilyState(record.id), newRecord);
+      const currentRowIds = currentRecordGroupId
+        ? store.get(
+            recordIndexRecordIdsByGroupFamilyState(currentRecordGroupId),
+          )
+        : store.get(recordIndexAllRecordIdsSelector);
+
+      const isRecordGroupHiddenByTabs =
+        store.get(isRecordGroupTabsDisplayed) &&
+        isDefined(currentRecordGroupId) &&
+        currentRecordGroupId !== store.get(activeRecordGroupTabId);
+
+      const isAllRowsSelected =
+        store.get(hasUserSelectedAllRecords) && !isRecordGroupHiddenByTabs;
+
+      const recordIds = records.map((record) => record.id);
+
+      if (!fastDeepEqual(currentRowIds, recordIds)) {
+        unfocusRecordTableCell();
+        unfocusRecordTableRow();
+        setRecordTableHoverPosition(null);
+
+        if (isAllRowsSelected) {
+          for (const rowId of recordIds) {
+            store.set(isRowSelectedFamilyState(rowId), true);
           }
         }
 
-        const currentRowIds = getSnapshotValue(
-          snapshot,
-          currentRecordGroupId
-            ? recordIndexRecordIdsByGroupFamilyState(currentRecordGroupId)
-            : recordIndexAllRecordIdsSelector,
-        );
-
-        const hasUserSelectedAllRows = getSnapshotValue(
-          snapshot,
-          hasUserSelectedAllRowsState,
-        );
-
-        const recordIds = records.map((record) => record.id);
-
-        if (!isDeeplyEqual(currentRowIds, recordIds)) {
-          setIsFocusActiveForCurrentPosition(false);
-          setRecordTableHoverPosition(null);
-
-          if (hasUserSelectedAllRows) {
-            for (const rowId of recordIds) {
-              set(isRowSelectedFamilyState(rowId), true);
-            }
-          }
-
-          if (isDefined(currentRecordGroupId)) {
-            set(
-              recordIndexRecordIdsByGroupFamilyState(currentRecordGroupId),
-              recordIds,
-            );
-          } else {
-            set(recordIndexAllRecordIdsSelector, recordIds);
-          }
-
-          onEntityCountChange(totalCount, currentRecordGroupId);
+        if (isDefined(currentRecordGroupId)) {
+          store.set(
+            recordIndexRecordIdsByGroupFamilyState(currentRecordGroupId),
+            recordIds,
+          );
+        } else {
+          store.set(
+            recordIndexRecordIdsByGroupFamilyState(NO_RECORD_GROUP_FAMILY_KEY),
+            recordIds,
+          );
         }
-      },
+      }
+    },
     [
       recordIndexRecordIdsByGroupFamilyState,
       recordIndexAllRecordIdsSelector,
-      hasUserSelectedAllRowsState,
-      setIsFocusActiveForCurrentPosition,
+      hasUserSelectedAllRecords,
+      isRecordGroupTabsDisplayed,
+      activeRecordGroupTabId,
+      unfocusRecordTableCell,
+      unfocusRecordTableRow,
       setRecordTableHoverPosition,
-      onEntityCountChange,
       isRowSelectedFamilyState,
+      store,
+      upsertRecordsInStore,
+      getLookupRelationRecordKeys,
     ],
   );
 };

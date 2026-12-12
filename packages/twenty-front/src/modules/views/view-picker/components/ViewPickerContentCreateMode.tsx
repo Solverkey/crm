@@ -1,109 +1,129 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 import { Key } from 'ts-key-enum';
 
 import { useObjectMetadataItemById } from '@/object-metadata/hooks/useObjectMetadataItemById';
 import { IconPicker } from '@/ui/input/components/IconPicker';
 import { Select } from '@/ui/input/components/Select';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { LegacyDropdownContent } from '@/ui/layout/dropdown/components/LegacyDropdownContent';
 import { DropdownMenuHeader } from '@/ui/layout/dropdown/components/DropdownMenuHeader/DropdownMenuHeader';
 import { DropdownMenuHeaderLeftComponent } from '@/ui/layout/dropdown/components/DropdownMenuHeader/internal/DropdownMenuHeaderLeftComponent';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { useSetHotkeyScope } from '@/ui/utilities/hotkey/hooks/useSetHotkeyScope';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
+import { DropdownComponentInstanceContext } from '@/ui/layout/dropdown/contexts/DropdownComponentInstanceContext';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
+import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { viewObjectMetadataIdComponentState } from '@/views/states/viewObjectMetadataIdComponentState';
-import { ViewType, viewTypeIconMapping } from '@/views/types/ViewType';
-import { ViewsHotkeyScope } from '@/views/types/ViewsHotkeyScope';
+import { ViewType, viewTypeIconKeyMapping } from '@/views/types/ViewType';
 import { ViewPickerCreateButton } from '@/views/view-picker/components/ViewPickerCreateButton';
 import { ViewPickerIconAndNameContainer } from '@/views/view-picker/components/ViewPickerIconAndNameContainer';
 import { ViewPickerSaveButtonContainer } from '@/views/view-picker/components/ViewPickerSaveButtonContainer';
 import { ViewPickerSelectContainer } from '@/views/view-picker/components/ViewPickerSelectContainer';
-import { VIEW_PICKER_KANBAN_FIELD_DROPDOWN_ID } from '@/views/view-picker/constants/ViewPickerKanbanFieldDropdownId';
 import { VIEW_PICKER_TYPE_SELECT_OPTIONS } from '@/views/view-picker/constants/ViewPickerTypeSelectOptions';
-import { VIEW_PICKER_VIEW_TYPE_DROPDOWN_ID } from '@/views/view-picker/constants/ViewPickerViewTypeDropdownId';
 import { useCreateViewFromCurrentState } from '@/views/view-picker/hooks/useCreateViewFromCurrentState';
-import { useGetAvailableFieldsForKanban } from '@/views/view-picker/hooks/useGetAvailableFieldsForKanban';
+import { useGetAvailableFieldsForCalendar } from '@/views/view-picker/hooks/useGetAvailableFieldsForCalendar';
+import { useGetAvailableFieldsToGroupRecordsBy } from '@/views/view-picker/hooks/useGetAvailableFieldsToGroupRecordsBy';
 import { useViewPickerMode } from '@/views/view-picker/hooks/useViewPickerMode';
+import { viewPickerCalendarFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerCalendarFieldMetadataIdComponentState';
 import { viewPickerInputNameComponentState } from '@/views/view-picker/states/viewPickerInputNameComponentState';
 import { viewPickerIsDirtyComponentState } from '@/views/view-picker/states/viewPickerIsDirtyComponentState';
 import { viewPickerIsPersistingComponentState } from '@/views/view-picker/states/viewPickerIsPersistingComponentState';
-import { viewPickerKanbanFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerKanbanFieldMetadataIdComponentState';
+import { viewPickerMainGroupByFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerMainGroupByFieldMetadataIdComponentState';
 import { viewPickerSelectedIconComponentState } from '@/views/view-picker/states/viewPickerSelectedIconComponentState';
 import { viewPickerTypeComponentState } from '@/views/view-picker/states/viewPickerTypeComponentState';
-import { useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
-import { IconX } from 'twenty-ui/display';
+import { IconX } from 'twenty-ui/icon';
+import { themeCssVariables } from 'twenty-ui/theme';
 
-const StyledNoKanbanFieldAvailableContainer = styled.div`
-  color: ${({ theme }) => theme.font.color.light};
+const StyledFieldAvailableContainer = styled.div`
+  color: ${themeCssVariables.font.color.light};
   display: flex;
-  margin: ${({ theme }) => theme.spacing(1, 2)};
+  margin: ${themeCssVariables.spacing[1]} ${themeCssVariables.spacing[2]};
   user-select: none;
-  width: calc(100% - ${({ theme }) => theme.spacing(4)});
+  width: calc(100% - ${themeCssVariables.spacing[4]});
 `;
 
 export const ViewPickerContentCreateMode = () => {
   const { t } = useLingui();
+  const dropdownId = useAvailableComponentInstanceIdOrThrow(
+    DropdownComponentInstanceContext,
+  );
   const { viewPickerMode, setViewPickerMode } = useViewPickerMode();
   const [hasManuallySelectedIcon, setHasManuallySelectedIcon] = useState(false);
 
-  const viewObjectMetadataId = useRecoilComponentValueV2(
+  const viewObjectMetadataId = useAtomComponentStateValue(
     viewObjectMetadataIdComponentState,
   );
   const { objectMetadataItem } = useObjectMetadataItemById({
     objectId: viewObjectMetadataId ?? '',
   });
 
-  const [viewPickerInputName, setViewPickerInputName] =
-    useRecoilComponentStateV2(viewPickerInputNameComponentState);
+  const [viewPickerInputName, setViewPickerInputName] = useAtomComponentState(
+    viewPickerInputNameComponentState,
+  );
 
   const [viewPickerSelectedIcon, setViewPickerSelectedIcon] =
-    useRecoilComponentStateV2(viewPickerSelectedIconComponentState);
+    useAtomComponentState(viewPickerSelectedIconComponentState);
 
-  const viewPickerIsPersisting = useRecoilComponentValueV2(
+  const viewPickerIsPersisting = useAtomComponentStateValue(
     viewPickerIsPersistingComponentState,
   );
-  const setViewPickerIsDirty = useSetRecoilComponentStateV2(
+  const setViewPickerIsDirty = useSetAtomComponentState(
     viewPickerIsDirtyComponentState,
   );
 
-  const [viewPickerKanbanFieldMetadataId, setViewPickerKanbanFieldMetadataId] =
-    useRecoilComponentStateV2(viewPickerKanbanFieldMetadataIdComponentState);
+  const [
+    viewPickerMainGroupByFieldMetadataId,
+    setViewPickerMainGroupByFieldMetadataId,
+  ] = useAtomComponentState(viewPickerMainGroupByFieldMetadataIdComponentState);
 
-  const [viewPickerType, setViewPickerType] = useRecoilComponentStateV2(
+  const [
+    viewPickerCalendarFieldMetadataId,
+    setViewPickerCalendarFieldMetadataId,
+  ] = useAtomComponentState(viewPickerCalendarFieldMetadataIdComponentState);
+
+  const [viewPickerType, setViewPickerType] = useAtomComponentState(
     viewPickerTypeComponentState,
   );
 
-  const setHotkeyScope = useSetHotkeyScope();
-
   const { createViewFromCurrentState } = useCreateViewFromCurrentState();
 
-  const { availableFieldsForKanban } = useGetAvailableFieldsForKanban();
+  const { availableFieldsForGrouping } =
+    useGetAvailableFieldsToGroupRecordsBy();
 
-  useScopedHotkeys(
-    Key.Enter,
-    async () => {
+  const { availableFieldsForCalendar } = useGetAvailableFieldsForCalendar();
+
+  useHotkeysOnFocusedElement({
+    keys: [Key.Enter],
+    callback: async () => {
       if (viewPickerIsPersisting) {
         return;
       }
 
       if (
-        viewPickerType === ViewType.Kanban &&
-        availableFieldsForKanban.length === 0
+        viewPickerType === ViewType.KANBAN &&
+        availableFieldsForGrouping.length === 0
       ) {
         return;
       }
 
       await createViewFromCurrentState();
     },
-    ViewsHotkeyScope.ListDropdown,
-  );
+    focusId: dropdownId,
+    dependencies: [
+      viewPickerIsPersisting,
+      createViewFromCurrentState,
+      viewPickerType,
+      availableFieldsForGrouping,
+      availableFieldsForCalendar,
+    ],
+  });
 
-  const defaultIcon = viewTypeIconMapping(viewPickerType).displayName;
+  const defaultIcon = viewTypeIconKeyMapping(viewPickerType);
 
   const selectedIcon = useMemo(() => {
     if (hasManuallySelectedIcon) {
@@ -130,8 +150,10 @@ export const ViewPickerContentCreateMode = () => {
     setViewPickerMode('list');
   };
 
+  const objectLabel = objectMetadataItem.labelPlural;
+
   return (
-    <DropdownContent>
+    <LegacyDropdownContent>
       <DropdownMenuHeader
         StartComponent={
           <DropdownMenuHeaderLeftComponent onClick={handleClose} Icon={IconX} />
@@ -141,12 +163,8 @@ export const ViewPickerContentCreateMode = () => {
       </DropdownMenuHeader>
       <DropdownMenuItemsContainer>
         <ViewPickerIconAndNameContainer>
-          <IconPicker
-            onChange={onIconChange}
-            selectedIconKey={selectedIcon}
-            onClose={() => setHotkeyScope(ViewsHotkeyScope.ListDropdown)}
-          />
-          <TextInputV2
+          <IconPicker onChange={onIconChange} selectedIconKey={selectedIcon} />
+          <TextInput
             value={viewPickerInputName}
             onChange={(value) => {
               setViewPickerIsDirty(true);
@@ -163,41 +181,79 @@ export const ViewPickerContentCreateMode = () => {
             onChange={(value) => {
               setViewPickerIsDirty(true);
               setViewPickerType(value);
+              if (
+                viewPickerMode === 'create-empty' &&
+                !hasManuallySelectedIcon
+              ) {
+                setViewPickerSelectedIcon(viewTypeIconKeyMapping(value));
+              }
             }}
             options={VIEW_PICKER_TYPE_SELECT_OPTIONS.map((option) => ({
               ...option,
               label: t(option.label),
             }))}
-            dropdownId={VIEW_PICKER_VIEW_TYPE_DROPDOWN_ID}
+            dropdownId={`${dropdownId}-view-type`}
           />
         </ViewPickerSelectContainer>
-        {viewPickerType === ViewType.Kanban && (
+        {viewPickerType === ViewType.KANBAN && (
           <>
             <ViewPickerSelectContainer>
               <Select
                 label={t`Stages`}
                 fullWidth
-                value={viewPickerKanbanFieldMetadataId}
+                value={viewPickerMainGroupByFieldMetadataId}
                 onChange={(value) => {
                   setViewPickerIsDirty(true);
-                  setViewPickerKanbanFieldMetadataId(value);
+                  setViewPickerMainGroupByFieldMetadataId(value);
                 }}
                 options={
-                  availableFieldsForKanban.length > 0
-                    ? availableFieldsForKanban.map((field) => ({
+                  availableFieldsForGrouping.length > 0
+                    ? availableFieldsForGrouping.map((field) => ({
                         value: field.id,
                         label: field.label,
                       }))
                     : [{ value: '', label: t`No Select field` }]
                 }
-                dropdownId={VIEW_PICKER_KANBAN_FIELD_DROPDOWN_ID}
+                dropdownId={`${dropdownId}-kanban-field`}
               />
             </ViewPickerSelectContainer>
-            {availableFieldsForKanban.length === 0 && (
-              <StyledNoKanbanFieldAvailableContainer>
-                Set up a Select field on {objectMetadataItem.labelPlural} to
-                create a Kanban
-              </StyledNoKanbanFieldAvailableContainer>
+            {availableFieldsForGrouping.length === 0 && (
+              <StyledFieldAvailableContainer>
+                <Trans>
+                  Set up a Select field on {objectLabel} to create a Kanban
+                </Trans>
+              </StyledFieldAvailableContainer>
+            )}
+          </>
+        )}
+        {viewPickerType === ViewType.CALENDAR && (
+          <>
+            <ViewPickerSelectContainer>
+              <Select
+                label={t`Date field`}
+                fullWidth
+                value={viewPickerCalendarFieldMetadataId}
+                onChange={(value) => {
+                  setViewPickerIsDirty(true);
+                  setViewPickerCalendarFieldMetadataId(value);
+                }}
+                options={
+                  availableFieldsForCalendar.length > 0
+                    ? availableFieldsForCalendar.map((field) => ({
+                        value: field.id,
+                        label: field.label,
+                      }))
+                    : [{ value: '', label: t`No Date field` }]
+                }
+                dropdownId={`${dropdownId}-calendar-field`}
+              />
+            </ViewPickerSelectContainer>
+            {availableFieldsForCalendar.length === 0 && (
+              <StyledFieldAvailableContainer>
+                <Trans>
+                  Set up a Date field on {objectLabel} to create a Calendar
+                </Trans>
+              </StyledFieldAvailableContainer>
             )}
           </>
         )}
@@ -208,6 +264,6 @@ export const ViewPickerContentCreateMode = () => {
           <ViewPickerCreateButton />
         </ViewPickerSaveButtonContainer>
       </DropdownMenuItemsContainer>
-    </DropdownContent>
+    </LegacyDropdownContent>
   );
 };

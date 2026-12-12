@@ -1,7 +1,7 @@
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { RecordGqlFields } from '@/object-record/graphql/types/RecordGqlFields';
-import { RecordGqlFieldsAggregate } from '@/object-record/graphql/types/RecordGqlFieldsAggregate';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { type RecordGqlFields } from 'twenty-shared/types';
+import { type RecordGqlFieldsAggregate } from '@/object-record/graphql/types/RecordGqlFieldsAggregate';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
 import { generateAggregateQuery } from '@/object-record/utils/generateAggregateQuery';
 import { getAvailableAggregationsFromObjectFields } from '@/object-record/utils/getAvailableAggregationsFromObjectFields';
 import { useMemo } from 'react';
@@ -26,35 +26,44 @@ export const useAggregateRecordsQuery = ({
   });
 
   const availableAggregations = useMemo(
-    () => getAvailableAggregationsFromObjectFields(objectMetadataItem.fields),
-    [objectMetadataItem.fields],
+    () =>
+      getAvailableAggregationsFromObjectFields(
+        objectMetadataItem.readableFields,
+      ),
+    [objectMetadataItem.readableFields],
   );
 
-  const recordGqlFields: RecordGqlFields = {};
-  const gqlFieldToFieldMap: GqlFieldToFieldMap = {};
+  const { recordGqlFields, gqlFieldToFieldMap } = useMemo(() => {
+    const fields: RecordGqlFields = {};
+    const fieldMap: GqlFieldToFieldMap = {};
 
-  Object.entries(recordGqlFieldsAggregate).forEach(
-    ([fieldName, aggregateOperations]) => {
-      aggregateOperations.forEach((aggregateOperation) => {
-        const fieldToQuery =
-          availableAggregations[fieldName]?.[aggregateOperation];
+    Object.entries(recordGqlFieldsAggregate).forEach(
+      ([fieldName, aggregateOperations]) => {
+        aggregateOperations.forEach((aggregateOperation) => {
+          const fieldToQuery =
+            availableAggregations[fieldName]?.[aggregateOperation];
 
-        if (!isDefined(fieldToQuery)) {
-          throw new Error(
-            `Cannot query operation ${aggregateOperation} on field ${fieldName}`,
-          );
-        }
-        gqlFieldToFieldMap[fieldToQuery] = [fieldName, aggregateOperation];
+          if (!isDefined(fieldToQuery)) {
+            return;
+          }
+          fieldMap[fieldToQuery] = [fieldName, aggregateOperation];
 
-        recordGqlFields[fieldToQuery] = true;
-      });
-    },
+          fields[fieldToQuery] = true;
+        });
+      },
+    );
+
+    return { recordGqlFields: fields, gqlFieldToFieldMap: fieldMap };
+  }, [availableAggregations, recordGqlFieldsAggregate]);
+
+  const aggregateQuery = useMemo(
+    () =>
+      generateAggregateQuery({
+        objectMetadataItem,
+        recordGqlFields,
+      }),
+    [objectMetadataItem, recordGqlFields],
   );
-
-  const aggregateQuery = generateAggregateQuery({
-    objectMetadataItem,
-    recordGqlFields,
-  });
 
   return {
     aggregateQuery,

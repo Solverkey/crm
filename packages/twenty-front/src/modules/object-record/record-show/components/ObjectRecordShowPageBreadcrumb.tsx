@@ -1,17 +1,23 @@
+import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
+import { ObjectMetadataIcon } from '@/object-metadata/components/ObjectMetadataIcon';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { getLabelIdentifierFieldMetadataItem } from '@/object-metadata/utils/getLabelIdentifierFieldMetadataItem';
+import { useNavigateToParentRecordIndex } from '@/object-record/record-show/hooks/useNavigateToParentRecordIndex';
 import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import { FieldContext } from '@/object-record/record-field/contexts/FieldContext';
-import { useIsRecordReadOnly } from '@/object-record/record-field/hooks/useIsRecordReadOnly';
-import { useRecordShowContainerActions } from '@/object-record/record-show/hooks/useRecordShowContainerActions';
-import { useRecordShowPage } from '@/object-record/record-show/hooks/useRecordShowPage';
-import { useRecordShowPagePagination } from '@/object-record/record-show/hooks/useRecordShowPagePagination';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
+import { useRecordIdentifierTitle } from '@/object-record/record-show/hooks/useRecordIdentifierTitle';
+import { useRecordShowPageGroupByBreadcrumbInfo } from '@/object-record/record-show/hooks/useRecordShowPageGroupByBreadcrumbInfo';
+import { useRecordPositionInView } from '@/object-record/record-show/hooks/useRecordPositionInView';
+import { getRecordShowPageBreadcrumbPaginationLabel } from '@/object-record/record-show/utils/getRecordShowPageBreadcrumbPaginationLabel';
 import { RecordTitleCell } from '@/object-record/record-title-cell/components/RecordTitleCell';
 import { RecordTitleCellContainerType } from '@/object-record/record-title-cell/types/RecordTitleCellContainerType';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { FieldMetadataType } from 'twenty-shared/types';
-import { capitalize } from 'twenty-shared/utils';
+import { useIsMobile } from 'twenty-ui/utilities';
+import { styled } from '@linaria/react';
+import { useState } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+import { Avatar } from 'twenty-ui/primitives/data-display';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
 const StyledEditableTitleContainer = styled.div`
   align-items: center;
@@ -23,34 +29,61 @@ const StyledEditableTitleContainer = styled.div`
 
 const StyledEditableTitlePrefix = styled.div`
   align-items: center;
-  color: ${({ theme }) => theme.font.color.tertiary};
+  color: ${themeCssVariables.font.color.tertiary};
   cursor: pointer;
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing(1)};
+  gap: ${themeCssVariables.spacing[1]};
 `;
 
-const StyledTitle = styled.div`
+const StyledBreadcrumbPrefixObjectIcon = styled.div`
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0.64;
+`;
+
+const StyledTitle = styled.div<{ isEmphasized: boolean }>`
+  font-size: ${({ isEmphasized }) =>
+    isEmphasized ? themeCssVariables.font.size.md : 'inherit'};
+  font-weight: ${({ isEmphasized }) =>
+    isEmphasized ? themeCssVariables.font.weight.semiBold : 'inherit'};
   max-width: 100%;
   overflow: hidden;
   width: fit-content;
 `;
 
+const StyledAvatarContainer = styled.div`
+  align-items: center;
+  background: ${themeCssVariables.background.transparent.light};
+  border-radius: ${themeCssVariables.border.radius.sm};
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  margin-right: ${themeCssVariables.spacing[0.5]};
+  padding: ${themeCssVariables.spacing[1]};
+`;
+
 const StyledPaginationInformation = styled.span`
-  color: ${({ theme }) => theme.font.color.tertiary};
+  color: ${themeCssVariables.font.color.tertiary};
 `;
 
 export const ObjectRecordShowPageBreadcrumb = ({
   objectNameSingular,
   objectRecordId,
-  objectLabelPlural,
-  labelIdentifierFieldMetadataItem,
 }: {
   objectNameSingular: string;
   objectRecordId: string;
-  objectLabelPlural: string;
-  labelIdentifierFieldMetadataItem?: FieldMetadataItem;
 }) => {
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+
+  const isMobile = useIsMobile();
+
+  const { objectMetadataItem } = useObjectMetadataItem({
+    objectNameSingular,
+  });
+
+  const labelIdentifierFieldMetadataItem =
+    getLabelIdentifierFieldMetadataItem(objectMetadataItem);
   const { loading } = useFindOneRecord({
     objectNameSingular,
     objectRecordId,
@@ -59,78 +92,81 @@ export const ObjectRecordShowPageBreadcrumb = ({
     },
   });
 
-  const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular,
-  });
-
-  const { useUpdateOneObjectRecordMutation } = useRecordShowContainerActions({
-    objectNameSingular,
-    objectRecordId,
-  });
-
-  const isRecordReadOnly = useIsRecordReadOnly({
-    recordId: objectRecordId,
-    objectMetadataId: objectMetadataItem.id,
-  });
-
-  const { navigateToIndexView, rankInView, totalCount } =
-    useRecordShowPagePagination(objectNameSingular, objectRecordId);
-
-  const { headerIcon: HeaderIcon } = useRecordShowPage(
-    objectNameSingular,
-    objectRecordId,
+  const { recordIdentifier, titleFieldContextValue } = useRecordIdentifierTitle(
+    {
+      objectNameSingular,
+      objectRecordId,
+    },
   );
 
-  const theme = useTheme();
+  const position = useRecordPositionInView({
+    objectNameSingular,
+    objectRecordId,
+  });
+  const navigateToIndexView = useNavigateToParentRecordIndex({
+    objectNamePlural: objectMetadataItem.namePlural,
+    objectRecordId,
+  });
 
-  if (loading) {
+  const { viewName, groupValueLabel, isGroupByActive, isGroupValueLoading } =
+    useRecordShowPageGroupByBreadcrumbInfo({
+      objectNameSingular,
+      objectRecordId,
+    });
+
+  const { formatNumber } = useNumberFormat();
+
+  if (!loading && isInitialLoad) {
+    setIsInitialLoad(false);
+  }
+
+  if (isInitialLoad && loading) {
     return null;
   }
 
   return (
-    <StyledEditableTitleContainer>
-      <StyledEditableTitlePrefix
-        onClick={() => {
-          navigateToIndexView();
-        }}
-      >
-        {HeaderIcon && <HeaderIcon size={theme.icon.size.md} />}
-        {capitalize(objectLabelPlural)}
-        <span>{' / '}</span>
-      </StyledEditableTitlePrefix>
-      <StyledTitle>
-        <FieldContext.Provider
-          value={{
-            recordId: objectRecordId,
-            isLabelIdentifier: false,
-            fieldDefinition: {
-              type:
-                labelIdentifierFieldMetadataItem?.type ||
-                FieldMetadataType.TEXT,
-              iconName: '',
-              fieldMetadataId: labelIdentifierFieldMetadataItem?.id ?? '',
-              label: labelIdentifierFieldMetadataItem?.label || '',
-              metadata: {
-                fieldName: labelIdentifierFieldMetadataItem?.name || '',
-                objectMetadataNameSingular: objectNameSingular,
-              },
-              defaultValue: labelIdentifierFieldMetadataItem?.defaultValue,
-            },
-            useUpdateRecord: useUpdateOneObjectRecordMutation,
-            isCentered: false,
-            isDisplayModeFixHeight: true,
-            isReadOnly: isRecordReadOnly,
-          }}
-        >
+    <StyledEditableTitleContainer data-testid="top-bar-title">
+      {isMobile ? (
+        isDefined(recordIdentifier) && (
+          <StyledAvatarContainer>
+            <Avatar
+              src={getAbsoluteImageUrl(recordIdentifier.avatarUrl)}
+              name={recordIdentifier.name}
+              colorSeed={objectRecordId}
+              size="md"
+              shape={recordIdentifier.avatarShape ?? undefined}
+            />
+          </StyledAvatarContainer>
+        )
+      ) : (
+        <StyledEditableTitlePrefix onClick={navigateToIndexView}>
+          <StyledBreadcrumbPrefixObjectIcon>
+            <ObjectMetadataIcon objectMetadataItem={objectMetadataItem} />
+          </StyledBreadcrumbPrefixObjectIcon>
+          {objectMetadataItem.labelPlural}
+          <span>{' / '}</span>
+        </StyledEditableTitlePrefix>
+      )}
+      <StyledTitle isEmphasized={isMobile}>
+        <FieldContext.Provider value={titleFieldContextValue}>
           <RecordTitleCell
-            sizeVariant="xs"
+            sizeVariant={isMobile ? 'sm' : 'xs'}
             containerType={RecordTitleCellContainerType.PageHeader}
           />
         </FieldContext.Provider>
       </StyledTitle>
-      <StyledPaginationInformation>
-        {`(${rankInView + 1}/${totalCount})`}
-      </StyledPaginationInformation>
+      {!isMobile && isDefined(position) && (
+        <StyledPaginationInformation>
+          {getRecordShowPageBreadcrumbPaginationLabel({
+            rank: formatNumber(position.rankInView + 1),
+            total: formatNumber(position.totalCount),
+            isGroupByActive,
+            viewName,
+            isGroupValueLoading,
+            groupValueLabel,
+          })}
+        </StyledPaginationInformation>
+      )}
     </StyledEditableTitleContainer>
   );
 };

@@ -1,60 +1,50 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 
-import deepEqual from 'deep-equal';
-import { isDefined, isValidUuid } from 'twenty-shared/utils';
-import { Repository } from 'typeorm';
+import { isDefined, isValidUuid, resolveInput } from 'twenty-shared/utils';
 
-import { WorkflowExecutor } from 'src/modules/workflow/workflow-executor/interfaces/workflow-executor.interface';
+import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/interfaces/workflow-action.interface';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { objectRecordChangedValues } from 'src/engine/core-modules/event-emitter/utils/object-record-changed-values';
-import { RecordInputTransformerService } from 'src/engine/core-modules/record-transformer/services/record-input-transformer.service';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { ScopedWorkspaceContextFactory } from 'src/engine/twenty-orm/factories/scoped-workspace-context.factory';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { formatData } from 'src/engine/twenty-orm/utils/format-data.util';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
-import { WorkflowCommonWorkspaceService } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
+import { FindRecordsService } from 'src/engine/core-modules/record-crud/services/find-records.service';
+import { UpdateRecordService } from 'src/engine/core-modules/record-crud/services/update-record.service';
+import { WorkflowMetadataReadService } from 'src/modules/workflow/common/workspace-services/workflow-metadata-read.workspace-service';
 import {
   WorkflowStepExecutorException,
   WorkflowStepExecutorExceptionCode,
 } from 'src/modules/workflow/workflow-executor/exceptions/workflow-step-executor.exception';
-import { WorkflowExecutorInput } from 'src/modules/workflow/workflow-executor/types/workflow-executor-input';
-import { WorkflowExecutorOutput } from 'src/modules/workflow/workflow-executor/types/workflow-executor-output.type';
-import { resolveInput } from 'src/modules/workflow/workflow-executor/utils/variable-resolver.util';
-import {
-  RecordCRUDActionException,
-  RecordCRUDActionExceptionCode,
-} from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/exceptions/record-crud-action.exception';
+import { WorkflowExecutionContextService } from 'src/modules/workflow/workflow-executor/services/workflow-execution-context.service';
+import { type WorkflowActionInput } from 'src/modules/workflow/workflow-executor/types/workflow-action-input.type';
+import { type WorkflowActionOutput } from 'src/modules/workflow/workflow-executor/types/workflow-action-output.type';
+import { filterValidFieldsInRecord } from 'src/modules/workflow/workflow-executor/utils/filter-valid-fields-in-record.util';
+import { formatWorkflowRecordRelationFields } from 'src/modules/workflow/workflow-executor/utils/format-workflow-record-relation-fields.util';
+import { buildWorkflowActorMetadata } from 'src/modules/workflow/workflow-executor/utils/build-workflow-actor-metadata.util';
+import { JunctionRelationWriteService } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/services/junction-relation-write.service';
+import { extractJunctionRelationWritesOrThrow } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/utils/extract-junction-relation-writes-or-throw.util';
+import { findStepOrThrow } from 'src/modules/workflow/workflow-executor/utils/find-step-or-throw.util';
+import { convertStepObjectRecordTipTapToMarkdown } from 'src/modules/workflow/workflow-executor/utils/convert-step-object-record-tiptap-to-markdown.util';
+import { resolveRichTextMarkdownVariables } from 'src/modules/workflow/workflow-executor/utils/resolve-rich-text-markdown-variables.util';
 import { isWorkflowUpdateRecordAction } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/guards/is-workflow-update-record-action.guard';
-import { WorkflowUpdateRecordActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/types/workflow-record-crud-action-input.type';
+import { type WorkflowUpdateRecordActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/types/workflow-record-crud-action-input.type';
 
 @Injectable()
-export class UpdateRecordWorkflowAction implements WorkflowExecutor {
+export class UpdateRecordWorkflowAction implements WorkflowAction {
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly scopedWorkspaceContextFactory: ScopedWorkspaceContextFactory,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
-    private readonly workflowCommonWorkspaceService: WorkflowCommonWorkspaceService,
-    private readonly recordInputTransformerService: RecordInputTransformerService,
+    private readonly updateRecordService: UpdateRecordService,
+    private readonly findRecordsService: FindRecordsService,
+    private readonly workflowExecutionContextService: WorkflowExecutionContextService,
+    private readonly workflowMetadataReadService: WorkflowMetadataReadService,
+    private readonly junctionRelationWriteService: JunctionRelationWriteService,
   ) {}
 
   async execute({
     currentStepId,
     steps,
     context,
-  }: WorkflowExecutorInput): Promise<WorkflowExecutorOutput> {
-    const step = steps.find((step) => step.id === currentStepId);
-
-    if (!step) {
-      throw new WorkflowStepExecutorException(
-        'Step not found',
-        WorkflowStepExecutorExceptionCode.STEP_NOT_FOUND,
-      );
-    }
+    runInfo,
+  }: WorkflowActionInput): Promise<WorkflowActionOutput> {
+    const step = findStepOrThrow({
+      steps,
+      stepId: currentStepId,
+    });
 
     if (!isWorkflowUpdateRecordAction(step)) {
       throw new WorkflowStepExecutorException(
@@ -63,8 +53,30 @@ export class UpdateRecordWorkflowAction implements WorkflowExecutor {
       );
     }
 
+    const { workspaceId } = runInfo;
+
+    const rawInput = step.settings.input as WorkflowUpdateRecordActionInput;
+
+    const objectMetadataInfo =
+      await this.workflowMetadataReadService.getObjectMetadataInfo(
+        rawInput.objectName,
+        workspaceId,
+      );
+
+    const inputWithRichText = {
+      ...rawInput,
+      objectRecord: resolveRichTextMarkdownVariables(
+        convertStepObjectRecordTipTapToMarkdown(
+          rawInput.objectRecord,
+          objectMetadataInfo,
+        ),
+        objectMetadataInfo,
+        context,
+      ),
+    };
+
     const workflowActionInput = resolveInput(
-      step.settings.input,
+      inputWithRichText,
       context,
     ) as WorkflowUpdateRecordActionInput;
 
@@ -73,129 +85,95 @@ export class UpdateRecordWorkflowAction implements WorkflowExecutor {
       !isValidUuid(workflowActionInput.objectRecordId) ||
       !isDefined(workflowActionInput.objectName)
     ) {
-      throw new RecordCRUDActionException(
+      throw new WorkflowStepExecutorException(
         'Failed to update: Object record ID and name are required',
-        RecordCRUDActionExceptionCode.INVALID_REQUEST,
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
       );
     }
 
-    const workspaceId = this.scopedWorkspaceContextFactory.create().workspaceId;
-
-    if (!workspaceId) {
-      throw new RecordCRUDActionException(
-        'Failed to update: Workspace ID is required',
-        RecordCRUDActionExceptionCode.INVALID_REQUEST,
-      );
-    }
-
-    const repository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace(
-        workspaceId,
-        workflowActionInput.objectName,
-        { shouldBypassPermissionChecks: true },
-      );
-
-    const objectMetadata = await this.objectMetadataRepository.findOne({
-      where: {
-        nameSingular: workflowActionInput.objectName,
-      },
-      relations: ['fields'],
-    });
-
-    if (!objectMetadata) {
-      throw new RecordCRUDActionException(
-        'Failed to update: Object metadata not found',
-        RecordCRUDActionExceptionCode.INVALID_REQUEST,
-      );
-    }
-
-    const previousObjectRecord = await repository.findOne({
-      where: {
-        id: workflowActionInput.objectRecordId,
-      },
-    });
-
-    if (!previousObjectRecord) {
-      throw new RecordCRUDActionException(
-        `Failed to update: Record ${workflowActionInput.objectName} with id ${workflowActionInput.objectRecordId} not found`,
-        RecordCRUDActionExceptionCode.RECORD_NOT_FOUND,
-      );
-    }
-
-    if (workflowActionInput.fieldsToUpdate.length === 0) {
-      return {
-        result: previousObjectRecord,
-      };
-    }
-
-    const { objectMetadataItemWithFieldsMaps } =
-      await this.workflowCommonWorkspaceService.getObjectMetadataItemWithFieldsMaps(
-        workflowActionInput.objectName,
-        workspaceId,
-      );
-
-    const objectRecordWithFilteredFields = Object.keys(
-      workflowActionInput.objectRecord,
-    ).reduce((acc, key) => {
-      if (workflowActionInput.fieldsToUpdate.includes(key)) {
-        return {
-          ...acc,
-          [key]: workflowActionInput.objectRecord[key],
-        };
-      }
-
-      return acc;
-    }, {});
-
-    const transformedObjectRecord =
-      await this.recordInputTransformerService.process({
-        recordInput: objectRecordWithFilteredFields,
-        objectMetadataMapItem: objectMetadataItemWithFieldsMaps,
+    const { recordWithoutJunctionRelations, junctionRelationWrites } =
+      extractJunctionRelationWritesOrThrow({
+        record: workflowActionInput.objectRecord,
+        objectMetadataInfo,
+        fieldNamesToWrite: workflowActionInput.fieldsToUpdate,
       });
 
-    const objectRecordFormatted = formatData(
-      transformedObjectRecord,
-      objectMetadataItemWithFieldsMaps,
+    const {
+      formattedRecord: formattedObjectRecord,
+      joinColumnNamesByMorphFieldName,
+    } = formatWorkflowRecordRelationFields(
+      recordWithoutJunctionRelations,
+      objectMetadataInfo,
     );
 
-    const updatedObjectRecord = {
-      ...previousObjectRecord,
-      ...objectRecordWithFilteredFields,
-    };
+    const filteredObjectRecord = filterValidFieldsInRecord(
+      formattedObjectRecord,
+      objectMetadataInfo.flatObjectMetadata,
+      objectMetadataInfo.flatFieldMetadataMaps,
+    );
 
-    if (!deepEqual(updatedObjectRecord, previousObjectRecord)) {
-      await repository.update(workflowActionInput.objectRecordId, {
-        ...objectRecordFormatted,
-      });
+    const expandedFieldsToUpdate = workflowActionInput.fieldsToUpdate?.flatMap(
+      (fieldName) => joinColumnNamesByMorphFieldName[fieldName] ?? [fieldName],
+    );
 
-      const diff = objectRecordChangedValues(
-        previousObjectRecord,
-        updatedObjectRecord,
-        workflowActionInput.fieldsToUpdate,
-        objectMetadata,
+    const filteredFieldsToUpdate = expandedFieldsToUpdate?.filter(
+      (fieldName) => fieldName in filteredObjectRecord,
+    );
+
+    if (
+      filteredFieldsToUpdate?.length === 0 &&
+      junctionRelationWrites.length === 0
+    ) {
+      throw new WorkflowStepExecutorException(
+        'Failed to update: No fields to update',
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
       );
-
-      this.workspaceEventEmitter.emitDatabaseBatchEvent({
-        objectMetadataNameSingular: workflowActionInput.objectName,
-        action: DatabaseEventAction.UPDATED,
-        events: [
-          {
-            recordId: previousObjectRecord.id,
-            objectMetadata,
-            properties: {
-              before: previousObjectRecord,
-              after: updatedObjectRecord,
-              updatedFields: workflowActionInput.fieldsToUpdate,
-              diff,
-            },
-          },
-        ],
-        workspaceId,
-      });
     }
 
-    return {
-      result: updatedObjectRecord,
-    };
+    const executionContext =
+      await this.workflowExecutionContextService.getExecutionContext(runInfo);
+
+    const toolOutput = await this.updateRecordService.execute({
+      objectName: workflowActionInput.objectName,
+      objectRecordId: workflowActionInput.objectRecordId,
+      objectRecord: filteredObjectRecord,
+      fieldsToUpdate: filteredFieldsToUpdate,
+      authContext: executionContext.authContext,
+    });
+
+    if (!toolOutput.success) {
+      return { error: toolOutput.error || toolOutput.message };
+    }
+
+    const junctionOutput =
+      await this.junctionRelationWriteService.replaceJunctionRecords({
+        junctionRelationWrites: junctionRelationWrites,
+        sourceRecordId: workflowActionInput.objectRecordId,
+        authContext: executionContext.authContext,
+        createdBy: buildWorkflowActorMetadata(executionContext),
+      });
+
+    if (!junctionOutput.success) {
+      return { error: junctionOutput.error || junctionOutput.message };
+    }
+
+    if (isDefined(toolOutput.result)) {
+      return { result: toolOutput.result };
+    }
+
+    // Only junction records changed, so the update itself returned no record
+    const findOutput = await this.findRecordsService.execute({
+      objectName: workflowActionInput.objectName,
+      filter: { id: { eq: workflowActionInput.objectRecordId } },
+      limit: 1,
+      authContext: executionContext.authContext,
+      shouldBuildEffectiveSelectFields: false,
+    });
+
+    if (!findOutput.success) {
+      return { error: findOutput.error || findOutput.message };
+    }
+
+    return { result: findOutput.result?.records[0] };
   }
 }

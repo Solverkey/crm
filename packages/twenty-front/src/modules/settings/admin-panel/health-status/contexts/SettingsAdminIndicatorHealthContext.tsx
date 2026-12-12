@@ -1,8 +1,9 @@
 import { createContext } from 'react';
 import {
-  AdminPanelHealthServiceData,
   AdminPanelHealthServiceStatus,
-} from '~/generated/graphql';
+  HealthIndicatorId,
+  type AdminPanelHealthServiceData,
+} from '~/generated-admin/graphql';
 
 type SettingsAdminIndicatorHealthContextType = {
   indicatorHealth: AdminPanelHealthServiceData;
@@ -11,7 +12,7 @@ type SettingsAdminIndicatorHealthContextType = {
 export const SettingsAdminIndicatorHealthContext =
   createContext<SettingsAdminIndicatorHealthContextType>({
     indicatorHealth: {
-      id: '',
+      id: HealthIndicatorId.app,
       label: '',
       description: '',
       errorMessage: '',

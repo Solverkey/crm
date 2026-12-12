@@ -1,7 +1,9 @@
-import { RecordSortDirection } from '@/object-record/record-sort/types/RecordSortDirection';
+import { type ViewSortDirection } from '~/generated-metadata/graphql';
 
 export type RecordSort = {
   id: string;
   fieldMetadataId: string;
-  direction: RecordSortDirection;
+  direction: ViewSortDirection;
+  subFieldName?: string | null;
+  relationTargetFieldMetadataId?: string | null;
 };

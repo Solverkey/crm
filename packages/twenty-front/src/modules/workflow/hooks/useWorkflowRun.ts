@@ -1,26 +1,46 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { useGenerateDepthRecordGqlFieldsFromObject } from '@/object-record/graphql/record-gql-fields/hooks/useGenerateDepthRecordGqlFieldsFromObject';
 import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import { WorkflowRun } from '@/workflow/types/Workflow';
-import { workflowRunSchema } from '@/workflow/validation-schemas/workflowSchema';
+import { type WorkflowRun } from '@/workflow/types/Workflow';
 import { useMemo } from 'react';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { workflowRunSchema } from 'twenty-shared/workflow';
 
 export const useWorkflowRun = ({
   workflowRunId,
 }: {
   workflowRunId: string;
 }): WorkflowRun | undefined => {
+  const { recordGqlFields: defaultRecordGqlFields } =
+    useGenerateDepthRecordGqlFieldsFromObject({
+      objectNameSingular: StandardObjectNameSingular.WorkflowRun,
+      depth: 1,
+    });
+
+  const recordGqlFields = useMemo(() => {
+    const { stepLogs: _omit, ...rest } = defaultRecordGqlFields;
+
+    return rest;
+  }, [defaultRecordGqlFields]);
+
   const { record: rawRecord } = useFindOneRecord({
-    objectNameSingular: CoreObjectNameSingular.WorkflowRun,
+    objectNameSingular: StandardObjectNameSingular.WorkflowRun,
     objectRecordId: workflowRunId,
+    recordGqlFields,
   });
 
-  const { success, data: record } = useMemo(
-    () => workflowRunSchema.safeParse(rawRecord),
-    [rawRecord],
-  );
+  const {
+    success,
+    data: record,
+    error,
+  } = useMemo(() => workflowRunSchema.safeParse(rawRecord), [rawRecord]);
+
+  if (!isDefined(rawRecord)) {
+    return undefined;
+  }
 
   if (!success) {
-    return undefined;
+    throw error;
   }
 
   return record;

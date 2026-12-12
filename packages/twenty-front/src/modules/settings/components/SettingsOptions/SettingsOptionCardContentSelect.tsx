@@ -1,47 +1,81 @@
+import { SettingsCardSeparator } from '@/settings/components/SettingsCardSeparator';
 import {
-  StyledSettingsOptionCardContent,
-  StyledSettingsOptionCardDescription,
-  StyledSettingsOptionCardIcon,
-  StyledSettingsOptionCardTitle,
-} from '@/settings/components/SettingsOptions/SettingsOptionCardContentBase';
+  StyledSettingsCardContent,
+  StyledSettingsCardDescription,
+  StyledSettingsCardIcon,
+  StyledSettingsCardTextContainer,
+  StyledSettingsCardTitle,
+} from '@/settings/components/SettingsOptions/SettingsCardContentBase';
 import { SettingsOptionIconCustomizer } from '@/settings/components/SettingsOptions/SettingsOptionIconCustomizer';
-import styled from '@emotion/styled';
-import { IconComponent } from 'twenty-ui/display';
+import { styled } from '@linaria/react';
+import { isDefined } from 'twenty-shared/utils';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { type IconComponent } from 'twenty-ui/icon';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 type SettingsOptionCardContentSelectProps = {
   Icon?: IconComponent;
+  LeftComponent?: React.ReactNode;
   title: React.ReactNode;
-  description?: string | React.ReactNode;
-  disabled?: boolean;
+  description?: string;
+  divider?: boolean;
   children?: React.ReactNode;
 };
 
 const StyledSelectContainer = styled.div`
+  flex-shrink: 0;
+  justify-content: flex-end;
   margin-left: auto;
-  width: 120px;
+  max-width: var(--settings-select-control-width, 120px);
+  width: var(--settings-select-control-width, auto);
+
+  @container settings-select-group (max-width: 520px) {
+    max-width: 100%;
+  }
+`;
+
+const StyledSelectRow = styled(StyledSettingsCardContent)`
+  @container settings-select-group (max-width: 520px) {
+    flex-wrap: wrap;
+  }
+`;
+
+const StyledSelectText = styled(StyledSettingsCardTextContainer)`
+  @container settings-select-group (max-width: 520px) {
+    flex-basis: calc(
+      100% - ${themeCssVariables.spacing[8]} - ${themeCssVariables.spacing[3]}
+    );
+  }
 `;
 
 export const SettingsOptionCardContentSelect = ({
   Icon,
+  LeftComponent,
   title,
   description,
-  disabled = false,
+  divider,
   children,
 }: SettingsOptionCardContentSelectProps) => {
   return (
-    <StyledSettingsOptionCardContent disabled={disabled}>
-      {Icon && (
-        <StyledSettingsOptionCardIcon>
-          <SettingsOptionIconCustomizer Icon={Icon} />
-        </StyledSettingsOptionCardIcon>
-      )}
-      <div>
-        <StyledSettingsOptionCardTitle>{title}</StyledSettingsOptionCardTitle>
-        <StyledSettingsOptionCardDescription>
-          {description}
-        </StyledSettingsOptionCardDescription>
-      </div>
-      <StyledSelectContainer>{children}</StyledSelectContainer>
-    </StyledSettingsOptionCardContent>
+    <>
+      <StyledSelectRow>
+        {(isDefined(LeftComponent) || isDefined(Icon)) && (
+          <StyledSettingsCardIcon>
+            {LeftComponent ??
+              (Icon && <SettingsOptionIconCustomizer Icon={Icon} />)}
+          </StyledSettingsCardIcon>
+        )}
+        <StyledSelectText>
+          <StyledSettingsCardTitle>{title}</StyledSettingsCardTitle>
+          {description && (
+            <StyledSettingsCardDescription>
+              <OverflowingTextWithTooltip text={description} />
+            </StyledSettingsCardDescription>
+          )}
+        </StyledSelectText>
+        <StyledSelectContainer>{children}</StyledSelectContainer>
+      </StyledSelectRow>
+      {divider && <SettingsCardSeparator />}
+    </>
   );
 };

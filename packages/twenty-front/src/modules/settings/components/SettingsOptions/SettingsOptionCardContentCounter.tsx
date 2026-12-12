@@ -1,12 +1,16 @@
 import { SettingsCounter } from '@/settings/components/SettingsCounter';
 import {
-  StyledSettingsOptionCardContent,
-  StyledSettingsOptionCardDescription,
-  StyledSettingsOptionCardIcon,
-  StyledSettingsOptionCardTitle,
-} from '@/settings/components/SettingsOptions/SettingsOptionCardContentBase';
+  StyledSettingsCardContent,
+  StyledSettingsCardDescription,
+  StyledSettingsCardIcon,
+  StyledSettingsCardTextContainer,
+  StyledSettingsCardTitle,
+} from '@/settings/components/SettingsOptions/SettingsCardContentBase';
 import { SettingsOptionIconCustomizer } from '@/settings/components/SettingsOptions/SettingsOptionIconCustomizer';
-import { IconComponent } from 'twenty-ui/display';
+import { isNonEmptyString } from '@sniptt/guards';
+import { useId } from 'react';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { type IconComponent } from 'twenty-ui/icon';
 
 type SettingsOptionCardContentCounterProps = {
   Icon?: IconComponent;
@@ -17,6 +21,7 @@ type SettingsOptionCardContentCounterProps = {
   onChange: (value: number) => void;
   minValue?: number;
   maxValue?: number;
+  showButtons?: boolean;
 };
 
 export const SettingsOptionCardContentCounter = ({
@@ -28,29 +33,37 @@ export const SettingsOptionCardContentCounter = ({
   onChange,
   minValue,
   maxValue,
+  showButtons = true,
 }: SettingsOptionCardContentCounterProps) => {
+  const titleId = useId();
+  const descriptionId = useId();
+  const hasDescription = isNonEmptyString(description);
+
   return (
-    <StyledSettingsOptionCardContent disabled={disabled}>
+    <StyledSettingsCardContent>
       {Icon && (
-        <StyledSettingsOptionCardIcon>
+        <StyledSettingsCardIcon>
           <SettingsOptionIconCustomizer Icon={Icon} />
-        </StyledSettingsOptionCardIcon>
+        </StyledSettingsCardIcon>
       )}
-      <div>
-        <StyledSettingsOptionCardTitle>{title}</StyledSettingsOptionCardTitle>
-        {description && (
-          <StyledSettingsOptionCardDescription>
-            {description}
-          </StyledSettingsOptionCardDescription>
+      <StyledSettingsCardTextContainer>
+        <StyledSettingsCardTitle id={titleId}>{title}</StyledSettingsCardTitle>
+        {hasDescription && (
+          <StyledSettingsCardDescription id={descriptionId}>
+            <OverflowingTextWithTooltip text={description} />
+          </StyledSettingsCardDescription>
         )}
-      </div>
+      </StyledSettingsCardTextContainer>
       <SettingsCounter
+        aria-labelledby={titleId}
+        aria-describedby={hasDescription ? descriptionId : undefined}
         value={value}
         onChange={onChange}
         minValue={minValue}
         maxValue={maxValue}
         disabled={disabled}
+        showButtons={showButtons}
       />
-    </StyledSettingsOptionCardContent>
+    </StyledSettingsCardContent>
   );
 };

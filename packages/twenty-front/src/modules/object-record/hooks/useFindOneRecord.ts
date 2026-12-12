@@ -1,28 +1,27 @@
-import { useQuery } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
 import { useMemo } from 'react';
 
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { ObjectMetadataItemIdentifier } from '@/object-metadata/types/ObjectMetadataItemIdentifier';
+import { type ObjectMetadataItemIdentifier } from '@/object-metadata/types/ObjectMetadataItemIdentifier';
 import { getRecordFromRecordNode } from '@/object-record/cache/utils/getRecordFromRecordNode';
-import { RecordGqlNode } from '@/object-record/graphql/types/RecordGqlNode';
-import { RecordGqlOperationGqlRecordFields } from '@/object-record/graphql/types/RecordGqlOperationGqlRecordFields';
-import { generateDepthOneRecordGqlFields } from '@/object-record/graphql/utils/generateDepthOneRecordGqlFields';
+import { useGenerateDepthRecordGqlFieldsFromObject } from '@/object-record/graphql/record-gql-fields/hooks/useGenerateDepthRecordGqlFieldsFromObject';
+import { type RecordGqlNode } from '@/object-record/graphql/types/RecordGqlNode';
 import { useFindOneRecordQuery } from '@/object-record/hooks/useFindOneRecordQuery';
-import { useObjectPermissionsForObject } from '@/object-record/hooks/useObjectPermissionsForObject';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { useCanReadObjectRecordsOrSharedRecords } from '@/object-record/record-sharing/hooks/useCanReadObjectRecordsOrSharedRecords';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type RecordGqlFields } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useFindOneRecord = <T extends ObjectRecord = ObjectRecord>({
   objectNameSingular,
   objectRecordId = '',
   recordGqlFields,
-  onCompleted,
   skip,
   withSoftDeleted = false,
 }: ObjectMetadataItemIdentifier & {
   objectRecordId: string | undefined;
-  recordGqlFields?: RecordGqlOperationGqlRecordFields;
-  onCompleted?: (data: T) => void;
+  recordGqlFields?: RecordGqlFields;
   skip?: boolean;
   withSoftDeleted?: boolean;
 }) => {
@@ -30,8 +29,15 @@ export const useFindOneRecord = <T extends ObjectRecord = ObjectRecord>({
     objectNameSingular,
   });
 
-  const computedRecordGqlFields =
-    recordGqlFields ?? generateDepthOneRecordGqlFields({ objectMetadataItem });
+  const { recordGqlFields: depthOneRecordGqlFields } =
+    useGenerateDepthRecordGqlFieldsFromObject({
+      objectNameSingular,
+      depth: 1,
+    });
+
+  const apolloCoreClient = useApolloCoreClient();
+
+  const computedRecordGqlFields = recordGqlFields ?? depthOneRecordGqlFields;
 
   const { findOneRecordQuery } = useFindOneRecordQuery({
     objectNameSingular,
@@ -39,26 +45,19 @@ export const useFindOneRecord = <T extends ObjectRecord = ObjectRecord>({
     withSoftDeleted,
   });
 
-  const objectPermissions = useObjectPermissionsForObject(
-    objectMetadataItem.id,
-  );
+  const hasReadPermission =
+    useCanReadObjectRecordsOrSharedRecords(objectMetadataItem);
 
-  const hasReadPermission = objectPermissions.canReadObjectRecords;
-
-  const { data, loading, error } = useQuery<{
+  const { data, loading, error, refetch } = useQuery<{
     [nameSingular: string]: RecordGqlNode;
   }>(findOneRecordQuery, {
-    skip: !objectMetadataItem || !objectRecordId || skip || !hasReadPermission,
+    skip:
+      !isDefined(objectMetadataItem) ||
+      !objectRecordId ||
+      skip ||
+      !hasReadPermission,
     variables: { objectRecordId },
-    onCompleted: (data) => {
-      const recordWithoutConnection = getRecordFromRecordNode<T>({
-        recordNode: { ...data[objectNameSingular] },
-      });
-
-      if (isDefined(recordWithoutConnection)) {
-        onCompleted?.(recordWithoutConnection);
-      }
-    },
+    client: apolloCoreClient,
   });
 
   // TODO: Remove connection from record
@@ -76,5 +75,6 @@ export const useFindOneRecord = <T extends ObjectRecord = ObjectRecord>({
     record: recordWithoutConnection,
     loading,
     error,
+    refetch,
   };
 };

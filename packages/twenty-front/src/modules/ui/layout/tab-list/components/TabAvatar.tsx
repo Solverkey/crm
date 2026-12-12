@@ -1,13 +1,21 @@
-import { SingleTabProps } from '@/ui/layout/tab-list/types/SingleTabProps';
-import { useTheme } from '@emotion/react';
+import { type SingleTabProps } from '@/ui/layout/tab-list/types/SingleTabProps';
 import { isDefined } from 'twenty-shared/utils';
-import { Avatar } from 'twenty-ui/display';
+import { Avatar } from 'twenty-ui/primitives/data-display';
+import { useTheme } from 'twenty-ui/theme';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
 export const TabAvatar = ({ tab }: { tab: SingleTabProps }) => {
   const theme = useTheme();
 
   if (isDefined(tab.logo)) {
-    return <Avatar avatarUrl={tab.logo} size="md" placeholder={tab.title} />;
+    return (
+      <Avatar
+        src={getAbsoluteImageUrl(tab.logo)}
+        size="md"
+        name={tab.title}
+        colorSeed={tab.colorSeed}
+      />
+    );
   }
   return (
     tab.Icon && (

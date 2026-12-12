@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { dispatchObjectRecordOperationBrowserEvent } from '@/browser-event/utils/dispatchObjectRecordOperationBrowserEvent';
+import { getRecordFromCache } from '@/object-record/cache/utils/getRecordFromCache';
 import {
   query,
   responseData,
@@ -7,7 +9,6 @@ import {
 } from '@/object-record/hooks/__mocks__/useUpdateOneRecord';
 import { useRefetchAggregateQueries } from '@/object-record/hooks/useRefetchAggregateQueries';
 import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
-import { expect } from '@storybook/test';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 
 const person = { id: '36abbb63-34ed-4a16-89f5-f549ac55d0f9' };
@@ -38,6 +39,15 @@ const mocks = [
 ];
 
 jest.mock('@/object-record/hooks/useRefetchAggregateQueries');
+jest.mock('@/browser-event/utils/dispatchObjectRecordOperationBrowserEvent');
+jest.mock('@/object-record/cache/utils/getRecordFromCache', () => ({
+  getRecordFromCache: jest.fn(() => null),
+}));
+jest.mock('@/object-record/cache/utils/updateRecordFromCache');
+jest.mock(
+  '@/apollo/optimistic-effect/utils/triggerUpdateRecordOptimisticEffect',
+);
+
 const mockRefetchAggregateQueries = jest.fn();
 (useRefetchAggregateQueries as jest.Mock).mockReturnValue({
   refetchAggregateQueries: mockRefetchAggregateQueries,
@@ -54,15 +64,13 @@ describe('useUpdateOneRecord', () => {
     jest.clearAllMocks();
   });
   it('works as expected', async () => {
-    const { result } = renderHook(
-      () => useUpdateOneRecord({ objectNameSingular: 'person' }),
-      {
-        wrapper: Wrapper,
-      },
-    );
+    const { result } = renderHook(() => useUpdateOneRecord(), {
+      wrapper: Wrapper,
+    });
 
     await act(async () => {
       const res = await result.current.updateOneRecord({
+        objectNameSingular: 'person',
         idToUpdate,
         updateOneRecordInput: updateInput,
       });
@@ -73,5 +81,48 @@ describe('useUpdateOneRecord', () => {
 
     expect(mocks[0].result).toHaveBeenCalled();
     expect(mockRefetchAggregateQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the restored values when the server rejects the update', async () => {
+    const cachedName = { firstName: 'Jane', lastName: 'Smith' };
+
+    jest.mocked(getRecordFromCache).mockReturnValueOnce({
+      id: idToUpdate,
+      __typename: 'Person',
+      name: cachedName,
+    });
+
+    const { result } = renderHook(() => useUpdateOneRecord(), {
+      wrapper: getJestMetadataAndApolloMocksWrapper({
+        apolloMocks: [
+          { request: { query, variables }, error: new Error('Rejected') },
+        ],
+      }),
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.updateOneRecord({
+          objectNameSingular: 'person',
+          idToUpdate,
+          updateOneRecordInput: updateInput,
+        }),
+      ).rejects.toThrow('Rejected');
+    });
+
+    expect(dispatchObjectRecordOperationBrowserEvent).toHaveBeenCalledTimes(1);
+    expect(dispatchObjectRecordOperationBrowserEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: {
+          type: 'update-one',
+          result: {
+            updateInput: {
+              recordId: idToUpdate,
+              updatedFields: [{ name: cachedName }],
+            },
+          },
+        },
+      }),
+    );
   });
 });

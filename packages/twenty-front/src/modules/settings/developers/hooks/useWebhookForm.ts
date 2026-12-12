@@ -1,117 +1,102 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
-import { useDeleteOneRecord } from '@/object-record/hooks/useDeleteOneRecord';
-import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { WebhookFormMode } from '@/settings/developers/constants/WebhookFormMode';
-import { Webhook } from '@/settings/developers/types/webhook/Webhook';
+import { addEmptyOperationIfNecessary } from '@/settings/developers/utils/addEmptyOperationIfNecessary';
 import {
-  webhookFormSchema,
-  WebhookFormValues,
+  createWebhookCreateInput,
+  createWebhookUpdateInput,
+} from '@/settings/developers/utils/createWebhookInput';
+import { parseOperationsFromStrings } from '@/settings/developers/utils/parseOperationsFromStrings';
+import {
+  getWebhookFormSchema,
+  type WebhookFormValues,
 } from '@/settings/developers/validation-schemas/webhookFormSchema';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { useMutation, useQuery } from '@apollo/client/react';
+import { SettingsPath } from 'twenty-shared/types';
+import { useToast } from 'twenty-ui/components/feedback';
+import {
+  CreateWebhookDocument,
+  DeleteWebhookDocument,
+  GetApiKeyRolesDocument,
+  GetWebhookDocument,
+  UpdateWebhookDocument,
+} from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { WEBHOOK_EMPTY_OPERATION } from '~/pages/settings/developers/webhooks/constants/WebhookEmptyOperation';
-import { WebhookOperationType } from '~/pages/settings/developers/webhooks/types/WebhookOperationsType';
+import { SETTINGS_DEVELOPERS_TABS } from '@/settings/developers/constants/SettingsDevelopersTabs';
+import { useLingui } from '@lingui/react/macro';
 
 type UseWebhookFormProps = {
   webhookId?: string;
   mode: WebhookFormMode;
 };
 
+const DEFAULT_FORM_VALUES: WebhookFormValues = {
+  targetUrl: '',
+  description: '',
+  operations: addEmptyOperationIfNecessary([{ object: '*', action: '*' }]),
+  secret: '',
+  roleId: '',
+};
+
 export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
+  const { t } = useLingui();
   const navigate = useNavigateSettings();
-  const { enqueueSnackBar } = useSnackBar();
+  const { enqueueToast } = useToast();
 
   const isCreationMode = mode === WebhookFormMode.Create;
 
-  const { createOneRecord } = useCreateOneRecord<Webhook>({
-    objectNameSingular: CoreObjectNameSingular.Webhook,
-  });
-
-  const { updateOneRecord } = useUpdateOneRecord<Webhook>({
-    objectNameSingular: CoreObjectNameSingular.Webhook,
-  });
-
-  const { deleteOneRecord: deleteOneWebhook } = useDeleteOneRecord({
-    objectNameSingular: CoreObjectNameSingular.Webhook,
-  });
+  const [createWebhook] = useMutation(CreateWebhookDocument);
+  const [updateWebhook] = useMutation(UpdateWebhookDocument);
+  const [deleteWebhook] = useMutation(DeleteWebhookDocument);
 
   const formConfig = useForm<WebhookFormValues>({
     mode: isCreationMode ? 'onSubmit' : 'onTouched',
-    resolver: zodResolver(webhookFormSchema),
-    defaultValues: {
-      targetUrl: '',
-      description: '',
-      operations: [
-        {
-          object: '*',
-          action: '*',
-        },
-      ],
-      secret: '',
+    resolver: zodResolver(getWebhookFormSchema()),
+    defaultValues: DEFAULT_FORM_VALUES,
+  });
+
+  const {
+    loading,
+    error,
+    data: webhookData,
+  } = useQuery(GetWebhookDocument, {
+    skip: isCreationMode || !webhookId,
+    variables: {
+      id: webhookId || '',
     },
   });
 
-  const addEmptyOperationIfNecessary = (
-    newOperations: WebhookOperationType[],
-  ): WebhookOperationType[] => {
-    if (
-      !newOperations.some((op) => op.object === '*' && op.action === '*') &&
-      !newOperations.some((op) => op.object === null)
-    ) {
-      return [...newOperations, WEBHOOK_EMPTY_OPERATION];
-    }
-    return newOperations;
-  };
+  const {
+    data: rolesData,
+    loading: rolesLoading,
+    error: rolesError,
+  } = useQuery(GetApiKeyRolesDocument);
+  const roles = rolesData?.getApiKeyRoles ?? [];
 
-  const cleanAndFormatOperations = (operations: WebhookOperationType[]) => {
-    return Array.from(
-      new Set(
-        operations
-          .filter((op) => isDefined(op.object) && isDefined(op.action))
-          .map((op) => `${op.object}.${op.action}`),
-      ),
-    );
-  };
+  useEffect(() => {
+    if (webhookData) {
+      const webhook = webhookData.webhook;
+      if (!webhook) {
+        return;
+      }
 
-  const { loading, error } = useFindOneRecord({
-    skip: isCreationMode,
-    objectNameSingular: CoreObjectNameSingular.Webhook,
-    objectRecordId: webhookId || '',
-    onCompleted: (data) => {
-      if (!data) return;
-
-      const baseOperations = data?.operations
-        ? data.operations.map((op: string) => {
-            const [object, action] = op.split('.');
-            return { object, action };
-          })
-        : data?.operation
-          ? [
-              {
-                object: data.operation.split('.')[0],
-                action: data.operation.split('.')[1],
-              },
-            ]
-          : [];
+      const baseOperations = webhook?.operations?.length
+        ? parseOperationsFromStrings(webhook.operations)
+        : [];
       const operations = addEmptyOperationIfNecessary(baseOperations);
 
       formConfig.reset({
-        targetUrl: data.targetUrl || '',
-        description: data.description || '',
+        targetUrl: webhook.targetUrl || '',
+        description: webhook.description || '',
         operations,
-        secret: data.secret || '',
+        secret: webhook.secret || '',
+        roleId: webhook.role?.id ?? '',
       });
-    },
-  });
+    }
+  }, [webhookData, formConfig]);
 
   const { isDirty, isValid, isSubmitting } = formConfig.formState;
   const canSave = isCreationMode
@@ -120,70 +105,59 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
 
   const handleCreate = async (formValues: WebhookFormValues) => {
     try {
-      const cleanedOperations = cleanAndFormatOperations(formValues.operations);
+      const input = createWebhookCreateInput(formValues);
+      const { data } = await createWebhook({ variables: { input } });
+      const createdWebhook = data?.createWebhook;
 
-      const webhookData = {
-        targetUrl: formValues.targetUrl.trim(),
-        operations: cleanedOperations,
-        description: formValues.description,
-        secret: formValues.secret,
-      };
+      const targetUrl = createdWebhook?.targetUrl
+        ? `${createdWebhook?.targetUrl}`
+        : '';
 
-      const createdWebhook = await createOneRecord({
-        id: v4(),
-        ...webhookData,
+      enqueueToast({
+        status: 'success',
+        children: t`Webhook ${targetUrl} created successfully`,
       });
-
-      enqueueSnackBar(
-        `Webhook ${createdWebhook?.targetUrl} created successfully`,
-        {
-          variant: SnackBarVariant.Success,
-        },
-      );
 
       navigate(
-        createdWebhook ? SettingsPath.WebhookDetail : SettingsPath.Webhooks,
+        createdWebhook ? SettingsPath.WebhookDetail : SettingsPath.Developers,
         createdWebhook ? { webhookId: createdWebhook.id } : undefined,
+        undefined,
+        undefined,
+        createdWebhook ? undefined : SETTINGS_DEVELOPERS_TABS.TABS_IDS.WEBHOOKS,
       );
     } catch (error) {
-      enqueueSnackBar((error as Error).message, {
-        variant: SnackBarVariant.Error,
-      });
+      enqueueToast(getToastOptionsFromError({ error }));
     }
   };
 
   const handleUpdate = async (formValues: WebhookFormValues) => {
     if (!webhookId) {
-      enqueueSnackBar('Webhook ID is required for updates', {
-        variant: SnackBarVariant.Error,
+      enqueueToast({
+        status: 'error',
+        children: t`Webhook ID is required for updates`,
       });
       return;
     }
 
     try {
-      const cleanedOperations = cleanAndFormatOperations(formValues.operations);
-
-      const webhookData = {
-        targetUrl: formValues.targetUrl.trim(),
-        operations: cleanedOperations,
-        description: formValues.description,
-        secret: formValues.secret,
-      };
-
-      await updateOneRecord({
-        idToUpdate: webhookId,
-        updateOneRecordInput: webhookData,
+      const input = createWebhookUpdateInput(formValues);
+      const { data } = await updateWebhook({
+        variables: { input: { id: webhookId, update: input } },
       });
+      const updatedWebhook = data?.updateWebhook;
 
       formConfig.reset(formValues);
 
-      enqueueSnackBar(`Webhook ${webhookData.targetUrl} updated successfully`, {
-        variant: SnackBarVariant.Success,
+      const targetUrl = updatedWebhook?.targetUrl
+        ? `${updatedWebhook.targetUrl}`
+        : '';
+
+      enqueueToast({
+        status: 'success',
+        children: t`Webhook ${targetUrl} updated successfully`,
       });
     } catch (error) {
-      enqueueSnackBar((error as Error).message, {
-        variant: SnackBarVariant.Error,
-      });
+      enqueueToast(getToastOptionsFromError({ error }));
     }
   };
 
@@ -220,37 +194,46 @@ export const useWebhookForm = ({ webhookId, mode }: UseWebhookFormProps) => {
     );
   };
 
-  const deleteWebhook = async () => {
+  const handleDelete = async () => {
     if (!webhookId) {
-      enqueueSnackBar('Webhook ID is required for deletion', {
-        variant: SnackBarVariant.Error,
+      enqueueToast({
+        status: 'error',
+        children: t`Webhook ID is required for deletion`,
       });
       return;
     }
 
     try {
-      await deleteOneWebhook(webhookId);
-      enqueueSnackBar('Webhook deleted successfully', {
-        variant: SnackBarVariant.Success,
+      await deleteWebhook({
+        variables: { id: webhookId },
+      });
+      enqueueToast({
+        status: 'success',
+        children: t`Webhook deleted successfully`,
       });
 
-      navigate(SettingsPath.Webhooks);
+      navigate(
+        SettingsPath.Developers,
+        undefined,
+        undefined,
+        undefined,
+        SETTINGS_DEVELOPERS_TABS.TABS_IDS.WEBHOOKS,
+      );
     } catch (error) {
-      enqueueSnackBar((error as Error).message, {
-        variant: SnackBarVariant.Error,
-      });
+      enqueueToast(getToastOptionsFromError({ error }));
     }
   };
 
   return {
     formConfig,
-    loading,
+    loading: loading || rolesLoading,
+    roles,
     canSave,
     handleSave,
     updateOperation,
     removeOperation,
-    deleteWebhook,
+    handleDelete,
     isCreationMode,
-    error,
+    error: error ?? rolesError,
   };
 };

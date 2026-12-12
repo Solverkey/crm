@@ -1,47 +1,52 @@
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 
-import { getFilterTypeFromFieldType } from '@/object-metadata/utils/formatFieldMetadataItemsAsFilterDefinitions';
-import { isSystemSearchVectorField } from '@/object-record/utils/isSystemSearchVectorField';
-import { isDefined } from 'twenty-shared/utils';
-import { ViewFilter } from '../types/ViewFilter';
+import { getRecordFilterTypeAndLabelFromFieldMetadata } from '@/object-record/record-filter/utils/getRecordFilterTypeAndLabelFromFieldMetadata';
+import { type CompositeFieldSubFieldName } from '@/settings/data-model/types/CompositeFieldSubFieldName';
+import { convertViewFilterValueToString, isDefined } from 'twenty-shared/utils';
+import { type ViewFilter as GqlViewFilter } from '~/generated-metadata/graphql';
+import { type ViewFilter } from '@/views/types/ViewFilter';
 
 export const mapViewFiltersToFilters = (
-  viewFilters: ViewFilter[],
-  availableFieldMetadataItems: FieldMetadataItem[],
+  viewFilters: ViewFilter[] | GqlViewFilter[],
+  fieldMetadataItems: FieldMetadataItem[],
 ): RecordFilter[] => {
   return viewFilters
     .map((viewFilter) => {
-      const availableFieldMetadataItem = availableFieldMetadataItems.find(
-        (fieldMetadataItem) =>
-          fieldMetadataItem.id === viewFilter.fieldMetadataId,
-      );
+      const recordFilterTypeAndLabel =
+        getRecordFilterTypeAndLabelFromFieldMetadata({
+          fieldMetadataId: viewFilter.fieldMetadataId,
+          relationTargetFieldMetadataId:
+            viewFilter.relationTargetFieldMetadataId,
+          fieldMetadataItems,
+        });
 
-      if (!isDefined(availableFieldMetadataItem)) {
-        // Todo: we we don't throw an error yet as we have race condition on view change
+      if (!isDefined(recordFilterTypeAndLabel)) {
+        // Todo: we don't throw an error yet as we have race condition on view change
         return undefined;
       }
 
-      const filterType = getFilterTypeFromFieldType(
-        availableFieldMetadataItem.type,
-      );
+      const operand = viewFilter.operand;
 
-      const label = isSystemSearchVectorField(availableFieldMetadataItem.name)
-        ? 'Search'
-        : availableFieldMetadataItem.label;
+      const stringValue = convertViewFilterValueToString(viewFilter.value);
 
       return {
         id: viewFilter.id,
         fieldMetadataId: viewFilter.fieldMetadataId,
-        value: viewFilter.value,
-        displayValue: viewFilter.displayValue,
-        operand: viewFilter.operand,
-        recordFilterGroupId: viewFilter.viewFilterGroupId,
+        value: stringValue,
+        displayValue:
+          'displayValue' in viewFilter && isDefined(viewFilter.displayValue)
+            ? viewFilter.displayValue
+            : stringValue,
+        operand,
+        recordFilterGroupId: viewFilter.viewFilterGroupId ?? undefined,
         positionInRecordFilterGroup: viewFilter.positionInViewFilterGroup,
-        label,
-        type: filterType,
-        subFieldName: viewFilter.subFieldName,
+        label: recordFilterTypeAndLabel.label,
+        type: recordFilterTypeAndLabel.type,
+        subFieldName: viewFilter.subFieldName as CompositeFieldSubFieldName,
+        relationTargetFieldMetadataId:
+          viewFilter.relationTargetFieldMetadataId ?? null,
       } satisfies RecordFilter;
     })
     .filter(isDefined);

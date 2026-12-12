@@ -1,56 +1,83 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 
-import { assertUnreachable } from 'twenty-shared/utils';
 import { ConnectedAccountProvider } from 'twenty-shared/types';
+import { assertUnreachable, isDefined } from 'twenty-shared/utils';
+import { Repository } from 'typeorm';
 
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { GoogleEmailAliasManagerService } from 'src/modules/connected-account/email-alias-manager/drivers/google/google-email-alias-manager.service';
-import { MicrosoftEmailAliasManagerService } from 'src/modules/connected-account/email-alias-manager/drivers/microsoft/microsoft-email-alias-manager.service';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { GoogleEmailAliasManagerService } from 'src/modules/connected-account/email-alias-manager/drivers/google/services/google-email-alias-manager.service';
+import { MicrosoftEmailAliasManagerService } from 'src/modules/connected-account/email-alias-manager/drivers/microsoft/services/microsoft-email-alias-manager.service';
 
 @Injectable()
 export class EmailAliasManagerService {
   constructor(
     private readonly googleEmailAliasManagerService: GoogleEmailAliasManagerService,
     private readonly microsoftEmailAliasManagerService: MicrosoftEmailAliasManagerService,
-    private readonly twentyORMManager: TwentyORMManager,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    @InjectRepository(ConnectedAccountEntity)
+    private readonly connectedAccountRepository: Repository<ConnectedAccountEntity>,
+    @InjectRepository(MessageChannelEntity)
+    private readonly messageChannelRepository: Repository<MessageChannelEntity>,
   ) {}
 
   public async refreshHandleAliases(
-    connectedAccount: ConnectedAccountWorkspaceEntity,
-  ) {
-    let handleAliases: string[];
+    connectedAccount: ConnectedAccountEntity,
+    workspaceId: string,
+  ): Promise<string[]> {
+    const accountHasMailbox = await this.messageChannelRepository.exists({
+      where: { connectedAccountId: connectedAccount.id, workspaceId },
+    });
 
+    if (!accountHasMailbox) {
+      return connectedAccount.handleAliases ?? [];
+    }
+
+    const handleAliases =
+      await this.getHandleAliasesFromProvider(connectedAccount);
+
+    const authContext = buildSystemAuthContext(workspaceId);
+
+    await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      await this.connectedAccountRepository.update(
+        { id: connectedAccount.id, workspaceId },
+        {
+          handleAliases,
+        },
+      );
+    }, authContext);
+
+    return handleAliases;
+  }
+
+  private async getHandleAliasesFromProvider(
+    connectedAccount: ConnectedAccountEntity,
+  ): Promise<string[]> {
     switch (connectedAccount.provider) {
       case ConnectedAccountProvider.MICROSOFT:
-        handleAliases =
-          await this.microsoftEmailAliasManagerService.getHandleAliases(
-            connectedAccount,
-          );
-        break;
+        return this.microsoftEmailAliasManagerService.getHandleAliases(
+          connectedAccount,
+        );
       case ConnectedAccountProvider.GOOGLE:
-        handleAliases =
-          await this.googleEmailAliasManagerService.getHandleAliases(
-            connectedAccount,
-          );
-        break;
+        return this.googleEmailAliasManagerService.getHandleAliases(
+          connectedAccount,
+        );
+      case ConnectedAccountProvider.IMAP_SMTP_CALDAV:
+      case ConnectedAccountProvider.OIDC:
+      case ConnectedAccountProvider.SAML:
+      case ConnectedAccountProvider.EMAIL_GROUP:
+      case ConnectedAccountProvider.APP:
+        return isDefined(connectedAccount.handleAliases)
+          ? connectedAccount.handleAliases
+          : [];
       default:
-        assertUnreachable(
+        return assertUnreachable(
           connectedAccount.provider,
           `Email alias manager for provider ${connectedAccount.provider} is not implemented`,
         );
     }
-
-    const connectedAccountRepository =
-      await this.twentyORMManager.getRepository<ConnectedAccountWorkspaceEntity>(
-        'connectedAccount',
-      );
-
-    await connectedAccountRepository.update(
-      { id: connectedAccount.id },
-      {
-        handleAliases: handleAliases.join(','), // TODO: modify handleAliases to be of fieldmetadatatype array
-      },
-    );
   }
 }

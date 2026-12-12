@@ -1,6 +1,7 @@
-import styled from '@emotion/styled';
+import { AnimatedEaseIn } from '@/auth/components/internal/AnimatedEaseIn/AnimatedEaseIn';
+import { styled } from '@linaria/react';
 import React from 'react';
-import { AnimatedEaseIn } from 'twenty-ui/utilities';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 type TitleProps = React.PropsWithChildren & {
   animate?: boolean;
@@ -8,12 +9,13 @@ type TitleProps = React.PropsWithChildren & {
 };
 
 const StyledTitle = styled.div<Pick<TitleProps, 'noMarginTop'>>`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-size: ${({ theme }) => theme.font.size.xl};
-  font-weight: ${({ theme }) => theme.font.weight.semiBold};
-  margin-bottom: ${({ theme }) => theme.spacing(4)};
-  margin-top: ${({ theme, noMarginTop }) =>
-    !noMarginTop ? theme.spacing(4) : 0};
+  color: ${themeCssVariables.font.color.primary};
+  font-size: ${themeCssVariables.font.size.xl};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  margin-bottom: ${themeCssVariables.spacing[4]};
+  margin-top: ${({ noMarginTop }) =>
+    !noMarginTop ? themeCssVariables.spacing[4] : '0'};
+  text-align: center;
 `;
 
 export const Title = ({

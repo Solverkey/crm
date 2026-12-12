@@ -1,14 +1,16 @@
-import { AppPath } from '@/types/AppPath';
+import { useMutation } from '@apollo/client/react';
+import { t } from '@lingui/core/macro';
 import { useCallback } from 'react';
+import { type AppPath, ConnectedAccountProvider } from 'twenty-shared/types';
 
 import { useRedirect } from '@/domain-manager/hooks/useRedirect';
+import { CustomError } from 'twenty-shared/utils';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 import {
-  CalendarChannelVisibility,
-  MessageChannelVisibility,
-  useGenerateTransientTokenMutation,
-} from '~/generated/graphql';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
+  type CalendarChannelVisibility,
+  GenerateTransientTokenDocument,
+  type MessageChannelVisibility,
+} from '~/generated-metadata/graphql';
 
 const getProviderUrl = (provider: ConnectedAccountProvider) => {
   switch (provider) {
@@ -17,12 +19,15 @@ const getProviderUrl = (provider: ConnectedAccountProvider) => {
     case ConnectedAccountProvider.MICROSOFT:
       return 'microsoft-apis';
     default:
-      throw new Error(`Provider ${provider} is not supported`);
+      throw new CustomError(
+        t`Provider ${provider} is not supported`,
+        'UNSUPPORTED_PROVIDER',
+      );
   }
 };
 
 export const useTriggerApisOAuth = () => {
-  const [generateTransientToken] = useGenerateTransientTokenMutation();
+  const [generateTransientToken] = useMutation(GenerateTransientTokenDocument);
   const { redirect } = useRedirect();
 
   const triggerApisOAuth = useCallback(
@@ -33,11 +38,13 @@ export const useTriggerApisOAuth = () => {
         messageVisibility,
         calendarVisibility,
         loginHint,
+        skipMessageChannelConfiguration,
       }: {
         redirectLocation?: AppPath | string;
         messageVisibility?: MessageChannelVisibility;
         calendarVisibility?: CalendarChannelVisibility;
         loginHint?: string;
+        skipMessageChannelConfiguration?: boolean;
       } = {},
     ) => {
       const authServerUrl = REACT_APP_SERVER_BASE_URL;
@@ -62,6 +69,10 @@ export const useTriggerApisOAuth = () => {
         : '';
 
       params += loginHint ? `&loginHint=${loginHint}` : '';
+
+      params += skipMessageChannelConfiguration
+        ? `&skipMessageChannelConfiguration=${skipMessageChannelConfiguration}`
+        : '';
 
       redirect(`${authServerUrl}/auth/${getProviderUrl(provider)}?${params}`);
     },

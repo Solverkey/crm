@@ -1,28 +1,35 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Key } from 'ts-key-enum';
-
-import { FieldMetadataItemOption } from '@/object-metadata/types/FieldMetadataItem';
-import { useOptionsForSelect } from '@/object-record/object-filter-dropdown/hooks/useOptionsForSelect';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
-
-import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
-
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { fieldMetadataItemByIdSelector } from '@/object-metadata/states/fieldMetadataItemByIdSelector';
+import { type FieldMetadataItemOption } from '@/object-metadata/types/FieldMetadataItem';
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
+import { useOptionsForSelect } from '@/object-record/object-filter-dropdown/hooks/useOptionsForSelect';
 import { ObjectFilterDropdownComponentInstanceContext } from '@/object-record/object-filter-dropdown/states/contexts/ObjectFilterDropdownComponentInstanceContext';
-import { fieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/fieldMetadataItemUsedInDropdownComponentSelector';
+import { filterValueFieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/filterValueFieldMetadataItemUsedInDropdownComponentSelector';
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
 import { objectFilterDropdownSearchInputComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownSearchInputComponentState';
-import { SingleRecordPickerHotkeyScope } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerHotkeyScope';
+import { filterSelectableFieldOptions } from '@/object-record/record-field/ui/utils/filterSelectableFieldOptions';
+import { SelectOptionDescriptionTooltip } from '@/ui/input/components/SelectOptionDescriptionTooltip';
+import { SelectOptionDescriptionTooltipProvider } from '@/ui/input/components/SelectOptionDescriptionTooltipProvider';
+import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
+import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
+import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
 import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
 import { isNonEmptyString } from '@sniptt/guards';
+import { useEffect, useMemo, useState } from 'react';
+import { Key } from 'ts-key-enum';
 import { MAX_OPTIONS_TO_DISPLAY } from 'twenty-shared/constants';
-import { isDefined } from 'twenty-shared/utils';
-import { MenuItem, MenuItemMultiSelect } from 'twenty-ui/navigation';
+import { isDefined, parseJson } from 'twenty-shared/utils';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { Tag } from 'twenty-ui/primitives/data-display';
+import { ListItem } from 'twenty-ui/primitives/navigation';
+import { z } from 'zod';
+import { useLingui } from '@lingui/react/macro';
 
 export const EMPTY_FILTER_VALUE = '';
 
@@ -30,12 +37,17 @@ type SelectOptionForFilter = FieldMetadataItemOption & {
   isSelected: boolean;
 };
 
-export const ObjectFilterDropdownOptionSelect = () => {
-  const fieldMetadataItemUsedInDropdown = useRecoilComponentValueV2(
-    fieldMetadataItemUsedInDropdownComponentSelector,
+export const ObjectFilterDropdownOptionSelect = ({
+  focusId,
+}: {
+  focusId: string;
+}) => {
+  const { t } = useLingui();
+  const filterValueFieldMetadataItem = useAtomComponentSelectorValue(
+    filterValueFieldMetadataItemUsedInDropdownComponentSelector,
   );
 
-  const objectFilterDropdownSearchInput = useRecoilComponentValueV2(
+  const objectFilterDropdownSearchInput = useAtomComponentStateValue(
     objectFilterDropdownSearchInputComponentState,
   );
 
@@ -43,7 +55,7 @@ export const ObjectFilterDropdownOptionSelect = () => {
     ObjectFilterDropdownComponentInstanceContext,
   );
 
-  const objectFilterDropdownCurrentRecordFilter = useRecoilComponentValueV2(
+  const objectFilterDropdownCurrentRecordFilter = useAtomComponentStateValue(
     objectFilterDropdownCurrentRecordFilterComponentState,
   );
 
@@ -53,25 +65,49 @@ export const ObjectFilterDropdownOptionSelect = () => {
   const selectedOptions = useMemo(
     () =>
       isNonEmptyString(objectFilterDropdownCurrentRecordFilter?.value)
-        ? (JSON.parse(
-            objectFilterDropdownCurrentRecordFilter.value,
-          ) as string[]) // TODO: replace by a safe parse
+        ? (z
+            .array(z.string())
+            .safeParse(parseJson(objectFilterDropdownCurrentRecordFilter.value))
+            .data ?? [])
         : [],
     [objectFilterDropdownCurrentRecordFilter?.value],
   );
 
-  const { closeDropdown } = useDropdown();
+  const { closeDropdown } = useCloseDropdown();
 
   const { resetSelectedItem } = useSelectableList(componentInstanceId);
 
-  const selectedItemId = useRecoilComponentValueV2(
+  const selectedItemId = useAtomComponentStateValue(
     selectedItemIdComponentState,
     componentInstanceId,
   );
 
-  const fieldMetaDataId = fieldMetadataItemUsedInDropdown?.id ?? '';
+  const { foundFieldMetadataItem: relationTargetFieldMetadataItem } =
+    useAtomFamilySelectorValue(fieldMetadataItemByIdSelector, {
+      fieldMetadataItemId:
+        objectFilterDropdownCurrentRecordFilter?.relationTargetFieldMetadataId ??
+        '',
+    });
 
-  const { selectOptions } = useOptionsForSelect(fieldMetaDataId);
+  const fieldMetaDataId = filterValueFieldMetadataItem?.id ?? '';
+
+  const { selectOptions: sourceFieldSelectOptions } =
+    useOptionsForSelect(fieldMetaDataId);
+
+  const fieldSelectOptions = isDefined(relationTargetFieldMetadataItem)
+    ? relationTargetFieldMetadataItem.options
+    : sourceFieldSelectOptions;
+
+  const selectOptions = useMemo(
+    () =>
+      isDefined(fieldSelectOptions)
+        ? filterSelectableFieldOptions({
+            options: fieldSelectOptions,
+            selectedValues: selectedOptions,
+          })
+        : undefined,
+    [fieldSelectOptions, selectedOptions],
+  );
 
   const [selectableOptions, setSelectableOptions] = useState<
     SelectOptionForFilter[]
@@ -92,15 +128,15 @@ export const ObjectFilterDropdownOptionSelect = () => {
     }
   }, [selectedOptions, selectOptions]);
 
-  useScopedHotkeys(
-    [Key.Escape],
-    () => {
+  useHotkeysOnFocusedElement({
+    keys: [Key.Escape],
+    callback: () => {
       closeDropdown();
       resetSelectedItem();
     },
-    SingleRecordPickerHotkeyScope.SingleRecordPicker,
-    [closeDropdown, resetSelectedItem],
-  );
+    focusId,
+    dependencies: [closeDropdown, resetSelectedItem],
+  });
 
   const handleMultipleOptionSelectChange = (
     optionChanged: SelectOptionForFilter,
@@ -142,33 +178,46 @@ export const ObjectFilterDropdownOptionSelect = () => {
   );
 
   const showNoResult = optionsInDropdown?.length === 0;
+
   const objectRecordsIds = optionsInDropdown.map((option) => option.id);
 
   return (
     <SelectableList
       selectableListInstanceId={componentInstanceId}
       selectableItemIdArray={objectRecordsIds}
-      hotkeyScope={SingleRecordPickerHotkeyScope.SingleRecordPicker}
+      focusId={focusId}
     >
-      <DropdownMenuItemsContainer hasMaxHeight>
-        {showNoResult ? (
-          <MenuItem text="No results" />
-        ) : (
-          optionsInDropdown?.map((option) => (
-            <MenuItemMultiSelect
-              key={option.id}
-              selected={option.isSelected}
-              isKeySelected={option.id === selectedItemId}
-              onSelectChange={(selected) =>
-                handleMultipleOptionSelectChange(option, selected)
-              }
-              text={option.label}
-              color={option.color}
-              className=""
-            />
-          ))
-        )}
-      </DropdownMenuItemsContainer>
+      <SelectOptionDescriptionTooltipProvider>
+        <DropdownMenuItemsContainer isMultiSelect hasMaxHeight>
+          {showNoResult ? (
+            <ListItem disabled>{t`No results`}</ListItem>
+          ) : (
+            optionsInDropdown?.map((option) => (
+              <SelectOptionDescriptionTooltip
+                key={option.id}
+                description={option.description}
+              >
+                <ListItemButton
+                  focused={option.id === selectedItemId}
+                  role="option"
+                  aria-selected={option.isSelected}
+                  selected={option.isSelected}
+                  indicator="checkbox"
+                  onClick={() =>
+                    handleMultipleOptionSelectChange(option, !option.isSelected)
+                  }
+                >
+                  {isDefined(option.color) ? (
+                    <Tag color={option.color}>{option.label}</Tag>
+                  ) : (
+                    <OverflowingTextWithTooltip text={option.label} />
+                  )}
+                </ListItemButton>
+              </SelectOptionDescriptionTooltip>
+            ))
+          )}
+        </DropdownMenuItemsContainer>
+      </SelectOptionDescriptionTooltipProvider>
     </SelectableList>
   );
 };

@@ -1,56 +1,32 @@
-import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
-import { RecordTableCellCheckbox } from '@/object-record/record-table/record-table-cell/components/RecordTableCellCheckbox';
-import { RecordTableCellGrip } from '@/object-record/record-table/record-table-cell/components/RecordTableCellGrip';
-import { RecordTableLastEmptyCell } from '@/object-record/record-table/record-table-cell/components/RecordTableLastEmptyCell';
-import { RecordTableCells } from '@/object-record/record-table/record-table-row/components/RecordTableCells';
+import { memo } from 'react';
+
 import { RecordTableDraggableTr } from '@/object-record/record-table/record-table-row/components/RecordTableDraggableTr';
-import { RecordTableRowHotkeyEffect } from '@/object-record/record-table/record-table-row/components/RecordTableRowHotkeyEffect';
-import { isRecordTableRowFocusActiveComponentState } from '@/object-record/record-table/states/isRecordTableRowFocusActiveComponentState';
-import { isRecordTableRowFocusedComponentFamilyState } from '@/object-record/record-table/states/isRecordTableRowFocusedComponentFamilyState';
-import { ListenRecordUpdatesEffect } from '@/subscription/components/ListenUpdatesEffect';
-import { getDefaultRecordFieldsToListen } from '@/subscription/utils/getDefaultRecordFieldsToListen.util';
-import { useRecoilComponentFamilyValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyValueV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { RecordTableRowCells } from '@/object-record/record-table/record-table-row/components/RecordTableRowCells';
+import { RecordTableStaticTr } from '@/object-record/record-table/record-table-row/components/RecordTableStaticTr';
+import { isRecordTableDragColumnHiddenComponentState } from '@/object-record/record-table/states/isRecordTableDragColumnHiddenComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 
 type RecordTableRowProps = {
   recordId: string;
-  rowIndexForFocus: number;
-  rowIndexForDrag: number;
 };
 
-export const RecordTableRow = ({
-  recordId,
-  rowIndexForFocus,
-  rowIndexForDrag,
-}: RecordTableRowProps) => {
-  const { objectNameSingular } = useRecordIndexContextOrThrow();
-  const listenedFields = getDefaultRecordFieldsToListen({
-    objectNameSingular,
-  });
-  const isFocused = useRecoilComponentFamilyValueV2(
-    isRecordTableRowFocusedComponentFamilyState,
-    rowIndexForFocus,
+// The group list re-renders on every insert or removal; rows only depend on their record
+export const RecordTableRow = memo(({ recordId }: RecordTableRowProps) => {
+  const isRecordTableDragColumnHidden = useAtomComponentStateValue(
+    isRecordTableDragColumnHiddenComponentState,
   );
-  const isRowFocusActive = useRecoilComponentValueV2(
-    isRecordTableRowFocusActiveComponentState,
-  );
+
+  if (isRecordTableDragColumnHidden) {
+    return (
+      <RecordTableStaticTr recordId={recordId}>
+        <RecordTableRowCells />
+      </RecordTableStaticTr>
+    );
+  }
 
   return (
-    <RecordTableDraggableTr
-      recordId={recordId}
-      draggableIndex={rowIndexForDrag}
-      focusIndex={rowIndexForFocus}
-    >
-      {isRowFocusActive && isFocused && <RecordTableRowHotkeyEffect />}
-      <RecordTableCellGrip />
-      <RecordTableCellCheckbox />
-      <RecordTableCells />
-      <RecordTableLastEmptyCell />
-      <ListenRecordUpdatesEffect
-        objectNameSingular={objectNameSingular}
-        recordId={recordId}
-        listenedFields={listenedFields}
-      />
+    <RecordTableDraggableTr recordId={recordId}>
+      <RecordTableRowCells />
     </RecordTableDraggableTr>
   );
-};
+});

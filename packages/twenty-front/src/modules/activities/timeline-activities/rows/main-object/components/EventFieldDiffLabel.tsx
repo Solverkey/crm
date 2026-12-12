@@ -1,7 +1,9 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { Icon123, useIcons } from 'twenty-ui/display';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { Icon123 } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { themeCssVariables, useTheme } from 'twenty-ui/theme';
 
 type EventFieldDiffLabelProps = {
   fieldMetadataItem: FieldMetadataItem;
@@ -9,9 +11,9 @@ type EventFieldDiffLabelProps = {
 
 const StyledUpdatedFieldContainer = styled.div`
   align-items: center;
+  color: ${themeCssVariables.font.color.tertiary};
   display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
-  color: ${({ theme }) => theme.font.color.tertiary};
+  gap: ${themeCssVariables.spacing[1]};
 `;
 
 const StyledUpdatedFieldIconContainer = styled.div`
@@ -26,6 +28,7 @@ export const EventFieldDiffLabel = ({
   fieldMetadataItem,
 }: EventFieldDiffLabelProps) => {
   const { getIcon } = useIcons();
+  const theme = useTheme();
 
   const IconComponent = fieldMetadataItem?.icon
     ? getIcon(fieldMetadataItem?.icon)
@@ -34,7 +37,7 @@ export const EventFieldDiffLabel = ({
   return (
     <StyledUpdatedFieldContainer>
       <StyledUpdatedFieldIconContainer>
-        <IconComponent />
+        <IconComponent size={theme.icon.size.sm} />
       </StyledUpdatedFieldIconContainer>
       {fieldMetadataItem.label}
     </StyledUpdatedFieldContainer>

@@ -5,13 +5,6 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 
-import {
-  Authorize,
-  FilterableField,
-  IDField,
-  QueryOptions,
-  Relation,
-} from '@ptc-org/nestjs-query-graphql';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -21,22 +14,22 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Validate,
 } from 'class-validator';
 import { GraphQLJSON } from 'graphql-type-json';
-import { FieldMetadataType } from 'twenty-shared/types';
+import {
+  type FieldMetadataDefaultOption,
+  type FieldMetadataFormula,
+  type FieldMetadataOptions,
+  type FieldMetadataSettings,
+  FieldMetadataType,
+  type FieldMetadataDefaultValue,
+} from 'twenty-shared/types';
+import { type FieldPermissionAction } from 'twenty-shared/application';
 
-import { FieldMetadataDefaultValue } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata-default-value.interface';
-import { FieldMetadataOptions } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata-options.interface';
-import { FieldMetadataSettings } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata-settings.interface';
-
+import { type AuthoredOverrides } from 'src/engine/metadata-modules/overrides/types/authored-overrides.type';
 import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
 import { IsValidMetadataName } from 'src/engine/decorators/metadata/is-valid-metadata-name.decorator';
-import { FieldStandardOverridesDTO } from 'src/engine/metadata-modules/field-metadata/dtos/field-standard-overrides.dto';
-import { FieldMetadataDefaultOption } from 'src/engine/metadata-modules/field-metadata/dtos/options.input';
-import { IsFieldMetadataDefaultValue } from 'src/engine/metadata-modules/field-metadata/validators/is-field-metadata-default-value.validator';
-import { IsFieldMetadataOptions } from 'src/engine/metadata-modules/field-metadata/validators/is-field-metadata-options.validator';
-import { ObjectMetadataDTO } from 'src/engine/metadata-modules/object-metadata/dtos/object-metadata.dto';
+import { type FieldMetadataOverrides } from 'src/engine/metadata-modules/field-metadata/types/field-metadata-overrides.type';
 import { transformEnumValue } from 'src/engine/utils/transform-enum-value';
 
 registerEnumType(FieldMetadataType, {
@@ -45,25 +38,16 @@ registerEnumType(FieldMetadataType, {
 });
 
 @ObjectType('Field')
-@Authorize({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authorize: (context: any) => ({
-    workspaceId: { eq: context?.req?.workspace?.id },
-  }),
-})
-@QueryOptions({
-  defaultResultSize: 10,
-  disableSort: true,
-  maxResultsSize: 1000,
-})
-@Relation('object', () => ObjectMetadataDTO, {
-  nullable: true,
-})
+// TODO refactor nullable fields to be typed as nullable and not optional
 export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @IsUUID()
   @IsNotEmpty()
-  @IDField(() => UUIDScalarType)
+  @Field(() => UUIDScalarType)
   id: string;
+
+  @IsNotEmpty()
+  @Field()
+  universalIdentifier: string;
 
   @IsEnum(FieldMetadataType)
   @IsNotEmpty()
@@ -91,24 +75,40 @@ export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @Field({ nullable: true })
   icon?: string;
 
-  @IsOptional()
-  @Field(() => FieldStandardOverridesDTO, { nullable: true })
-  standardOverrides?: FieldStandardOverridesDTO;
+  @HideField()
+  overrides?: AuthoredOverrides<FieldMetadataOverrides> | null;
 
   @IsBoolean()
   @IsOptional()
-  @FilterableField({ nullable: true })
-  isCustom?: boolean;
-
-  @IsBoolean()
-  @IsOptional()
-  @FilterableField({ nullable: true })
+  @Field({ nullable: true })
   isActive?: boolean;
 
   @IsBoolean()
   @IsOptional()
-  @FilterableField({ nullable: true })
+  @Field({ nullable: true })
   isSystem?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @Field({ nullable: true })
+  isUIEditable?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @Field({ nullable: true })
+  isSystemSideEffect?: boolean;
+
+  @Field(() => [String], { nullable: true })
+  disabledFieldPermissionActions?: FieldPermissionAction[] | null;
+
+  // deprecated alias kept for one release so external API consumers do not break
+  @IsBoolean()
+  @IsOptional()
+  @Field({
+    nullable: true,
+    deprecationReason: 'Use isUIEditable',
+  })
+  isUIReadOnly?: boolean;
 
   @IsBoolean()
   @IsOptional()
@@ -120,7 +120,16 @@ export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @Field({ nullable: true })
   isUnique?: boolean;
 
-  @Validate(IsFieldMetadataDefaultValue)
+  @IsBoolean()
+  @IsOptional()
+  @Field({ nullable: true })
+  isSearchable?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @Field({ nullable: true })
+  isAuditLogged?: boolean;
+
   @IsOptional()
   @Field(() => GraphQLJSON, { nullable: true })
   defaultValue?: FieldMetadataDefaultValue<T>;
@@ -128,7 +137,6 @@ export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @Transform(({ value }) =>
     transformEnumValue(value as FieldMetadataDefaultOption[]),
   )
-  @Validate(IsFieldMetadataOptions)
   @IsOptional()
   @Field(() => GraphQLJSON, { nullable: true })
   options?: FieldMetadataOptions<T>;
@@ -137,9 +145,14 @@ export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @Field(() => GraphQLJSON, { nullable: true })
   settings?: FieldMetadataSettings<T>;
 
+  @IsOptional()
+  @Field(() => GraphQLJSON, { nullable: true })
+  formula?: FieldMetadataFormula | null;
+
   @HideField()
   workspaceId: string;
 
+  @Field(() => UUIDScalarType)
   objectMetadataId: string;
 
   @IsBoolean()
@@ -147,11 +160,22 @@ export class FieldMetadataDTO<T extends FieldMetadataType = FieldMetadataType> {
   @Field({ nullable: true })
   isLabelSyncedWithName?: boolean;
 
-  @IsDateString()
+  @IsOptional()
+  @IsUUID()
+  @Field(() => UUIDScalarType, { nullable: true })
+  morphId?: string;
+
+  @IsDateString(undefined, {
+    message: ({ value }) =>
+      `Field metadata created at is invalid got ${JSON.stringify(value)} isDate: ${value instanceof Date}`,
+  })
   @Field()
   createdAt: Date;
 
   @IsDateString()
   @Field()
   updatedAt: Date;
+
+  @Field(() => UUIDScalarType)
+  applicationId: string;
 }

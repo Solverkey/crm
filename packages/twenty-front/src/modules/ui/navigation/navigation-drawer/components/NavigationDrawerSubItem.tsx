@@ -1,45 +1,41 @@
-import {
-  NavigationDrawerItem,
-  NavigationDrawerItemProps,
-} from '@/ui/navigation/navigation-drawer/components/NavigationDrawerItem';
+import { NavigationDrawerItem } from '@/ui/navigation/navigation-drawer/components/NavigationDrawerItem';
+import { type NavigationDrawerItemProps } from '@/ui/navigation/navigation-drawer/types/NavigationDrawerItemProps';
 
 type NavigationDrawerSubItemProps = NavigationDrawerItemProps;
 
 export const NavigationDrawerSubItem = ({
   className,
   label,
-  objectName,
+  secondaryLabel,
   Icon,
   to,
   onClick,
   active,
-  danger,
-  soon,
-  count,
-  keyboard,
+  modifier,
   subItemState,
   rightOptions,
   isDragging,
+  isSelectedInEditMode,
   triggerEvent,
+  variant,
 }: NavigationDrawerSubItemProps) => {
   return (
     <NavigationDrawerItem
       className={className}
       label={label}
-      objectName={objectName}
+      secondaryLabel={secondaryLabel}
       indentationLevel={2}
       subItemState={subItemState}
       Icon={Icon}
       to={to}
       onClick={onClick}
       active={active}
-      danger={danger}
-      soon={soon}
-      count={count}
-      keyboard={keyboard}
+      modifier={modifier}
       rightOptions={rightOptions}
       isDragging={isDragging}
+      isSelectedInEditMode={isSelectedInEditMode}
       triggerEvent={triggerEvent}
+      variant={variant}
     />
   );
 };

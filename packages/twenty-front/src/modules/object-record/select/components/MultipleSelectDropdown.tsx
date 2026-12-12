@@ -1,22 +1,21 @@
+import { ListItem } from 'twenty-ui/primitives/navigation';
 import { Key } from 'ts-key-enum';
 
-import { SelectableItem } from '@/object-record/select/types/SelectableItem';
+import { type SelectableItem } from '@/object-record/select/types/SelectableItem';
 import { DropdownMenuSkeletonItem } from '@/ui/input/relation-picker/components/skeletons/DropdownMenuSkeletonItem';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
 import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
-import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
+import { MultipleSelectDropdownItem } from '@/object-record/select/components/MultipleSelectDropdownItem';
 import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
 import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { Avatar } from 'twenty-ui/display';
-import { MenuItem, MenuItemMultiSelectAvatar } from 'twenty-ui/navigation';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useLingui } from '@lingui/react/macro';
 
 export const MultipleSelectDropdown = ({
   selectableListId,
-  hotkeyScope,
+  focusId,
   itemsToSelect,
   loadingItems,
   filteredSelectedItems,
@@ -24,7 +23,7 @@ export const MultipleSelectDropdown = ({
   searchFilter,
 }: {
   selectableListId: string;
-  hotkeyScope: string;
+  focusId: string;
   itemsToSelect: SelectableItem[];
   filteredSelectedItems: SelectableItem[];
   selectedItems: SelectableItem[];
@@ -35,19 +34,19 @@ export const MultipleSelectDropdown = ({
   ) => void;
   loadingItems: boolean;
 }) => {
-  const { closeDropdown } = useDropdown();
+  const { t } = useLingui();
+  const { closeDropdown } = useCloseDropdown();
 
   const { resetSelectedItem } = useSelectableList(selectableListId);
 
-  const selectedItemId = useRecoilComponentValueV2(
+  const selectedItemId = useAtomComponentStateValue(
     selectedItemIdComponentState,
     selectableListId,
   );
 
-  const handleItemSelectChange = (
-    itemToSelect: SelectableItem,
-    newSelectedValue: boolean,
-  ) => {
+  const handleItemSelectChange = (itemToSelect: SelectableItem) => {
+    const newSelectedValue = !itemToSelect.isSelected;
+    resetSelectedItem();
     onChange(
       {
         ...itemToSelect,
@@ -62,15 +61,15 @@ export const MultipleSelectDropdown = ({
     ...(itemsToSelect ?? []),
   ];
 
-  useScopedHotkeys(
-    [Key.Escape],
-    () => {
+  useHotkeysOnFocusedElement({
+    keys: [Key.Escape],
+    callback: () => {
       closeDropdown();
       resetSelectedItem();
     },
-    hotkeyScope,
-    [closeDropdown, resetSelectedItem],
-  );
+    focusId,
+    dependencies: [closeDropdown, resetSelectedItem],
+  });
 
   const showNoResult =
     itemsToSelect?.length === 0 &&
@@ -81,48 +80,23 @@ export const MultipleSelectDropdown = ({
   const selectableItemIds = itemsInDropdown.map((item) => item.id);
 
   return (
-    <DropdownContent>
-      <SelectableList
-        selectableListInstanceId={selectableListId}
-        selectableItemIdArray={selectableItemIds}
-        hotkeyScope={hotkeyScope}
-      >
-        <DropdownMenuItemsContainer hasMaxHeight>
-          {itemsInDropdown?.map((item) => {
-            return (
-              <SelectableListItem
-                itemId={item.id}
-                onEnter={() => {
-                  resetSelectedItem();
-                  handleItemSelectChange(item, !item.isSelected);
-                }}
-              >
-                <MenuItemMultiSelectAvatar
-                  key={item.id}
-                  selected={item.isSelected}
-                  isKeySelected={item.id === selectedItemId}
-                  onSelectChange={(newCheckedValue) => {
-                    resetSelectedItem();
-                    handleItemSelectChange(item, newCheckedValue);
-                  }}
-                  text={item.name}
-                  avatar={
-                    <Avatar
-                      avatarUrl={item.avatarUrl}
-                      placeholderColorSeed={item.id}
-                      placeholder={item.name}
-                      size="md"
-                      type={item.avatarType}
-                    />
-                  }
-                />
-              </SelectableListItem>
-            );
-          })}
-          {showNoResult && <MenuItem text="No results" />}
-          {loadingItems && <DropdownMenuSkeletonItem />}
-        </DropdownMenuItemsContainer>
-      </SelectableList>
-    </DropdownContent>
+    <SelectableList
+      selectableListInstanceId={selectableListId}
+      selectableItemIdArray={selectableItemIds}
+      focusId={focusId}
+    >
+      <DropdownMenuItemsContainer isMultiSelect hasMaxHeight>
+        {itemsInDropdown.map((item) => (
+          <MultipleSelectDropdownItem
+            key={item.id}
+            item={item}
+            focused={item.id === selectedItemId}
+            onSelect={handleItemSelectChange}
+          />
+        ))}
+        {showNoResult && <ListItem disabled>{t`No results`}</ListItem>}
+        {loadingItems && <DropdownMenuSkeletonItem />}
+      </DropdownMenuItemsContainer>
+    </SelectableList>
   );
 };

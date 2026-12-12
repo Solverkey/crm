@@ -1,11 +1,5 @@
-import { TextInput } from '@/ui/input/components/TextInput';
-import styled from '@emotion/styled';
-import { t } from '@lingui/core/macro';
-import { IconSearch } from 'twenty-ui/display';
-
-const StyledSearchInput = styled(TextInput)`
-  width: 100%;
-`;
+import { SearchInput } from 'twenty-ui/components/input';
+import { useLingui } from '@lingui/react/macro';
 
 type ConfigVariableSearchInputProps = {
   value: string;
@@ -16,13 +10,12 @@ export const ConfigVariableSearchInput = ({
   value,
   onChange,
 }: ConfigVariableSearchInputProps) => {
+  const { t } = useLingui();
   return (
-    <StyledSearchInput
+    <SearchInput
       placeholder={t`Search config variables`}
       value={value}
-      onChange={onChange}
-      autoFocus={false}
-      LeftIcon={IconSearch}
+      onValueChange={onChange}
     />
   );
 };

@@ -1,43 +1,65 @@
+import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
+import { flattenedFieldMetadataItemsSelector } from '@/object-metadata/states/flattenedFieldMetadataItemsSelector';
 import { useAggregateRecords } from '@/object-record/hooks/useAggregateRecords';
-import { computeAggregateValueAndLabel } from '@/object-record/record-board/record-board-column/utils/computeAggregateValueAndLabel';
+import { transformAggregateRawValueIntoAggregateDisplayValue } from '@/object-record/record-aggregate/utils/transformAggregateRawValueIntoAggregateDisplayValue';
+import { getAggregateOperationLabel } from '@/object-record/record-board/record-board-column/utils/getAggregateOperationLabel';
+
 import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
 import { useFilterValueDependencies } from '@/object-record/record-filter/hooks/useFilterValueDependencies';
+import { anyFieldFilterValueComponentState } from '@/object-record/record-filter/states/anyFieldFilterValueComponentState';
 import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
-import { computeRecordGqlOperationFilter } from '@/object-record/record-filter/utils/computeRecordGqlOperationFilter';
 import { useRecordGroupFilter } from '@/object-record/record-group/hooks/useRecordGroupFilter';
+import { getRecordAggregateDisplayLabel } from '@/object-record/record-index/utils/getRecordndexAggregateDisplayLabel';
+import { useListenToJunctionRecordOperation } from '@/object-record/record-table-widget/hooks/useListenToJunctionRecordOperation';
 import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
 import { RecordTableColumnAggregateFooterCellContext } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterCellContext';
 import { viewFieldAggregateOperationState } from '@/object-record/record-table/record-table-footer/states/viewFieldAggregateOperationState';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
 import { convertAggregateOperationToExtendedAggregateOperation } from '@/object-record/utils/convertAggregateOperationToExtendedAggregateOperation';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { UserContext } from '@/users/contexts/UserContext';
 import { useContext } from 'react';
-import { useRecoilValue } from 'recoil';
-import { isDefined, isFieldMetadataDateKind } from 'twenty-shared/utils';
-import { dateLocaleState } from '~/localization/states/dateLocaleState';
+import { FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION } from 'twenty-shared/constants';
+import {
+  combineFilters,
+  computeRecordGqlOperationFilter,
+  findById,
+  isDefined,
+  isFieldMetadataDateKind,
+  turnAnyFieldFilterIntoRecordGqlFilter,
+} from 'twenty-shared/utils';
+import { dateLocaleState } from '@/localization/states/dateLocaleState';
+import { useCurrentViewPresetFilterAsRecordGqlOperationFilter } from '@/views/hooks/useCurrentViewPresetFilterAsRecordGqlOperationFilter';
 
 export const useAggregateRecordsForRecordTableColumnFooter = (
-  fieldMetadataId: string,
+  aggregateFieldMetadataId: string,
 ) => {
   const { objectMetadataItem } = useRecordTableContextOrThrow();
   const { recordGroupFilter } = useRecordGroupFilter(objectMetadataItem.fields);
 
-  const currentRecordFilterGroups = useRecoilComponentValueV2(
+  const { numberFormat, formatNumber } = useNumberFormat();
+
+  const currentRecordFilterGroups = useAtomComponentStateValue(
     currentRecordFilterGroupsComponentState,
   );
 
-  const currentRecordFilters = useRecoilComponentValueV2(
+  const currentRecordFilters = useAtomComponentStateValue(
     currentRecordFiltersComponentState,
   );
 
-  const dateLocale = useRecoilValue(dateLocaleState);
+  const dateLocale = useAtomStateValue(dateLocaleState);
+
+  const flattenedFieldMetadataItems = useAtomStateValue(
+    flattenedFieldMetadataItemsSelector,
+  );
 
   const { filterValueDependencies } = useFilterValueDependencies();
 
   const requestFilters = computeRecordGqlOperationFilter({
-    fields: objectMetadataItem.fields,
+    fieldMetadataItems: flattenedFieldMetadataItems,
     filterValueDependencies,
     recordFilterGroups: currentRecordFilterGroups,
     recordFilters: currentRecordFilters,
@@ -48,33 +70,33 @@ export const useAggregateRecordsForRecordTableColumnFooter = (
   );
 
   const fieldMetadataItem = objectMetadataItem.fields.find(
-    (field) => field.id === fieldMetadataId,
+    (field) => field.id === aggregateFieldMetadataId,
   );
 
   // TODO: This shouldn't be set with impossible values,
   // see problem with view id not being set early enoughby Effect component in context store,
   // This happens here when switching from a view to another.
-  const aggregateOperationForViewFieldWithProbableImpossibleValues =
-    useRecoilValue(viewFieldAggregateOperationState({ viewFieldId }));
+  const viewFieldAggregateOperation = useAtomFamilyStateValue(
+    viewFieldAggregateOperationState,
+    { viewFieldId },
+  );
 
   const isAggregateOperationImpossibleForDateField =
     isDefined(fieldMetadataItem) &&
     isFieldMetadataDateKind(fieldMetadataItem.type) &&
-    isDefined(aggregateOperationForViewFieldWithProbableImpossibleValues) &&
-    (aggregateOperationForViewFieldWithProbableImpossibleValues ===
-      AggregateOperations.MIN ||
-      aggregateOperationForViewFieldWithProbableImpossibleValues ===
-        AggregateOperations.MAX);
+    isDefined(viewFieldAggregateOperation) &&
+    (viewFieldAggregateOperation === AggregateOperations.MIN ||
+      viewFieldAggregateOperation === AggregateOperations.MAX);
 
   const aggregateOperationForViewField:
     | ExtendedAggregateOperations
     | undefined
     | null = isAggregateOperationImpossibleForDateField
     ? convertAggregateOperationToExtendedAggregateOperation(
-        aggregateOperationForViewFieldWithProbableImpossibleValues,
+        viewFieldAggregateOperation,
         fieldMetadataItem.type,
       )
-    : aggregateOperationForViewFieldWithProbableImpossibleValues;
+    : viewFieldAggregateOperation;
 
   const fieldName = fieldMetadataItem?.name;
 
@@ -85,29 +107,93 @@ export const useAggregateRecordsForRecordTableColumnFooter = (
         }
       : {};
 
-  const { data, loading } = useAggregateRecords({
+  const anyFieldFilterValue = useAtomComponentStateValue(
+    anyFieldFilterValueComponentState,
+  );
+
+  const { recordGqlOperationFilter: anyFieldFilter } =
+    turnAnyFieldFilterIntoRecordGqlFilter({
+      fields: objectMetadataItem.readableFields,
+      filterValue: anyFieldFilterValue,
+    });
+
+  const currentViewPresetFilterAsRecordGqlOperationFilter =
+    useCurrentViewPresetFilterAsRecordGqlOperationFilter();
+
+  const { data, loading, refetch } = useAggregateRecords({
     objectNameSingular: objectMetadataItem.nameSingular,
     recordGqlFieldsAggregate,
-    filter: { ...requestFilters, ...recordGroupFilter },
+    filter: combineFilters([
+      requestFilters,
+      recordGroupFilter,
+      anyFieldFilter,
+      currentViewPresetFilterAsRecordGqlOperationFilter,
+    ]),
     skip: !isDefined(aggregateOperationForViewField),
+  });
+
+  useListenToJunctionRecordOperation({
+    onJunctionRecordOperation: () => {
+      if (isDefined(aggregateOperationForViewField)) {
+        void refetch();
+      }
+    },
   });
 
   const { dateFormat, timeFormat, timeZone } = useContext(UserContext);
 
-  const { value, label } = computeAggregateValueAndLabel({
-    data,
-    objectMetadataItem,
-    fieldMetadataId: fieldMetadataId,
+  const aggregateFieldMetadataItem = objectMetadataItem.fields.find(
+    findById(aggregateFieldMetadataId),
+  );
+
+  if (!isDefined(aggregateFieldMetadataItem)) {
+    const totalCountAggregateValue =
+      data?.[FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION]?.[
+        AggregateOperations.COUNT
+      ];
+
+    return {
+      aggregateValue: isDefined(totalCountAggregateValue)
+        ? formatNumber(Number(totalCountAggregateValue))
+        : totalCountAggregateValue,
+      aggregateLabel: getAggregateOperationLabel(AggregateOperations.COUNT),
+      isLoading: loading,
+    };
+  }
+
+  if (!isDefined(aggregateOperationForViewField)) {
+    return {
+      aggregateValue: null,
+      aggregateLabel: null,
+      isLoading: loading,
+    };
+  }
+
+  const aggregateRawValue =
+    data[aggregateFieldMetadataItem.name]?.[aggregateOperationForViewField];
+
+  const aggregateDisplayValue =
+    transformAggregateRawValueIntoAggregateDisplayValue({
+      aggregateFieldMetadataItem: aggregateFieldMetadataItem,
+      aggregateOperation: aggregateOperationForViewField,
+      aggregateRawValue: aggregateRawValue,
+      dateFormat,
+      localeCatalog: dateLocale.localeCatalog,
+      timeFormat,
+      timeZone,
+      numberFormat,
+    });
+
+  const { aggregateLabel } = getRecordAggregateDisplayLabel({
+    aggregateFieldMetadataItem,
     aggregateOperation: aggregateOperationForViewField,
-    dateFormat,
-    timeFormat,
-    timeZone,
-    localeCatalog: dateLocale.localeCatalog,
   });
 
   return {
-    aggregateValue: value,
-    aggregateLabel: isDefined(value) ? label : undefined,
+    aggregateValue: aggregateDisplayValue,
+    aggregateLabel: isDefined(aggregateDisplayValue)
+      ? aggregateLabel
+      : undefined,
     isLoading: loading,
   };
 };

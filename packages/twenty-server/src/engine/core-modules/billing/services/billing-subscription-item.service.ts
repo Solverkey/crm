@@ -1,64 +1,82 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { JsonContains, Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 
+import { differenceInDays } from 'date-fns';
 import {
   BillingException,
   BillingExceptionCode,
 } from 'src/engine/core-modules/billing/billing.exception';
-import { BillingPrice } from 'src/engine/core-modules/billing/entities/billing-price.entity';
-import { BillingSubscriptionItem } from 'src/engine/core-modules/billing/entities/billing-subscription-item.entity';
+import { BillingPriceEntity } from 'src/engine/core-modules/billing/entities/billing-price.entity';
+import { BillingSubscriptionItemEntity } from 'src/engine/core-modules/billing/entities/billing-subscription-item.entity';
+import { BillingSubscriptionEntity } from 'src/engine/core-modules/billing/entities/billing-subscription.entity';
 import { BillingProductKey } from 'src/engine/core-modules/billing/enums/billing-product-key.enum';
-import { BillingUsageType } from 'src/engine/core-modules/billing/enums/billing-usage-type.enum';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { isDefined } from 'twenty-shared/utils';
 
 @Injectable()
 export class BillingSubscriptionItemService {
   constructor(
-    @InjectRepository(BillingSubscriptionItem, 'core')
-    private readonly billingSubscriptionItemRepository: Repository<BillingSubscriptionItem>,
+    @InjectRepository(BillingSubscriptionItemEntity)
+    private readonly billingSubscriptionItemRepository: Repository<BillingSubscriptionItemEntity>,
     private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
-  async getMeteredSubscriptionItemDetails(subscriptionId: string) {
-    const meteredSubscriptionItems =
-      await this.billingSubscriptionItemRepository.find({
-        where: {
-          billingSubscriptionId: subscriptionId,
-          billingProduct: {
-            metadata: JsonContains({
-              priceUsageBased: BillingUsageType.METERED,
+  async getResourceCreditSubscriptionItemDetails(
+    subscription: BillingSubscriptionEntity,
+  ): Promise<{
+    stripeSubscriptionItemId: string;
+    productKey: BillingProductKey;
+    creditAmount: number;
+    freeTrialQuantity: number;
+    unitPriceCents: number;
+  } | null> {
+    const item = await this.billingSubscriptionItemRepository.findOne({
+      where: {
+        billingSubscriptionId: subscription.id,
+        billingProduct: {
+          metadata: Raw((alias) => `${alias} @> :metadata::jsonb`, {
+            metadata: JSON.stringify({
+              productKey: BillingProductKey.RESOURCE_CREDIT,
             }),
-          },
+          }),
         },
-        relations: ['billingProduct', 'billingProduct.billingPrices'],
-      });
-
-    return meteredSubscriptionItems.map((item) => {
-      const price = this.findMatchingPrice(item);
-
-      const stripeMeterId = price.stripeMeterId;
-
-      if (!stripeMeterId) {
-        throw new BillingException(
-          `Stripe meter ID not found for product ${item.billingProduct.metadata.productKey}`,
-          BillingExceptionCode.BILLING_METER_NOT_FOUND,
-        );
-      }
-
-      return {
-        stripeSubscriptionItemId: item.stripeSubscriptionItemId,
-        productKey: item.billingProduct.metadata.productKey,
-        stripeMeterId,
-        freeTierQuantity: this.getFreeTierQuantity(price),
-        freeTrialQuantity: this.getFreeTrialQuantity(item),
-        unitPriceCents: this.getUnitPrice(price),
-      };
+      },
+      relations: ['billingProduct', 'billingProduct.billingPrices'],
     });
+
+    if (!item) {
+      return null;
+    }
+
+    const price = this.findMatchingPrice(item);
+
+    const trialDuration =
+      isDefined(subscription.trialEnd) && isDefined(subscription.trialStart)
+        ? differenceInDays(subscription.trialEnd, subscription.trialStart)
+        : 0;
+
+    const trialWithCreditCardDuration = this.twentyConfigService.get(
+      'BILLING_FREE_TRIAL_WITH_CREDIT_CARD_DURATION_IN_DAYS',
+    );
+
+    return {
+      stripeSubscriptionItemId: item.stripeSubscriptionItemId,
+      productKey: BillingProductKey.RESOURCE_CREDIT,
+      creditAmount: Number(price.metadata?.credit_amount ?? 0),
+      freeTrialQuantity: this.twentyConfigService.get(
+        trialDuration === trialWithCreditCardDuration
+          ? 'BILLING_FREE_WORKFLOW_CREDITS_FOR_TRIAL_PERIOD_WITH_CREDIT_CARD'
+          : 'BILLING_FREE_WORKFLOW_CREDITS_FOR_TRIAL_PERIOD_WITHOUT_CREDIT_CARD',
+      ),
+      unitPriceCents: price.unitAmount ?? 0,
+    };
   }
 
-  private findMatchingPrice(item: BillingSubscriptionItem): BillingPrice {
+  private findMatchingPrice(
+    item: BillingSubscriptionItemEntity,
+  ): BillingPriceEntity {
     const matchingPrice = item.billingProduct.billingPrices.find(
       (price) => price.stripePriceId === item.stripePriceId,
     );
@@ -71,30 +89,5 @@ export class BillingSubscriptionItemService {
     }
 
     return matchingPrice;
-  }
-
-  private getFreeTierQuantity(price: BillingPrice): number {
-    return price.tiers?.find((tier) => tier.unit_amount === 0)?.up_to || 0;
-  }
-
-  private getFreeTrialQuantity(item: BillingSubscriptionItem): number {
-    switch (item.billingProduct.metadata.productKey) {
-      case BillingProductKey.WORKFLOW_NODE_EXECUTION:
-        return (
-          item.metadata.trialPeriodFreeWorkflowCredits ||
-          this.twentyConfigService.get(
-            'BILLING_FREE_WORKFLOW_CREDITS_FOR_TRIAL_PERIOD_WITHOUT_CREDIT_CARD',
-          )
-        );
-      default:
-        return 0;
-    }
-  }
-
-  private getUnitPrice(price: BillingPrice): number {
-    return Number(
-      price.tiers?.find((tier) => tier.up_to === null)?.unit_amount_decimal ||
-        0,
-    );
   }
 }

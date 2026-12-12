@@ -1,107 +1,196 @@
-import { OBJECT_PERMISSION_FRAGMENT } from '@/settings/roles/graphql/fragments/objectPermissionFragment';
+import {
+  AVAILABLE_WORKSPACE_FOR_AUTH_FRAGMENT,
+  AVAILABLE_WORKSPACES_FOR_AUTH_FRAGMENT,
+} from '@/auth/graphql/fragments/authFragments';
+import { INBOX_ATTENTION_PREFERENCES_FRAGMENT } from '@/settings/experience/graphql/fragments/inboxAttentionPreferencesFragment';
 import { ROLE_FRAGMENT } from '@/settings/roles/graphql/fragments/roleFragment';
+import { ROW_LEVEL_PERMISSION_PREDICATE_FRAGMENT } from '@/settings/roles/graphql/fragments/rowLevelPermissionPredicateFragment';
+import { ROW_LEVEL_PERMISSION_PREDICATE_GROUP_FRAGMENT } from '@/settings/roles/graphql/fragments/rowLevelPermissionPredicateGroupFragment';
+import { BILLING_SUBSCRIPTION_FRAGMENT } from '@/users/graphql/fragments/billingSubscriptionsFragment';
+import { CURRENT_BILLING_SUBSCRIPTION_FRAGMENT } from '@/users/graphql/fragments/currentBillingSubscriptionFragment';
+import { WORKSPACE_URLS_FRAGMENT } from '@/users/graphql/fragments/workspaceUrlsFragment';
 import { DELETED_WORKSPACE_MEMBER_QUERY_FRAGMENT } from '@/workspace-member/graphql/fragments/deletedWorkspaceMemberQueryFragment';
+import { PARTIAL_WORKSPACE_MEMBER_QUERY_FRAGMENT } from '@/workspace-member/graphql/fragments/partialWorkspaceMemberQueryFragment';
 import { WORKSPACE_MEMBER_QUERY_FRAGMENT } from '@/workspace-member/graphql/fragments/workspaceMemberQueryFragment';
 import { gql } from '@apollo/client';
 
 export const USER_QUERY_FRAGMENT = gql`
-  ${ROLE_FRAGMENT}
-  ${OBJECT_PERMISSION_FRAGMENT}
   fragment UserQueryFragment on User {
     id
     firstName
     lastName
     email
+    hasPassword
     canAccessFullAdminPanel
     canImpersonate
     supportUserHash
     onboardingStatus
+    previousOnboardingStatus
+    isWorkspaceCreator
     workspaceMember {
       ...WorkspaceMemberQueryFragment
+      roles {
+        id
+        universalIdentifier
+      }
     }
     workspaceMembers {
-      ...WorkspaceMemberQueryFragment
+      ...PartialWorkspaceMemberQueryFragment
     }
     deletedWorkspaceMembers {
       ...DeletedWorkspaceMemberQueryFragment
     }
     currentUserWorkspace {
-      settingsPermissions
-      objectRecordsPermissions
-      objectPermissions {
-        ...ObjectPermissionFragment
+      id
+      permissionFlags
+      isImpersonating
+      isInboxNotificationPreviewEnabled
+      inboxAttentionPreferences {
+        ...InboxAttentionPreferencesFragment
+      }
+      objectRecordsPermissions {
+        objectMetadataId
+        canCreateAllRecords
+        canReadAllRecords
+        canUpdateAllRecords
+        canSoftDeleteAllRecords
+        canDestroyAllRecords
+        unreadableFields
+        uneditableFields
+        canReadSomeRecords
+        rowLevelRecordsPermissions {
+          ruleId
+          canCreateRecords
+          canReadRecords
+          canUpdateRecords
+          canSoftDeleteRecords
+          canDestroyRecords
+          predicates {
+            ...RowLevelPermissionPredicateFragment
+          }
+          predicateGroups {
+            ...RowLevelPermissionPredicateGroupFragment
+          }
+          unreadableFields
+          uneditableFields
+        }
+      }
+      twoFactorAuthenticationMethodSummary {
+        twoFactorAuthenticationMethodId
+        status
+        strategy
       }
     }
     currentWorkspace {
       id
       displayName
       logo
+      accentColor
+      uiScale
       inviteHash
       allowImpersonation
       activationStatus
       isPublicInviteLinkEnabled
+      isCampaignClickTrackingEnabled
+      isCampaignOpenTrackingEnabled
+      workspaceDiscoverability
       isGoogleAuthEnabled
       isMicrosoftAuthEnabled
       isPasswordAuthEnabled
+      isGoogleAuthBypassEnabled
+      isMicrosoftAuthBypassEnabled
+      isPasswordAuthBypassEnabled
       subdomain
-      hasValidEnterpriseKey
       customDomain
+      hasValidSignedEnterpriseKey
+      hasValidEnterpriseValidityToken
+      workspaceCustomApplication {
+        id
+      }
+      installedApplications {
+        runHealthCheckOnUserPreferences
+        id
+        name
+        description
+        universalIdentifier
+        logoUrl
+        createdAt
+      }
       isCustomDomainEnabled
+      iframeMediaPermissions {
+        origin
+        microphone
+        camera
+      }
       workspaceUrls {
-        subdomainUrl
-        customUrl
+        ...WorkspaceUrlsFragment
       }
       featureFlags {
         key
         value
       }
-      metadataVersion
       currentBillingSubscription {
+        ...CurrentBillingSubscriptionFragment
+      }
+      billingCustomer {
         id
-        status
-        interval
-        metadata
-        billingSubscriptionItems {
-          id
-          hasReachedCurrentPeriodCap
-          quantity
-          billingProduct {
-            name
-            description
-            metadata {
-              planKey
-              priceUsageBased
-              productKey
-            }
-          }
-        }
+        stripeCustomerEmail
+        hasPaymentMethod
+        userCreditsFallback
       }
       billingSubscriptions {
-        id
-        status
-        metadata
+        ...BillingSubscriptionFragment
       }
+      billingEntitlements {
+        key
+        value
+      }
+      isTrialAvailable
       workspaceMembersCount
       defaultRole {
         ...RoleFragment
       }
-    }
-    workspaces {
-      workspace {
-        id
-        logo
+      aiChatModelTier
+      aiChatAssistantProfile {
         displayName
-        subdomain
-        customDomain
-        workspaceUrls {
-          subdomainUrl
-          customUrl
-        }
+        avatarShape
+        avatarColor
+        avatarFace
+        isAvatarAnimated
       }
+      aiChatDirectMessageAssistantMode
+      aiChatInboxAssistantMode
+      aiAgentModelTier
+      isAutoModelSelectionEnabled
+      aiModelIdByTier
+      aiAdditionalInstructions
+      aiDataPolicy {
+        requiredDataResidencyRegion
+        isZeroDataRetentionRequired
+        isProductImprovementDataSharingEnabled
+      }
+      isTwoFactorAuthenticationEnforced
+      trashRetentionDays
+      eventLogRetentionDays
+      editableProfileFields
+      isInternalImportEnabled
+    }
+    availableWorkspaces {
+      ...AvailableWorkspacesFragment
     }
     userVars
   }
 
   ${WORKSPACE_MEMBER_QUERY_FRAGMENT}
   ${DELETED_WORKSPACE_MEMBER_QUERY_FRAGMENT}
+  ${PARTIAL_WORKSPACE_MEMBER_QUERY_FRAGMENT}
+  ${ROW_LEVEL_PERMISSION_PREDICATE_FRAGMENT}
+  ${ROW_LEVEL_PERMISSION_PREDICATE_GROUP_FRAGMENT}
+  ${WORKSPACE_URLS_FRAGMENT}
+  ${ROLE_FRAGMENT}
+  ${INBOX_ATTENTION_PREFERENCES_FRAGMENT}
+  ${AVAILABLE_WORKSPACES_FOR_AUTH_FRAGMENT}
+  ${AVAILABLE_WORKSPACE_FOR_AUTH_FRAGMENT}
+  ${CURRENT_BILLING_SUBSCRIPTION_FRAGMENT}
+  ${BILLING_SUBSCRIPTION_FRAGMENT}
 `;

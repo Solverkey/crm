@@ -1,13 +1,10 @@
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { TextInput } from '@/ui/input/components/TextInput';
-
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
-import { Button } from 'twenty-ui/input';
-import { IconCopy } from 'twenty-ui/display';
+import { IconCopy } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useCopyToClipboard } from '~/hooks/useCopyToClipboard';
 
 const StyledContainer = styled.div`
   display: flex;
@@ -16,33 +13,29 @@ const StyledContainer = styled.div`
 
 const StyledLinkContainer = styled.div`
   flex: 1;
-  margin-right: ${({ theme }) => theme.spacing(2)};
+  margin-right: ${themeCssVariables.spacing[2]};
 `;
 
 type ApiKeyInputProps = { apiKey: string };
 
 export const ApiKeyInput = ({ apiKey }: ApiKeyInputProps) => {
-  const theme = useTheme();
   const { t } = useLingui();
-
-  const { enqueueSnackBar } = useSnackBar();
+  const { copyToClipboard } = useCopyToClipboard();
   return (
     <StyledContainer>
       <StyledLinkContainer>
-        <TextInput value={apiKey} fullWidth />
+        <SettingsTextInput
+          instanceId="api-key-display"
+          value={apiKey}
+          fullWidth
+        />
       </StyledLinkContainer>
       <Button
-        Icon={IconCopy}
-        title={t`Copy`}
+        startIcon={<IconCopy />}
         onClick={() => {
-          enqueueSnackBar(t`API Key copied to clipboard`, {
-            variant: SnackBarVariant.Success,
-            icon: <IconCopy size={theme.icon.size.md} />,
-            duration: 2000,
-          });
-          navigator.clipboard.writeText(apiKey);
+          copyToClipboard(apiKey, t`API Key copied to clipboard`);
         }}
-      />
+      >{t`Copy`}</Button>
     </StyledContainer>
   );
 };

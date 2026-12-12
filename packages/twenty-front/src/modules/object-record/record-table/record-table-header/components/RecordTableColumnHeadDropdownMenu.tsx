@@ -1,152 +1,228 @@
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { Dropdown } from 'twenty-ui/components/navigation';
 
+import { isFieldMetadataItemFilterableAndSortableSelector } from '@/object-metadata/states/isFieldMetadataItemFilterableAndSortableSelector';
+import { isFieldMetadataItemLabelIdentifierSelector } from '@/object-metadata/states/isFieldMetadataItemLabelIdentifierSelector';
+import { useChangeRecordFieldVisibility } from '@/object-record/record-field/hooks/useChangeRecordFieldVisibility';
+import { useRecordFieldColumnKind } from '@/object-record/record-column-scope/hooks/useRecordFieldColumnKind';
+import { type RecordField } from '@/object-record/record-field/types/RecordField';
+import { isCanonicalRecordField } from '@/object-record/record-field/utils/isCanonicalRecordField';
+import { useHandleToggleColumnSort } from '@/object-record/record-index/hooks/useHandleToggleColumnSort';
+import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
+import { useCanAddRecordTableLookupColumns } from '@/object-record/record-table/hooks/useCanAddRecordTableLookupColumns';
+import { useDeleteRecordTableColumn } from '@/object-record/record-table/hooks/useDeleteRecordTableColumn';
+import { useMoveTableColumn } from '@/object-record/record-table/hooks/useMoveTableColumn';
 import { useOpenRecordFilterChipFromTableHeader } from '@/object-record/record-table/record-table-header/hooks/useOpenRecordFilterChipFromTableHeader';
-import { onToggleColumnSortComponentState } from '@/object-record/record-table/states/onToggleColumnSortComponentState';
-import { visibleTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/visibleTableColumnsComponentSelector';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { useToggleScrollWrapper } from '@/ui/utilities/scroll/hooks/useToggleScrollWrapper';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import styled from '@emotion/styled';
+import { useOpenEditColumnInSidePanel } from '@/side-panel/hooks/useOpenEditColumnInSidePanel';
+import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
 import { useLingui } from '@lingui/react/macro';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
 import {
   IconArrowLeft,
   IconArrowRight,
+  IconArrowsSort,
+  IconEdit,
   IconEyeOff,
   IconFilter,
-  IconSortDescending,
-} from 'twenty-ui/display';
-import { MenuItem } from 'twenty-ui/navigation';
-import { useTableColumns } from '../../hooks/useTableColumns';
-import { ColumnDefinition } from '../../types/ColumnDefinition';
+  IconTrash,
+} from 'twenty-ui/icon';
 
-export type RecordTableColumnHeadDropdownMenuProps = {
-  column: ColumnDefinition<FieldMetadata>;
+type RecordTableColumnHeadDropdownMenuProps = {
+  recordField: RecordField;
+  objectMetadataId: string;
 };
 
-const StyledDropdownMenuItemsContainer = styled(DropdownMenuItemsContainer)`
-  z-index: ${({ theme }) => theme.lastLayerZIndex};
-`;
-
 export const RecordTableColumnHeadDropdownMenu = ({
-  column,
+  recordField,
+  objectMetadataId,
 }: RecordTableColumnHeadDropdownMenuProps) => {
   const { t } = useLingui();
 
-  const { toggleScrollXWrapper, toggleScrollYWrapper } =
-    useToggleScrollWrapper();
+  const { visibleRecordFields } = useRecordTableContextOrThrow();
 
-  const visibleTableColumns = useRecoilComponentValueV2(
-    visibleTableColumnsComponentSelector,
+  const isLabelIdentifier = useAtomFamilySelectorValue(
+    isFieldMetadataItemLabelIdentifierSelector,
+    { fieldMetadataItemId: recordField.fieldMetadataItemId },
   );
 
-  const secondVisibleColumn = visibleTableColumns[1];
-  const canMove = column.isLabelIdentifier !== true;
+  const secondVisibleRecordField = visibleRecordFields[1];
+  const canMove = isLabelIdentifier !== true;
   const canMoveLeft =
-    column.fieldMetadataId !== secondVisibleColumn?.fieldMetadataId && canMove;
+    recordField.id !== secondVisibleRecordField?.id && canMove;
 
-  const lastVisibleColumn = visibleTableColumns[visibleTableColumns.length - 1];
-  const canMoveRight =
-    column.fieldMetadataId !== lastVisibleColumn?.fieldMetadataId && canMove;
+  const lastVisibleRecordField =
+    visibleRecordFields[visibleRecordFields.length - 1];
 
-  const { handleColumnVisibilityChange, handleMoveTableColumn } =
-    useTableColumns();
+  const canMoveRight = recordField.id !== lastVisibleRecordField?.id && canMove;
 
-  const { closeDropdown } = useDropdown(column.fieldMetadataId + '-header');
+  const { recordTableId } = useRecordTableContextOrThrow();
 
-  const closeDropdownAndToggleScroll = () => {
-    closeDropdown();
-    toggleScrollXWrapper(true);
-    toggleScrollYWrapper(false);
-  };
+  const { moveTableColumn } = useMoveTableColumn({
+    recordTableId,
+  });
+
+  const { changeRecordFieldVisibility } =
+    useChangeRecordFieldVisibility(recordTableId);
 
   const handleColumnMoveLeft = () => {
-    closeDropdownAndToggleScroll();
-    if (!canMoveLeft) return;
+    if (!canMoveLeft) {
+      return;
+    }
 
-    handleMoveTableColumn('left', column);
+    moveTableColumn('left', recordField.id);
   };
 
   const handleColumnMoveRight = () => {
-    closeDropdownAndToggleScroll();
+    if (!canMoveRight) {
+      return;
+    }
 
-    if (!canMoveRight) return;
-
-    handleMoveTableColumn('right', column);
+    moveTableColumn('right', recordField.id);
   };
 
-  const handleColumnVisibility = () => {
-    closeDropdownAndToggleScroll();
-    handleColumnVisibilityChange(column);
+  const handleColumnVisibility = async () => {
+    await changeRecordFieldVisibility({
+      fieldMetadataId: recordField.fieldMetadataItemId,
+      recordFieldId: recordField.id,
+      isVisible: false,
+    });
   };
 
-  const onToggleColumnSort = useRecoilComponentValueV2(
-    onToggleColumnSortComponentState,
-  );
+  const columnKind = useRecordFieldColumnKind(recordField.id);
+
+  const lookupTargetFieldMetadataItem =
+    columnKind.kind === 'lookup'
+      ? columnKind.lookupTarget.lookupTargetFieldMetadataItem
+      : undefined;
+
+  const handleToggleColumnSort = useHandleToggleColumnSort({
+    objectMetadataItemId: objectMetadataId,
+  });
 
   const handleSortClick = () => {
-    closeDropdownAndToggleScroll();
-
-    onToggleColumnSort?.(column.fieldMetadataId);
+    handleToggleColumnSort({
+      fieldMetadataId: recordField.fieldMetadataItemId,
+      relationTargetFieldMetadataId: lookupTargetFieldMetadataItem?.id,
+    });
   };
 
   const { openRecordFilterChipFromTableHeader } =
     useOpenRecordFilterChipFromTableHeader();
 
   const handleFilterClick = () => {
-    closeDropdownAndToggleScroll();
-
-    openRecordFilterChipFromTableHeader(column.fieldMetadataId);
+    openRecordFilterChipFromTableHeader({
+      fieldMetadataItemId: recordField.fieldMetadataItemId,
+      relationTargetFieldMetadataItem: lookupTargetFieldMetadataItem,
+    });
   };
 
-  const isSortable = column.isSortable === true;
-  const isFilterable = column.isFilterable === true;
+  const isSummaryColumn = columnKind.kind === 'summary';
+
+  const { isFilterable: isFieldFilterable, isSortable: isFieldSortable } =
+    useAtomFamilySelectorValue(
+      isFieldMetadataItemFilterableAndSortableSelector,
+      {
+        fieldMetadataItemId:
+          lookupTargetFieldMetadataItem?.id ?? recordField.fieldMetadataItemId,
+      },
+    );
+
+  const isFilterable = isFieldFilterable && !isSummaryColumn;
+  const isSortable = isFieldSortable && !isSummaryColumn;
+
+  const { canPersistChanges } = useCanPersistViewChanges();
+  const isCanonical = isCanonicalRecordField(recordField);
+
+  const canDeleteColumn = canPersistChanges && !isCanonical;
+  const canHide = isLabelIdentifier !== true && isCanonical;
+
+  const { deleteRecordTableColumn } = useDeleteRecordTableColumn(recordTableId);
+
+  const isScopedRelationColumn = 'scopedRelationAlias' in columnKind;
+  const canAddLookupColumns = useCanAddRecordTableLookupColumns();
+
+  const canEditColumn = canAddLookupColumns && isScopedRelationColumn;
+
+  const { openEditColumnInSidePanel } =
+    useOpenEditColumnInSidePanel(recordTableId);
+
+  const hasMoveOrHideActions = canMoveLeft || canMoveRight || canHide;
   const showSeparator =
-    (isFilterable || isSortable) && column.isLabelIdentifier !== true;
-  const canHide = column.isLabelIdentifier !== true;
+    (isFilterable || isSortable) && (hasMoveOrHideActions || canDeleteColumn);
+
+  const moveAndHideItems = (
+    <>
+      {canMoveLeft && (
+        <Dropdown.ActionItem
+          startIcon={<IconArrowLeft />}
+          onClick={handleColumnMoveLeft}
+          closeOnClick={false}
+        >{t`Move left`}</Dropdown.ActionItem>
+      )}
+      {canMoveRight && (
+        <Dropdown.ActionItem
+          startIcon={<IconArrowRight />}
+          onClick={handleColumnMoveRight}
+          closeOnClick={false}
+        >{t`Move right`}</Dropdown.ActionItem>
+      )}
+      {canHide && (
+        <Dropdown.ActionItem
+          startIcon={<IconEyeOff />}
+          onClick={handleColumnVisibility}
+        >{t`Hide`}</Dropdown.ActionItem>
+      )}
+    </>
+  );
+
+  const deleteColumnItem = canDeleteColumn && (
+    <Dropdown.ActionItem
+      startIcon={<IconTrash />}
+      onClick={() => deleteRecordTableColumn(recordField.id)}
+    >
+      {isScopedRelationColumn ? t`Delete summary column` : t`Delete column`}
+    </Dropdown.ActionItem>
+  );
+
+  if (isScopedRelationColumn) {
+    return (
+      <Dropdown.Section>
+        {canEditColumn && (
+          <Dropdown.ActionItem
+            startIcon={<IconEdit />}
+            onClick={() =>
+              openEditColumnInSidePanel({
+                fieldMetadataItemId: recordField.fieldMetadataItemId,
+                recordFieldId: recordField.id,
+              })
+            }
+          >{t`Edit summary column…`}</Dropdown.ActionItem>
+        )}
+        {deleteColumnItem}
+        {(canEditColumn || canDeleteColumn) && hasMoveOrHideActions && (
+          <Dropdown.Separator />
+        )}
+        {moveAndHideItems}
+      </Dropdown.Section>
+    );
+  }
 
   return (
-    <DropdownContent>
-      <StyledDropdownMenuItemsContainer>
-        {isFilterable && (
-          <MenuItem
-            LeftIcon={IconFilter}
-            onClick={handleFilterClick}
-            text={t`Filter`}
-          />
-        )}
-        {isSortable && (
-          <MenuItem
-            LeftIcon={IconSortDescending}
-            onClick={handleSortClick}
-            text={t`Sort`}
-          />
-        )}
-        {showSeparator && <DropdownMenuSeparator />}
-        {canMoveLeft && (
-          <MenuItem
-            LeftIcon={IconArrowLeft}
-            onClick={handleColumnMoveLeft}
-            text={t`Move left`}
-          />
-        )}
-        {canMoveRight && (
-          <MenuItem
-            LeftIcon={IconArrowRight}
-            onClick={handleColumnMoveRight}
-            text={t`Move right`}
-          />
-        )}
-        {canHide && (
-          <MenuItem
-            LeftIcon={IconEyeOff}
-            onClick={handleColumnVisibility}
-            text={t`Hide`}
-          />
-        )}
-      </StyledDropdownMenuItemsContainer>
-    </DropdownContent>
+    <Dropdown.Section>
+      {isFilterable && (
+        <Dropdown.ActionItem
+          startIcon={<IconFilter />}
+          onClick={handleFilterClick}
+        >{t`Filter`}</Dropdown.ActionItem>
+      )}
+      {isSortable && (
+        <Dropdown.ActionItem
+          startIcon={<IconArrowsSort />}
+          onClick={handleSortClick}
+        >{t`Sort`}</Dropdown.ActionItem>
+      )}
+      {showSeparator && <Dropdown.Separator />}
+      {moveAndHideItems}
+      {deleteColumnItem}
+    </Dropdown.Section>
   );
 };

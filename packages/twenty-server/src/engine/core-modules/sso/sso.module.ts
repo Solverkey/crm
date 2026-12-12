@@ -1,33 +1,26 @@
 /* @license Enterprise */
 
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { NestjsQueryTypeOrmModule } from '@ptc-org/nestjs-query-typeorm';
-
-import { AppToken } from 'src/engine/core-modules/app-token/app-token.entity';
 import { BillingModule } from 'src/engine/core-modules/billing/billing.module';
-import { DomainManagerModule } from 'src/engine/core-modules/domain-manager/domain-manager.module';
-import { FeatureFlag } from 'src/engine/core-modules/feature-flag/feature-flag.entity';
-import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
+import { EnterpriseModule } from 'src/engine/core-modules/enterprise/enterprise.module';
 import { GuardRedirectModule } from 'src/engine/core-modules/guard-redirect/guard-redirect.module';
-import { SSOService } from 'src/engine/core-modules/sso/services/sso.service';
-import { SSOResolver } from 'src/engine/core-modules/sso/sso.resolver';
-import { WorkspaceSSOIdentityProvider } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { PermissionsModule } from 'src/engine/metadata-modules/permissions/permissions.module';
+import { SecureHttpClientModule } from 'src/engine/core-modules/secure-http-client/secure-http-client.module';
+import { SsoService } from 'src/engine/core-modules/sso/services/sso.service';
+import { SsoResolver } from 'src/engine/core-modules/sso/sso.resolver';
+import { WorkspaceSsoIdentityProviderEntity } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
+import { PermissionsModule } from 'src/engine/permissions/permissions.module';
 @Module({
   imports: [
-    NestjsQueryTypeOrmModule.forFeature(
-      [WorkspaceSSOIdentityProvider, User, AppToken, FeatureFlag],
-      'core',
-    ),
+    TypeOrmModule.forFeature([WorkspaceSsoIdentityProviderEntity]),
     BillingModule,
-    DomainManagerModule,
+    EnterpriseModule,
     GuardRedirectModule,
     PermissionsModule,
-    FeatureFlagModule,
+    SecureHttpClientModule,
   ],
-  exports: [SSOService],
-  providers: [SSOService, SSOResolver],
+  exports: [SsoService],
+  providers: [SsoService, SsoResolver],
 })
-export class WorkspaceSSOModule {}
+export class WorkspaceSsoModule {}

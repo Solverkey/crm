@@ -1,47 +1,34 @@
-import { act } from 'react-dom/test-utils';
-import { renderHook } from '@testing-library/react';
-import { RecoilRoot, useSetRecoilState } from 'recoil';
+import { act, renderHook } from '@testing-library/react';
 
 import { useIsLogged } from '@/auth/hooks/useIsLogged';
-import { tokenPairState } from '@/auth/states/tokenPairState';
+import { isCookieAuthActiveState } from '@/auth/states/isCookieAuthActiveState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 
 const renderHooks = () => {
-  const { result } = renderHook(
-    () => {
-      const isLogged = useIsLogged();
-      const setTokenPair = useSetRecoilState(tokenPairState);
+  const { result } = renderHook(() => ({
+    isLogged: useIsLogged(),
+    setIsCookieAuthActive: useSetAtomState(isCookieAuthActiveState),
+  }));
 
-      return {
-        isLogged,
-        setTokenPair,
-      };
-    },
-    {
-      wrapper: RecoilRoot,
-    },
-  );
   return { result };
 };
 
 describe('useIsLogged', () => {
-  it('should return correct value', async () => {
+  it('should follow the cookie session', async () => {
     const { result } = renderHooks();
 
     expect(result.current.isLogged).toBe(false);
 
     await act(async () => {
-      result.current.setTokenPair({
-        accessToken: {
-          expiresAt: '',
-          token: 'testToken',
-        },
-        refreshToken: {
-          expiresAt: '',
-          token: 'testToken',
-        },
-      });
+      result.current.setIsCookieAuthActive(true);
     });
 
     expect(result.current.isLogged).toBe(true);
+
+    await act(async () => {
+      result.current.setIsCookieAuthActive(false);
+    });
+
+    expect(result.current.isLogged).toBe(false);
   });
 });

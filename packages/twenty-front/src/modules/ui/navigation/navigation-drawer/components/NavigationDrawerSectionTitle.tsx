@@ -1,45 +1,68 @@
-import { currentUserState } from '@/auth/states/currentUserState';
-import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
-import { useIsPrefetchLoading } from '@/prefetch/hooks/useIsPrefetchLoading';
-import { NavigationDrawerSectionTitleSkeletonLoader } from '@/ui/navigation/navigation-drawer/components/NavigationDrawerSectionTitleSkeletonLoader';
-import { isNavigationDrawerExpandedState } from '@/ui/navigation/states/isNavigationDrawerExpanded';
-import { useIsMobile } from '@/ui/utilities/responsive/hooks/useIsMobile';
-import styled from '@emotion/styled';
+import { useIsNavigationDrawerContentExpanded } from '@/ui/navigation/navigation-drawer/hooks/useIsNavigationDrawerContentExpanded';
+import { useIsMobile } from 'twenty-ui/utilities';
+import { styled } from '@linaria/react';
+import { motion } from 'framer-motion';
 import React from 'react';
-import { useRecoilValue } from 'recoil';
 import { isDefined } from 'twenty-shared/utils';
-import { Label } from 'twenty-ui/display';
+import { IconChevronRight } from 'twenty-ui/icon';
+import { Text } from 'twenty-ui/primitives/typography';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+
+const StyledDisplayLabel = styled(Text)`
+  .section-title-container:hover & {
+    color: ${themeCssVariables.font.color.secondary};
+  }
+`;
 
 const StyledTitle = styled.div`
   align-items: center;
-  border-radius: ${({ theme }) => theme.border.radius.sm};
+  border-radius: ${themeCssVariables.border.radius.md};
   display: flex;
-  height: ${({ theme }) => theme.spacing(5)};
-  padding-left: ${({ theme }) => theme.spacing(1)};
-  padding-right: ${({ theme }) => theme.spacing(0.5)};
-  padding-top: ${({ theme }) => theme.spacing(1)};
-  padding-bottom: ${({ theme }) => theme.spacing(1)};
+  height: ${themeCssVariables.spacing[7]};
   justify-content: space-between;
+  padding-bottom: ${themeCssVariables.spacing[1]};
+  padding-left: ${themeCssVariables.spacing[1]};
+  padding-right: ${themeCssVariables.spacing['0.5']};
+  padding-top: ${themeCssVariables.spacing[1]};
 
   &:hover {
+    background-color: ${themeCssVariables.background.transparent.light};
     cursor: pointer;
-    background-color: ${({ theme }) => theme.background.transparent.light};
   }
 `;
 
 const StyledLabelContainer = styled.div`
+  align-items: center;
+  display: flex;
   flex-grow: 1;
+  gap: ${themeCssVariables.spacing[1]};
 `;
+
+const StyledChevron = styled.div`
+  align-items: center;
+  display: flex;
+  opacity: 0;
+  transition: opacity calc(${themeCssVariables.animation.duration.fast} * 1s)
+    ease;
+  .section-title-container:hover & {
+    opacity: 1;
+  }
+`;
+
+const MotionIconChevronRight = motion.create(IconChevronRight);
 
 type StyledRightIconProps = {
   isMobile: boolean;
+  $alwaysVisible: boolean;
 };
 
 const StyledRightIcon = styled.div<StyledRightIconProps>`
   cursor: pointer;
-  opacity: ${({ isMobile }) => (isMobile ? 1 : 0)};
+  opacity: ${({ isMobile, $alwaysVisible }) =>
+    isMobile || $alwaysVisible ? 1 : 0};
 
-  .section-title-container:hover & {
+  .section-title-container:hover &,
+  &:has(:focus-visible) {
     opacity: 1;
   }
 `;
@@ -47,39 +70,57 @@ const StyledRightIcon = styled.div<StyledRightIconProps>`
 type NavigationDrawerSectionTitleProps = {
   onClick?: () => void;
   label: string;
+  labelAccessory?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  alwaysShowRightIcon?: boolean;
+  isOpen?: boolean;
 };
 
 export const NavigationDrawerSectionTitle = ({
   onClick,
   label,
+  labelAccessory,
   rightIcon,
+  alwaysShowRightIcon = false,
+  isOpen,
 }: NavigationDrawerSectionTitleProps) => {
+  const theme = useTheme();
   const isMobile = useIsMobile();
-  const isNavigationDrawerExpanded = useRecoilValue(
-    isNavigationDrawerExpandedState,
-  );
-  const isSettingsPage = useIsSettingsPage();
-  const currentUser = useRecoilValue(currentUserState);
-  const loading = useIsPrefetchLoading();
+  const isNavigationDrawerExpanded = useIsNavigationDrawerContentExpanded();
   const handleTitleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    if (isDefined(onClick) && (isNavigationDrawerExpanded || isSettingsPage)) {
+    if (isDefined(onClick) && isNavigationDrawerExpanded) {
       onClick();
     }
   };
 
-  if (loading && isDefined(currentUser)) {
-    return <NavigationDrawerSectionTitleSkeletonLoader />;
-  }
-
   return (
     <StyledTitle className="section-title-container">
       <StyledLabelContainer onClick={handleTitleClick}>
-        <Label>{label}</Label>
+        <StyledDisplayLabel size="xs" weight="semibold" color="tertiary">
+          {label}
+        </StyledDisplayLabel>
+        {labelAccessory}
+        {isOpen !== undefined && (
+          <StyledChevron>
+            <MotionIconChevronRight
+              initial={false}
+              animate={{ rotate: isOpen ? 90 : 0 }}
+              transition={{ duration: theme.animation.duration.normal }}
+              size="12px"
+              stroke={theme.icon.stroke.lg}
+              color={themeCssVariables.font.color.tertiary}
+            />
+          </StyledChevron>
+        )}
       </StyledLabelContainer>
-      {rightIcon && (
-        <StyledRightIcon isMobile={isMobile}>{rightIcon}</StyledRightIcon>
+      {isDefined(rightIcon) && (
+        <StyledRightIcon
+          isMobile={isMobile}
+          $alwaysVisible={alwaysShowRightIcon}
+        >
+          {rightIcon}
+        </StyledRightIcon>
       )}
     </StyledTitle>
   );

@@ -1,48 +1,49 @@
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm } from 'react-hook-form';
-import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { z } from 'zod';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
-import { useCreateApprovedAccessDomainMutation } from '~/generated/graphql';
-import { H2Title } from 'twenty-ui/display';
-import { Section } from 'twenty-ui/layout';
-import { TextInput } from '@/ui/input/components/TextInput';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { SETTINGS_MEMBERS_PAGE } from '@/settings/members/constants/SettingsMembersPage';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { useMutation } from '@apollo/client/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { Controller, useForm } from 'react-hook-form';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
+import { Section } from 'twenty-ui/components/layout';
+import { z } from 'zod';
+import { CreateApprovedAccessDomainDocument } from '~/generated-metadata/graphql';
+import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 
 export const SettingsSecurityApprovedAccessDomain = () => {
   const navigate = useNavigateSettings();
 
   const { t } = useLingui();
 
-  const { enqueueSnackBar } = useSnackBar();
+  const { enqueueToast } = useToast();
 
-  const [createApprovedAccessDomain] = useCreateApprovedAccessDomainMutation();
+  const [createApprovedAccessDomain] = useMutation(
+    CreateApprovedAccessDomainDocument,
+  );
 
   const form = useForm<{ domain: string; email: string }>({
     mode: 'onSubmit',
     resolver: zodResolver(
-      z
-        .object({
-          domain: z
-            .string()
-            .regex(
-              /^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])\.)*([A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.[a-zA-Z]{2,}$/,
-              {
-                message: t`Domains have to be smaller than 256 characters, cannot contain spaces and cannot contain any special characters.`,
-              },
-            )
-            .max(256),
-          email: z.string().min(1, {
-            message: t`Email cannot be empty`,
-          }),
-        })
-        .strict(),
+      z.strictObject({
+        domain: z
+          .string()
+          .regex(
+            /^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])\.)*([A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.[a-zA-Z]{2,}$/,
+            {
+              message: t`Domains have to be smaller than 256 characters, cannot contain spaces and cannot contain any special characters.`,
+            },
+          )
+          .max(256),
+        email: z.string().min(1, {
+          message: t`Email cannot be empty`,
+        }),
+      }),
     ),
     defaultValues: {
       email: '',
@@ -62,49 +63,46 @@ export const SettingsSecurityApprovedAccessDomain = () => {
           },
         },
         onCompleted: () => {
-          enqueueSnackBar(t`Domain added successfully.`, {
-            variant: SnackBarVariant.Success,
+          enqueueToast({
+            status: 'success',
+            children: t`Please check your email for a verification link.`,
           });
-          navigate(SettingsPath.Security);
+          navigate(SettingsPath.WorkspaceMembersPage);
         },
         onError: (error) => {
-          enqueueSnackBar((error as Error).message, {
-            variant: SnackBarVariant.Error,
-          });
+          enqueueToast(getToastOptionsFromError({ error }));
         },
       });
     } catch (error) {
-      enqueueSnackBar((error as Error).message, {
-        variant: SnackBarVariant.Error,
-      });
+      enqueueToast(getToastOptionsFromError({ error }));
     }
   };
 
   return (
     <form onSubmit={form.handleSubmit(handleSave)}>
-      <SubMenuTopBarContainer
-        title="New Approved Access Domain"
+      <SettingsPageLayout
+        title={t`New Approved Access Domain`}
         actionButton={
           <SaveAndCancelButtons
-            onCancel={() => navigate(SettingsPath.Security)}
+            onCancel={() => navigate(SettingsPath.WorkspaceMembersPage)}
             isSaveDisabled={form.formState.isSubmitting}
           />
         }
         links={[
           {
             children: <Trans>Workspace</Trans>,
-            href: getSettingsPath(SettingsPath.Workspace),
+            href: getSettingsPath(SettingsPath.General),
           },
           {
-            children: <Trans>Security</Trans>,
-            href: getSettingsPath(SettingsPath.Security),
+            children: t(SETTINGS_MEMBERS_PAGE.label),
+            href: getSettingsPath(SettingsPath.WorkspaceMembersPage),
           },
           { children: <Trans>New Approved Access Domain</Trans> },
         ]}
       >
         <SettingsPageContainer>
-          <Section>
-            <H2Title
+          <Section.Root>
+            <Section.Header
               title={t`Domain`}
               description={t`The name of your Domain`}
             />
@@ -115,7 +113,8 @@ export const SettingsSecurityApprovedAccessDomain = () => {
                 field: { onChange, value },
                 fieldState: { error },
               }) => (
-                <TextInput
+                <SettingsTextInput
+                  instanceId="approved-access-domain"
                   autoFocus
                   autoComplete="off"
                   value={value}
@@ -126,11 +125,11 @@ export const SettingsSecurityApprovedAccessDomain = () => {
                 />
               )}
             />
-          </Section>
-          <Section>
-            <H2Title
+          </Section.Root>
+          <Section.Root>
+            <Section.Header
               title={t`Email verification`}
-              description={t`We will send your a link to verify domain ownership`}
+              description={t`We will send you a link to verify domain ownership`}
             />
             <Controller
               name="email"
@@ -139,7 +138,8 @@ export const SettingsSecurityApprovedAccessDomain = () => {
                 field: { onChange, value },
                 fieldState: { error },
               }) => (
-                <TextInput
+                <SettingsTextInput
+                  instanceId="approved-access-domain-email"
                   autoComplete="off"
                   value={value.split('@')[0]}
                   onChange={onChange}
@@ -149,9 +149,9 @@ export const SettingsSecurityApprovedAccessDomain = () => {
                 />
               )}
             />
-          </Section>
+          </Section.Root>
         </SettingsPageContainer>
-      </SubMenuTopBarContainer>
+      </SettingsPageLayout>
     </form>
   );
 };

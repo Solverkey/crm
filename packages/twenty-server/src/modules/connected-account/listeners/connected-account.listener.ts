@@ -1,48 +1,55 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 
-import { OnDatabaseBatchEvent } from 'src/engine/api/graphql/graphql-query-runner/decorators/on-database-batch-event.decorator';
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { ObjectRecordDeleteEvent } from 'src/engine/core-modules/event-emitter/types/object-record-delete.event';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventBatch } from 'src/engine/workspace-event-emitter/types/workspace-event.type';
+import { isDefined } from 'twenty-shared/utils';
+import { type Repository } from 'typeorm';
+
+import { OnCustomBatchEvent } from 'src/engine/workspace-event-emitter/decorators/on-custom-batch-event.decorator';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { CONNECTED_ACCOUNT_DELETED_EVENT } from 'src/engine/metadata-modules/connected-account/constants/connected-account-deleted.constant';
+import { type ConnectedAccountDeletedEvent } from 'src/engine/metadata-modules/connected-account/types/connected-account-deleted.type';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { CustomWorkspaceEventBatch } from 'src/engine/workspace-event-emitter/types/custom-workspace-batch-event.type';
 import { AccountsToReconnectService } from 'src/modules/connected-account/services/accounts-to-reconnect.service';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
-import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 
 @Injectable()
 export class ConnectedAccountListener {
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
     private readonly accountsToReconnectService: AccountsToReconnectService,
+    @InjectRepository(UserWorkspaceEntity)
+    private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
   ) {}
 
-  @OnDatabaseBatchEvent('connectedAccount', DatabaseEventAction.DESTROYED)
-  async handleDestroyedEvent(
-    payload: WorkspaceEventBatch<
-      ObjectRecordDeleteEvent<ConnectedAccountWorkspaceEntity>
-    >,
+  @OnCustomBatchEvent(CONNECTED_ACCOUNT_DELETED_EVENT)
+  async handleDeletedEvent(
+    batchEvent: CustomWorkspaceEventBatch<ConnectedAccountDeletedEvent>,
   ) {
-    for (const eventPayload of payload.events) {
-      const workspaceMemberId = eventPayload.properties.before.accountOwnerId;
-      const workspaceId = payload.workspaceId;
-      const workspaceMemberRepository =
-        await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-          workspaceId,
-          'workspaceMember',
-        );
-      const workspaceMember = await workspaceMemberRepository.findOneOrFail({
-        where: { id: workspaceMemberId },
-      });
+    const { workspaceId } = batchEvent;
 
-      const userId = workspaceMember.userId;
-
-      const connectedAccountId = eventPayload.properties.before.id;
-
-      await this.accountsToReconnectService.removeAccountToReconnect(
-        userId,
-        workspaceId,
-        connectedAccountId,
-      );
+    if (!isDefined(workspaceId)) {
+      return;
     }
+
+    const authContext = buildSystemAuthContext(workspaceId);
+
+    await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      for (const event of batchEvent.events) {
+        const userWorkspace = await this.userWorkspaceRepository.findOne({
+          where: { id: event.userWorkspaceId },
+        });
+
+        if (!userWorkspace) {
+          continue;
+        }
+
+        await this.accountsToReconnectService.removeAccountToReconnect(
+          userWorkspace.userId,
+          workspaceId,
+          event.connectedAccountId,
+        );
+      }
+    }, authContext);
   }
 }

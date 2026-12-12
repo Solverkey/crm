@@ -1,32 +1,19 @@
-import { GraphQLFieldResolver } from 'graphql';
+import {
+  type ObjectRecord,
+  type OrderByWithGroupBy,
+} from 'twenty-shared/types';
 
 import {
-  ObjectRecord,
-  ObjectRecordFilter,
-  ObjectRecordOrderBy,
+  type ObjectRecordFilter,
+  type ObjectRecordGroupBy,
+  type ObjectRecordOrderBy,
 } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
 
-import { workspaceResolverBuilderMethodNames } from 'src/engine/api/graphql/workspace-resolver-builder/factories/factories';
+import { type ShareWithInput } from 'src/engine/permissions/record-share/types/share-with-input.type';
+import { RESOLVER_METHOD_NAMES } from 'src/engine/api/graphql/workspace-resolver-builder/constants/resolver-method-names';
+import { type workspaceResolverBuilderMethodNames } from 'src/engine/api/graphql/workspace-resolver-builder/constants/workspace-resolver-builder-method-names';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Resolver<Args = any> = GraphQLFieldResolver<any, any, Args>;
-
-export enum ResolverArgsType {
-  FindMany = 'FindMany',
-  FindOne = 'FindOne',
-  FindDuplicates = 'FindDuplicates',
-  CreateOne = 'CreateOne',
-  CreateMany = 'CreateMany',
-  UpdateOne = 'UpdateOne',
-  UpdateMany = 'UpdateMany',
-  DeleteOne = 'DeleteOne',
-  DeleteMany = 'DeleteMany',
-  RestoreMany = 'RestoreMany',
-  DestroyMany = 'DestroyMany',
-  DestroyOne = 'DestroyOne',
-}
+export const ResolverArgsType = RESOLVER_METHOD_NAMES;
 
 export interface FindManyResolverArgs<
   Filter extends ObjectRecordFilter = ObjectRecordFilter,
@@ -38,6 +25,8 @@ export interface FindManyResolverArgs<
   after?: string;
   filter?: Filter;
   orderBy?: OrderBy;
+  offset?: number;
+  viewId?: string;
 }
 
 export interface FindOneResolverArgs<Filter = ObjectRecordFilter> {
@@ -56,6 +45,7 @@ export interface CreateOneResolverArgs<
 > {
   data: Data;
   upsert?: boolean;
+  shareWith?: ShareWithInput[];
 }
 
 export interface CreateManyResolverArgs<
@@ -63,6 +53,17 @@ export interface CreateManyResolverArgs<
 > {
   data: Data[];
   upsert?: boolean;
+  shareWith?: ShareWithInput[];
+}
+
+export interface GroupByResolverArgs<Filter = ObjectRecordFilter> {
+  filter?: Filter;
+  groupBy: ObjectRecordGroupBy;
+  viewId?: string;
+  orderBy?: OrderByWithGroupBy;
+  orderByForRecords?: ObjectRecordOrderBy;
+  offsetForRecords?: number;
+  limit?: number;
 }
 
 export interface UpdateOneResolverArgs<
@@ -74,7 +75,7 @@ export interface UpdateOneResolverArgs<
 
 export interface UpdateManyResolverArgs<
   Data extends Partial<ObjectRecord> = Partial<ObjectRecord>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   Filter = any,
 > {
   filter: Filter;
@@ -85,7 +86,7 @@ export interface DeleteOneResolverArgs {
   id: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export interface DeleteManyResolverArgs<Filter = any> {
   filter: Filter;
 }
@@ -94,16 +95,22 @@ export interface RestoreOneResolverArgs {
   id: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export interface RestoreManyResolverArgs<Filter = any> {
   filter: Filter;
+}
+
+export interface MergeManyResolverArgs {
+  ids: string[];
+  conflictPriorityIndex: number;
+  dryRun?: boolean;
 }
 
 export interface DestroyOneResolverArgs {
   id: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export interface DestroyManyResolverArgs<Filter = any> {
   filter: Filter;
 }
@@ -118,20 +125,17 @@ export type WorkspaceResolverBuilderMethodNames =
   | WorkspaceResolverBuilderQueryMethodNames
   | WorkspaceResolverBuilderMutationMethodNames;
 
-export interface WorkspaceResolverBuilderMethods {
-  readonly queries: readonly WorkspaceResolverBuilderQueryMethodNames[];
-  readonly mutations: readonly WorkspaceResolverBuilderMutationMethodNames[];
-}
-
 export type ResolverArgs =
   | CreateManyResolverArgs
   | CreateOneResolverArgs
+  | GroupByResolverArgs
   | DeleteManyResolverArgs
   | DeleteOneResolverArgs
   | DestroyManyResolverArgs
   | FindDuplicatesResolverArgs
   | FindManyResolverArgs
   | FindOneResolverArgs
+  | MergeManyResolverArgs
   | RestoreManyResolverArgs
   | RestoreOneResolverArgs
   | UpdateManyResolverArgs

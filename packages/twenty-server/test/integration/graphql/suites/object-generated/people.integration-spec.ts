@@ -11,8 +11,13 @@ describe('peopleResolver (e2e)', () => {
             edges {
               node {
                 jobTitle
-                city
                 avatarUrl
+                avatarFile {
+                  fileId
+                  label
+                  extension
+                  url
+                }
                 position
                 searchVector
                 id
@@ -32,7 +37,7 @@ describe('peopleResolver (e2e)', () => {
 
     return client
       .post('/graphql')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .send(queryData)
       .expect(200)
       .expect((res) => {
@@ -51,8 +56,8 @@ describe('peopleResolver (e2e)', () => {
           const people = edges[0].node;
 
           expect(people).toHaveProperty('jobTitle');
-          expect(people).toHaveProperty('city');
           expect(people).toHaveProperty('avatarUrl');
+          expect(people).toHaveProperty('avatarFile');
           expect(people).toHaveProperty('position');
           expect(people).toHaveProperty('searchVector');
           expect(people).toHaveProperty('id');

@@ -1,18 +1,30 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
 import { ActivityRow } from '@/activities/components/ActivityRow';
 import { EmailThreadNotShared } from '@/activities/emails/components/EmailThreadNotShared';
-import { useOpenEmailThreadInCommandMenu } from '@/command-menu/hooks/useOpenEmailThreadInCommandMenu';
-import { Avatar } from 'twenty-ui/display';
-import { GRAY_SCALE } from 'twenty-ui/theme';
-import { MessageChannelVisibility, TimelineThread } from '~/generated/graphql';
+import { MessageChannelLogo } from '@/activities/emails/components/MessageChannelLogo';
+import { getEmailParticipantAvatarColorSeed } from '@/activities/emails/utils/getEmailParticipantAvatarColorSeed';
+import { getTimelineThreadLabel } from '@/activities/emails/utils/getTimelineThreadLabel';
+import { getVisibleTimelineThreadSubject } from '@/activities/emails/utils/getVisibleTimelineThreadSubject';
+import { isChatTimelineThreadChannel } from '@/activities/emails/utils/isChatTimelineThreadChannel';
+import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { Avatar, Tag } from 'twenty-ui/primitives/data-display';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import {
+  MessageChannelVisibility,
+  type TimelineThread,
+} from '~/generated/graphql';
 import { formatToHumanReadableDate } from '~/utils/date-utils';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledHeading = styled.div<{ unread: boolean }>`
   display: flex;
+  max-width: 20%;
   overflow: hidden;
   width: fit-content;
-  max-width: 20%;
 `;
 
 const StyledParticipantsContainer = styled.div`
@@ -20,61 +32,80 @@ const StyledParticipantsContainer = styled.div`
   display: flex;
 `;
 
-const StyledAvatar = styled(Avatar)`
-  margin-left: ${({ theme }) => theme.spacing(-1)};
+const StyledAvatarWrapper = styled.div`
+  margin-left: calc(-1 * ${themeCssVariables.spacing[1]});
 `;
 
 const StyledSenderNames = styled.span`
   display: flex;
-  margin: ${({ theme }) => theme.spacing(0, 1)};
+  margin: ${themeCssVariables.spacing[0]} ${themeCssVariables.spacing[1]};
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 `;
 
 const StyledThreadCount = styled.span`
-  color: ${({ theme }) => theme.font.color.tertiary};
+  color: ${themeCssVariables.font.color.tertiary};
 `;
 
 const StyledSubjectAndBody = styled.div`
   align-items: center;
   display: flex;
   flex: 1;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
   overflow: hidden;
 `;
 
 const StyledSubject = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-  white-space: nowrap;
+  color: ${themeCssVariables.font.color.primary};
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const StyledBody = styled.span`
-  color: ${({ theme }) => theme.font.color.tertiary};
+  color: ${themeCssVariables.font.color.tertiary};
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
 `;
 
 const StyledReceivedAt = styled.div`
-  font-size: ${({ theme }) => theme.font.size.sm};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
-  padding: ${({ theme }) => theme.spacing(0, 1)};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.regular};
+  padding: ${themeCssVariables.spacing[0]} ${themeCssVariables.spacing[1]};
+`;
+
+const StyledChannelLogo = styled.div`
+  display: flex;
+  flex-shrink: 0;
 `;
 
 type EmailThreadPreviewProps = {
   thread: TimelineThread;
+  divider?: boolean;
 };
 
-export const EmailThreadPreview = ({ thread }: EmailThreadPreviewProps) => {
-  const { openEmailThreadInCommandMenu } = useOpenEmailThreadInCommandMenu();
+type LastAvatar = {
+  displayedName: string | undefined;
+  avatarUrl: string | undefined;
+  isCountIcon: boolean;
+  placeholderColorSeed: string | undefined;
+};
+
+export const EmailThreadPreview = ({
+  thread,
+  divider = false,
+}: EmailThreadPreviewProps) => {
+  const { t } = useLingui();
+  const theme = useTheme();
+  const { openRecordInSidePanel } = useOpenRecordInSidePanel();
 
   const visibility = thread.visibility;
+  const isChatThread = isChatTimelineThreadChannel(thread.channel);
 
-  const senderNames =
+  const participantNames =
     thread.firstParticipant.displayName +
     (thread?.lastTwoParticipants?.[0]?.displayName
       ? `, ${thread.lastTwoParticipants?.[0]?.displayName}`
@@ -83,78 +114,126 @@ export const EmailThreadPreview = ({ thread }: EmailThreadPreviewProps) => {
       ? `, ${thread.lastTwoParticipants?.[1]?.displayName}`
       : '');
 
-  const [finalDisplayedName, finalAvatarUrl, isCountIcon] =
+  const conversationName = isChatThread
+    ? getVisibleTimelineThreadSubject(thread)
+    : undefined;
+  const senderNames = conversationName ?? participantNames;
+
+  const lastParticipant = thread?.lastTwoParticipants?.[1];
+
+  const {
+    displayedName,
+    avatarUrl,
+    isCountIcon,
+    placeholderColorSeed,
+  }: LastAvatar =
     thread.participantCount > 3
-      ? [`${thread.participantCount}`, '', true]
-      : [
-          thread?.lastTwoParticipants?.[1]?.displayName,
-          thread?.lastTwoParticipants?.[1]?.avatarUrl,
-          false,
-        ];
+      ? {
+          displayedName: `${thread.participantCount}`,
+          avatarUrl: '',
+          isCountIcon: true,
+          placeholderColorSeed: undefined,
+        }
+      : {
+          displayedName: lastParticipant?.displayName,
+          avatarUrl: lastParticipant?.avatarUrl,
+          isCountIcon: false,
+          placeholderColorSeed: isDefined(lastParticipant)
+            ? getEmailParticipantAvatarColorSeed(lastParticipant)
+            : undefined,
+        };
 
   const handleThreadClick = () => {
     const canOpen =
       thread.visibility === MessageChannelVisibility.SHARE_EVERYTHING;
 
     if (canOpen) {
-      openEmailThreadInCommandMenu(thread.id);
+      openRecordInSidePanel({
+        recordId: thread.id,
+        objectNameSingular: StandardObjectNameSingular.MessageThread,
+      });
     }
   };
 
   const isDisabled = visibility !== MessageChannelVisibility.SHARE_EVERYTHING;
+  const label = getTimelineThreadLabel(thread);
+  const draftTag = thread.lastMessageIsDraft ? (
+    <Tag color="orange">{t`Draft`}</Tag>
+  ) : null;
 
   return (
-    <ActivityRow onClick={handleThreadClick} disabled={isDisabled}>
+    <ActivityRow
+      onClick={handleThreadClick}
+      disabled={isDisabled}
+      divider={divider}
+      label={label}
+    >
       <StyledHeading unread={!thread.read}>
         <StyledParticipantsContainer>
           <Avatar
-            avatarUrl={thread?.firstParticipant?.avatarUrl}
-            placeholder={thread.firstParticipant.displayName}
-            placeholderColorSeed={
-              thread.firstParticipant.workspaceMemberId ||
-              thread.firstParticipant.personId
-            }
-            type="rounded"
+            src={getAbsoluteImageUrl(thread?.firstParticipant?.avatarUrl)}
+            name={thread.firstParticipant.displayName}
+            colorSeed={getEmailParticipantAvatarColorSeed(
+              thread.firstParticipant,
+            )}
+            shape="circle"
           />
-          {thread?.lastTwoParticipants?.[0] && (
-            <StyledAvatar
-              avatarUrl={thread.lastTwoParticipants[0].avatarUrl}
-              placeholder={thread.lastTwoParticipants[0].displayName}
-              placeholderColorSeed={
-                thread.lastTwoParticipants[0].workspaceMemberId ||
-                thread.lastTwoParticipants[0].personId
-              }
-              type="rounded"
-            />
+          {isDefined(thread?.lastTwoParticipants?.[0]) && (
+            <StyledAvatarWrapper>
+              <Avatar
+                src={getAbsoluteImageUrl(
+                  thread.lastTwoParticipants[0].avatarUrl,
+                )}
+                name={thread.lastTwoParticipants[0].displayName}
+                colorSeed={getEmailParticipantAvatarColorSeed(
+                  thread.lastTwoParticipants[0],
+                )}
+                shape="circle"
+              />
+            </StyledAvatarWrapper>
           )}
-          {finalDisplayedName && (
-            <StyledAvatar
-              avatarUrl={finalAvatarUrl}
-              placeholder={finalDisplayedName}
-              type="rounded"
-              color={isCountIcon ? GRAY_SCALE.gray50 : undefined}
-              backgroundColor={isCountIcon ? GRAY_SCALE.gray10 : undefined}
-            />
+          {displayedName && (
+            <StyledAvatarWrapper>
+              <Avatar
+                src={getAbsoluteImageUrl(avatarUrl)}
+                name={displayedName}
+                colorSeed={placeholderColorSeed}
+                shape="circle"
+                color={isCountIcon ? theme.grayScale.gray11 : undefined}
+                backgroundColor={
+                  isCountIcon ? theme.grayScale.gray2 : undefined
+                }
+              />
+            </StyledAvatarWrapper>
           )}
         </StyledParticipantsContainer>
 
         <StyledSenderNames>{senderNames}</StyledSenderNames>
-        <StyledThreadCount>{thread.numberOfMessagesInThread}</StyledThreadCount>
+        {!isChatThread && (
+          <StyledThreadCount>
+            {thread.numberOfMessagesInThread}
+          </StyledThreadCount>
+        )}
       </StyledHeading>
 
       <StyledSubjectAndBody>
         {visibility === MessageChannelVisibility.METADATA && (
-          <EmailThreadNotShared visibility={visibility} />
+          <>
+            {draftTag}
+            <EmailThreadNotShared visibility={visibility} />
+          </>
         )}
         {visibility === MessageChannelVisibility.SUBJECT && (
           <>
-            <StyledSubject>{thread.subject}</StyledSubject>
+            {draftTag}
+            {!isChatThread && <StyledSubject>{thread.subject}</StyledSubject>}
             <EmailThreadNotShared visibility={visibility} />
           </>
         )}
         {visibility === MessageChannelVisibility.SHARE_EVERYTHING && (
           <>
-            <StyledSubject>{thread.subject}</StyledSubject>
+            {draftTag}
+            {!isChatThread && <StyledSubject>{thread.subject}</StyledSubject>}
             <StyledBody>{thread.lastMessageBody}</StyledBody>
           </>
         )}
@@ -162,6 +241,9 @@ export const EmailThreadPreview = ({ thread }: EmailThreadPreviewProps) => {
       <StyledReceivedAt>
         {formatToHumanReadableDate(thread.lastMessageReceivedAt)}
       </StyledReceivedAt>
+      <StyledChannelLogo>
+        <MessageChannelLogo channel={thread.channel} />
+      </StyledChannelLogo>
     </ActivityRow>
   );
 };

@@ -1,51 +1,117 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { SettingsObjectFieldTable } from '~/pages/settings/data-model/SettingsObjectFieldTable';
+import { NavigationButton } from '@/ui/input/components/NavigationButton';
 
-import styled from '@emotion/styled';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { isDDLLockedState } from '@/client-config/states/isDDLLockedState';
+import { isObjectMetadataReadOnly } from '@/object-record/read-only/utils/isObjectMetadataReadOnly';
+import { SettingsSectionAnchor } from '@/settings/components/SettingsSectionAnchor';
+import { SettingsObjectRelationsTable } from '@/settings/data-model/object-details/components/SettingsObjectRelationsTable';
+import { SETTINGS_OBJECT_DETAIL_PAGE_TABS } from '@/settings/data-model/object-details/constants/SettingsObjectDetailPageTabs';
+import { SETTINGS_OBJECT_DETAIL_SECTION_IDS } from '@/settings/data-model/object-details/constants/SettingsObjectDetailSectionIds';
+import { SETTINGS_OBJECT_DETAIL_TABS } from '@/settings/data-model/object-details/constants/SettingsObjectDetailTabs';
+import { getSettingsObjectDetailVisibility } from '@/settings/data-model/object-details/utils/getSettingsObjectDetailVisibility';
+import { styled } from '@linaria/react';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useLingui } from '@lingui/react/macro';
-import { Button } from 'twenty-ui/input';
-import { H2Title, IconPlus } from 'twenty-ui/display';
-import { Section } from 'twenty-ui/layout';
-import { UndecoratedLink } from 'twenty-ui/navigation';
+import { FieldMetadataType, SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { Section } from 'twenty-ui/components/layout';
+import { IconPlus } from 'twenty-ui/icon';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { SettingsObjectFieldTable } from '@/settings/data-model/object-details/components/SettingsObjectFieldTable';
 
-const StyledDiv = styled.div`
+const StyledButtonContainer = styled.div`
   display: flex;
   justify-content: flex-end;
-  padding-top: ${({ theme }) => theme.spacing(2)};
+  padding-top: ${themeCssVariables.spacing[2]};
 `;
 
+const StyledContentContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[8]};
+`;
+
+const FIELDS_TAB =
+  SETTINGS_OBJECT_DETAIL_PAGE_TABS[SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.FIELDS];
+
 type ObjectFieldsProps = {
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
 };
 
 export const ObjectFields = ({ objectMetadataItem }: ObjectFieldsProps) => {
-  const shouldDisplayAddFieldButton = !objectMetadataItem.isRemote;
-
   const { t } = useLingui();
+  const isDDLLocked = useAtomStateValue(isDDLLockedState);
+
+  const readonly =
+    isObjectMetadataReadOnly({
+      objectMetadataItem,
+    }) || isDDLLocked;
+
   const objectLabelSingular = objectMetadataItem.labelSingular;
 
+  const { isRelationsSectionShown } = getSettingsObjectDetailVisibility({
+    objectMetadataItem,
+    isReadOnly: readonly,
+  });
+
   return (
-    <Section>
-      <H2Title
-        title={t`Fields`}
-        description={t`Customise the fields available in the ${objectLabelSingular} views.`}
-      />
-      <SettingsObjectFieldTable
-        objectMetadataItem={objectMetadataItem}
-        mode="view"
-      />
-      {shouldDisplayAddFieldButton && (
-        <StyledDiv>
-          <UndecoratedLink to={'./new-field/select'}>
-            <Button
-              Icon={IconPlus}
-              title={t`Add Field`}
-              size="small"
-              variant="secondary"
+    <StyledContentContainer>
+      {isRelationsSectionShown && (
+        <SettingsSectionAnchor
+          sectionId={SETTINGS_OBJECT_DETAIL_SECTION_IDS.RELATIONS}
+        >
+          <Section.Root>
+            <Section.Header
+              title={t(
+                FIELDS_TAB.sections[
+                  SETTINGS_OBJECT_DETAIL_SECTION_IDS.RELATIONS
+                ].label,
+              )}
+              description={t`Relation between this object and other objects`}
             />
-          </UndecoratedLink>
-        </StyledDiv>
+            <SettingsObjectRelationsTable
+              objectMetadataItem={objectMetadataItem}
+            />
+            <StyledButtonContainer>
+              {!readonly && (
+                <NavigationButton
+                  to={getSettingsPath(
+                    SettingsPath.ObjectNewFieldConfigure,
+                    { objectNamePlural: objectMetadataItem.namePlural },
+                    { fieldType: FieldMetadataType.MORPH_RELATION },
+                  )}
+                  startIcon={<IconPlus />}
+                  size="sm"
+                  variant="outline"
+                >{t`Add relation`}</NavigationButton>
+              )}
+            </StyledButtonContainer>
+          </Section.Root>
+        </SettingsSectionAnchor>
       )}
-    </Section>
+      <Section.Root>
+        <Section.Header
+          title={t`Fields`}
+          description={t`Customise the fields available in the ${objectLabelSingular} views and their display order in the ${objectLabelSingular} detail view and menus.`}
+        />
+        <SettingsObjectFieldTable
+          objectMetadataItem={objectMetadataItem}
+          mode="view"
+          excludeRelations
+        />
+        <StyledButtonContainer>
+          {!readonly && (
+            <NavigationButton
+              to={getSettingsPath(SettingsPath.ObjectNewFieldSelect, {
+                objectNamePlural: objectMetadataItem.namePlural,
+              })}
+              startIcon={<IconPlus />}
+              size="sm"
+              variant="outline"
+            >{t`Add Field`}</NavigationButton>
+          )}
+        </StyledButtonContainer>
+      </Section.Root>
+    </StyledContentContainer>
   );
 };

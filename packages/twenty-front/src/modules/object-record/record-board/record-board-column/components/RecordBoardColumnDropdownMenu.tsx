@@ -1,65 +1,25 @@
-import styled from '@emotion/styled';
-import { useCallback, useRef } from 'react';
-
 import { useRecordGroupActions } from '@/object-record/record-group/hooks/useRecordGroupActions';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { OverlayContainer } from '@/ui/layout/overlay/components/OverlayContainer';
-import { useListenClickOutside } from '@/ui/utilities/pointer-event/hooks/useListenClickOutside';
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
 import { ViewType } from '@/views/types/ViewType';
-import { MenuItem } from 'twenty-ui/navigation';
+import { Dropdown } from 'twenty-ui/components/navigation';
 
-const StyledMenuContainer = styled.div`
-  position: absolute;
-  top: ${({ theme }) => theme.spacing(10)};
-  width: 200px;
-  z-index: 1;
-`;
-
-type RecordBoardColumnDropdownMenuProps = {
-  onClose: () => void;
-  onDelete?: (id: string) => void;
-  stageId: string;
-};
-
-export const RecordBoardColumnDropdownMenu = ({
-  onClose,
-}: RecordBoardColumnDropdownMenuProps) => {
-  const boardColumnMenuRef = useRef<HTMLDivElement>(null);
-
+export const RecordBoardColumnDropdownMenu = () => {
   const recordGroupActions = useRecordGroupActions({
-    viewType: ViewType.Kanban,
-  });
-
-  const closeMenu = useCallback(() => {
-    onClose();
-  }, [onClose]);
-
-  useListenClickOutside({
-    refs: [boardColumnMenuRef],
-    callback: closeMenu,
-    listenerId: 'record-board-column-dropdown-menu',
+    viewType: ViewType.KANBAN,
   });
 
   return (
-    <StyledMenuContainer ref={boardColumnMenuRef}>
-      <OverlayContainer>
-        <DropdownContent selectDisabled>
-          <DropdownMenuItemsContainer>
-            {recordGroupActions.map((action) => (
-              <MenuItem
-                key={action.id}
-                onClick={() => {
-                  action.callback();
-                  closeMenu();
-                }}
-                LeftIcon={action.icon}
-                text={action.label}
-              />
-            ))}
-          </DropdownMenuItemsContainer>
-        </DropdownContent>
-      </OverlayContainer>
-    </StyledMenuContainer>
+    <Dropdown.Section>
+      {recordGroupActions.map((action) => (
+        <Dropdown.ActionItem
+          key={action.id}
+          onClick={action.callback}
+          closeOnClick={action.closeOnClick}
+          startIcon={<SelectOptionIcon Icon={action.icon} />}
+        >
+          {action.label}
+        </Dropdown.ActionItem>
+      ))}
+    </Dropdown.Section>
   );
 };

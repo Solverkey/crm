@@ -1,131 +1,121 @@
-import { Key } from 'ts-key-enum';
-
+import { useDebouncedSetAndPersistViewName } from '@/object-record/object-options-dropdown/hooks/useDebouncedSetAndPersistViewName';
+import { useObjectOptionsDropdown } from '@/object-record/object-options-dropdown/hooks/useObjectOptionsDropdown';
 import { useUpdateObjectViewOptions } from '@/object-record/object-options-dropdown/hooks/useUpdateObjectViewOptions';
 import { IconPicker } from '@/ui/input/components/IconPicker';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
+import { TextInput } from '@/ui/input/components/TextInput';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { View } from '@/views/types/View';
-import { ViewsHotkeyScope } from '@/views/types/ViewsHotkeyScope';
-import { useUpdateViewFromCurrentState } from '@/views/view-picker/hooks/useUpdateViewFromCurrentState';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { type View } from '@/views/types/View';
 import { viewPickerIsDirtyComponentState } from '@/views/view-picker/states/viewPickerIsDirtyComponentState';
-import { viewPickerIsPersistingComponentState } from '@/views/view-picker/states/viewPickerIsPersistingComponentState';
 import { viewPickerSelectedIconComponentState } from '@/views/view-picker/states/viewPickerSelectedIconComponentState';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { useState } from 'react';
-import { OverflowingTextWithTooltip, useIcons } from 'twenty-ui/display';
-import { useDebouncedCallback } from 'use-debounce';
+import { styled } from '@linaria/react';
+import { useEffect, useRef, useState } from 'react';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
 const StyledDropdownMenuIconAndNameContainer = styled.div`
   align-items: center;
   display: flex;
+  gap: ${themeCssVariables.spacing[1]};
   margin-left: 0;
   margin-right: 0;
-  gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 const StyledMenuTitleContainer = styled.div`
   align-items: center;
   display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
-  padding: ${({ theme }) => theme.spacing(1)};
+  gap: ${themeCssVariables.spacing[1]};
+  padding: ${themeCssVariables.spacing[1]};
 `;
 
 const StyledMenuIconContainer = styled.div`
-  color: ${({ theme }) => theme.font.color.primary};
   align-items: center;
+  color: ${themeCssVariables.font.color.primary};
   display: flex;
-  height: ${({ theme }) => theme.spacing(6)};
+  height: ${themeCssVariables.spacing[6]};
   justify-content: center;
-  width: ${({ theme }) => theme.spacing(6)};
+  width: ${themeCssVariables.spacing[6]};
 `;
+
 const StyledMainText = styled.div`
-  color: ${({ theme }) => theme.font.color.primary};
+  color: ${themeCssVariables.font.color.primary};
   flex-shrink: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
 `;
 
 type ObjectOptionsDropdownMenuViewNameProps = {
-  currentView: View;
+  currentView: Pick<View, 'name' | 'icon' | 'key'>;
 };
 
 export const ObjectOptionsDropdownMenuViewName = ({
   currentView,
 }: ObjectOptionsDropdownMenuViewNameProps) => {
+  const theme = useTheme();
   const [viewPickerSelectedIcon, setViewPickerSelectedIcon] =
-    useRecoilComponentStateV2(viewPickerSelectedIconComponentState);
+    useAtomComponentState(viewPickerSelectedIconComponentState);
 
-  setViewPickerSelectedIcon(currentView.icon);
-
-  const viewPickerIsPersisting = useRecoilComponentValueV2(
-    viewPickerIsPersistingComponentState,
-  );
-  const setViewPickerIsDirty = useSetRecoilComponentStateV2(
+  const setViewPickerIsDirty = useSetAtomComponentState(
     viewPickerIsDirtyComponentState,
   );
 
-  const { setAndPersistViewName, setAndPersistViewIcon } =
-    useUpdateObjectViewOptions();
+  const { setAndPersistViewIcon } = useUpdateObjectViewOptions();
 
-  const { updateViewFromCurrentState } = useUpdateViewFromCurrentState();
   const [viewName, setViewName] = useState(currentView?.name);
 
-  useScopedHotkeys(
-    Key.Enter,
-    async () => {
-      if (viewPickerIsPersisting) {
-        return;
-      }
-
-      await updateViewFromCurrentState();
-    },
-    ViewsHotkeyScope.ListDropdown,
-  );
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { dropdownId } = useObjectOptionsDropdown();
+  const { debouncedSetAndPersistViewName } = useDebouncedSetAndPersistViewName({
+    focusId: dropdownId,
+  });
 
   const handleIconChange = ({ iconKey }: { iconKey: string }) => {
     setViewPickerIsDirty(true);
     setViewPickerSelectedIcon(iconKey);
-    setAndPersistViewIcon(iconKey, currentView);
+    setAndPersistViewIcon(iconKey);
   };
-  const handleViewNameChange = useDebouncedCallback((value: string) => {
-    setAndPersistViewName(value, currentView);
-  }, 500);
-  const theme = useTheme();
+
+  useEffect(() => {
+    setViewPickerSelectedIcon(currentView.icon);
+  }, [currentView.icon, setViewPickerSelectedIcon]);
+
+  useEffect(() => {
+    if (currentView?.key !== 'INDEX' && inputRef.current !== null) {
+      inputRef.current.focus();
+    }
+  }, [currentView?.key]);
+
   const { getIcon } = useIcons();
   const MainIcon = getIcon(currentView?.icon);
 
   return (
     <>
-      {currentView?.key === 'INDEX' && (
+      {currentView?.key === 'INDEX' ? (
         <StyledMenuTitleContainer>
           <StyledMenuIconContainer>
             <MainIcon size={theme.icon.size.md} stroke={theme.icon.stroke.sm} />
           </StyledMenuIconContainer>
           <StyledMainText>
-            <OverflowingTextWithTooltip text={currentView?.name} />
+            <OverflowingTextWithTooltip text={currentView.name} />
           </StyledMainText>
         </StyledMenuTitleContainer>
-      )}
-      {currentView?.key !== 'INDEX' && (
+      ) : (
         <DropdownMenuItemsContainer>
           <StyledDropdownMenuIconAndNameContainer>
             <IconPicker
-              size="small"
+              size="sm"
               onChange={handleIconChange}
               selectedIconKey={viewPickerSelectedIcon}
             />
-            <TextInputV2
+            <TextInput
               value={viewName}
               onChange={(value) => {
                 setViewName(value);
-                handleViewNameChange(value);
+                debouncedSetAndPersistViewName(value);
               }}
               autoGrow={false}
               sizeVariant="sm"

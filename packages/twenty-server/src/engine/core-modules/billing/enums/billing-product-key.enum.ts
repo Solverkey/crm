@@ -4,7 +4,8 @@ import { registerEnumType } from '@nestjs/graphql';
 
 export enum BillingProductKey {
   BASE_PRODUCT = 'BASE_PRODUCT',
-  WORKFLOW_NODE_EXECUTION = 'WORKFLOW_NODE_EXECUTION',
+  RESOURCE_CREDIT = 'RESOURCE_CREDIT',
+  APPLICATION = 'APPLICATION',
 }
 
 registerEnumType(BillingProductKey, {

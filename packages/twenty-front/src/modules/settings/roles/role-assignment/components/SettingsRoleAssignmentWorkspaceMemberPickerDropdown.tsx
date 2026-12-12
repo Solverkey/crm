@@ -1,17 +1,16 @@
-import { CurrentWorkspaceMember } from '@/auth/states/currentWorkspaceMemberState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { ToastOnQueryErrorEffect } from '@/apollo/components/ToastOnQueryErrorEffect';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { useObjectRecordSearchRecords } from '@/object-record/hooks/useObjectRecordSearchRecords';
+import { type SearchRecord } from '~/generated/graphql';
 import { SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent } from '@/settings/roles/role-assignment/components/SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
+import { type PartialWorkspaceMember } from '@/settings/roles/types/RoleWithPartialMembers';
 import { useLingui } from '@lingui/react/macro';
-import { ChangeEvent, useState } from 'react';
+import { useState } from 'react';
+import { Dropdown } from 'twenty-ui/components/navigation';
 
 type SettingsRoleAssignmentWorkspaceMemberPickerDropdownProps = {
   excludedWorkspaceMemberIds: string[];
-  onSelect: (workspaceMember: CurrentWorkspaceMember) => void;
+  onSelect: (workspaceMember: PartialWorkspaceMember) => void;
 };
 
 export const SettingsRoleAssignmentWorkspaceMemberPickerDropdown = ({
@@ -20,39 +19,46 @@ export const SettingsRoleAssignmentWorkspaceMemberPickerDropdown = ({
 }: SettingsRoleAssignmentWorkspaceMemberPickerDropdownProps) => {
   const [searchFilter, setSearchFilter] = useState('');
 
-  const { loading, searchRecords: workspaceMembers } =
-    useObjectRecordSearchRecords({
-      objectNameSingular: CoreObjectNameSingular.WorkspaceMember,
-      searchInput: searchFilter,
-    });
+  const {
+    loading,
+    searchRecords: workspaceMembers,
+    error,
+  } = useObjectRecordSearchRecords({
+    objectNameSingulars: [StandardObjectNameSingular.WorkspaceMember],
+    searchInput: searchFilter,
+  });
 
   const filteredWorkspaceMembers =
     workspaceMembers?.filter(
-      (workspaceMember) =>
+      (
+        workspaceMember,
+      ): workspaceMember is NonNullable<typeof workspaceMember> & {
+        recordId: string;
+      } =>
+        !!workspaceMember?.recordId &&
         !excludedWorkspaceMemberIds.includes(workspaceMember.recordId),
     ) ?? [];
 
-  const handleSearchFilterChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setSearchFilter(event.target.value);
-  };
   const { t } = useLingui();
 
   return (
-    <DropdownContent>
-      <DropdownMenuSearchInput
+    <>
+      <ToastOnQueryErrorEffect error={error} />
+      <Dropdown.Search
         value={searchFilter}
-        onChange={handleSearchFilterChange}
+        onValueChange={setSearchFilter}
         placeholder={t`Search`}
+        aria-label={t`Search`}
       />
-      <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer hasMaxHeight>
+      <Dropdown.Separator />
+      <Dropdown.Section scrollable>
         <SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent
           loading={loading}
           searchFilter={searchFilter}
-          filteredWorkspaceMembers={filteredWorkspaceMembers}
+          filteredWorkspaceMembers={filteredWorkspaceMembers as SearchRecord[]}
           onSelect={onSelect}
         />
-      </DropdownMenuItemsContainer>
-    </DropdownContent>
+      </Dropdown.Section>
+    </>
   );
 };

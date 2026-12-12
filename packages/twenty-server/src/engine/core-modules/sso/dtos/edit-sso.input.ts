@@ -4,16 +4,17 @@ import { Field, InputType } from '@nestjs/graphql';
 
 import { IsString, IsUUID } from 'class-validator';
 
-import { SSOConfiguration } from 'src/engine/core-modules/sso/types/SSOConfigurations.type';
-import { SSOIdentityProviderStatus } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
+import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
+import { type SsoConfiguration } from 'src/engine/core-modules/sso/types/sso-configurations.type';
+import { SsoIdentityProviderStatus } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
 
 @InputType()
 export class EditSsoInput {
-  @Field(() => String)
+  @Field(() => UUIDScalarType)
   @IsUUID()
   id: string;
 
-  @Field(() => SSOIdentityProviderStatus)
+  @Field(() => SsoIdentityProviderStatus)
   @IsString()
-  status: SSOConfiguration['status'];
+  status: SsoConfiguration['status'];
 }

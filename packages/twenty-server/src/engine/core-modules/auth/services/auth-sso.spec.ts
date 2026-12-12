@@ -1,15 +1,17 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
-import { Repository } from 'typeorm';
+import { type Repository } from 'typeorm';
 
+import { AuthExceptionCode } from 'src/engine/core-modules/auth/auth.exception';
 import { AuthSsoService } from 'src/engine/core-modules/auth/services/auth-sso.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
 
 describe('AuthSsoService', () => {
   let authSsoService: AuthSsoService;
-  let workspaceRepository: Repository<Workspace>;
+  let workspaceRepository: Repository<WorkspaceEntity>;
   let twentyConfigService: TwentyConfigService;
 
   beforeEach(async () => {
@@ -17,7 +19,7 @@ describe('AuthSsoService', () => {
       providers: [
         AuthSsoService,
         {
-          provide: getRepositoryToken(Workspace, 'core'),
+          provide: getRepositoryToken(WorkspaceEntity),
           useValue: {
             findOne: jest.fn(),
           },
@@ -32,8 +34,8 @@ describe('AuthSsoService', () => {
     }).compile();
 
     authSsoService = module.get<AuthSsoService>(AuthSsoService);
-    workspaceRepository = module.get<Repository<Workspace>>(
-      getRepositoryToken(Workspace, 'core'),
+    workspaceRepository = module.get<Repository<WorkspaceEntity>>(
+      getRepositoryToken(WorkspaceEntity),
     );
     twentyConfigService = module.get<TwentyConfigService>(TwentyConfigService);
   });
@@ -41,7 +43,7 @@ describe('AuthSsoService', () => {
   describe('findWorkspaceFromWorkspaceIdOrAuthProvider', () => {
     it('should return a workspace by workspaceId', async () => {
       const workspaceId = 'workspace-id-123';
-      const mockWorkspace = { id: workspaceId } as Workspace;
+      const mockWorkspace = { id: workspaceId } as WorkspaceEntity;
 
       jest
         .spyOn(workspaceRepository, 'findOne')
@@ -49,7 +51,7 @@ describe('AuthSsoService', () => {
 
       const result =
         await authSsoService.findWorkspaceFromWorkspaceIdOrAuthProvider(
-          { authProvider: 'google', email: 'test@example.com' },
+          { authProvider: AuthProviderEnum.Google, email: 'test@example.com' },
           workspaceId,
         );
 
@@ -63,9 +65,9 @@ describe('AuthSsoService', () => {
     });
 
     it('should return a workspace from authProvider and email when multi-workspace mode is enabled', async () => {
-      const authProvider = 'google';
+      const authProvider = AuthProviderEnum.Google;
       const email = 'test@example.com';
-      const mockWorkspace = { id: 'workspace-id-456' } as Workspace;
+      const mockWorkspace = { id: 'workspace-id-456' } as WorkspaceEntity;
 
       jest.spyOn(twentyConfigService, 'get').mockReturnValue(true);
       jest
@@ -96,13 +98,25 @@ describe('AuthSsoService', () => {
       });
     });
 
+    it('should throw instead of picking any workspace when single-workspace mode gets no workspaceId', async () => {
+      jest.spyOn(twentyConfigService, 'get').mockReturnValue(false);
+
+      await expect(
+        authSsoService.findWorkspaceFromWorkspaceIdOrAuthProvider({
+          authProvider: AuthProviderEnum.Google,
+          email: 'test@example.com',
+        }),
+      ).rejects.toMatchObject({ code: AuthExceptionCode.WORKSPACE_NOT_FOUND });
+      expect(workspaceRepository.findOne).not.toHaveBeenCalled();
+    });
+
     it('should return undefined if no workspace is found when multi-workspace mode is enabled', async () => {
       jest.spyOn(twentyConfigService, 'get').mockReturnValue(true);
       jest.spyOn(workspaceRepository, 'findOne').mockResolvedValue(null);
 
       const result =
         await authSsoService.findWorkspaceFromWorkspaceIdOrAuthProvider({
-          authProvider: 'google',
+          authProvider: AuthProviderEnum.Google,
           email: 'notfound@example.com',
         });
 

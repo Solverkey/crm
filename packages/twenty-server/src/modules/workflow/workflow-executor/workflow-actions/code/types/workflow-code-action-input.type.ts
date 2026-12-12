@@ -1,8 +1,9 @@
 export type WorkflowCodeActionInput = {
-  serverlessFunctionId: string;
-  serverlessFunctionVersion: string;
-  serverlessFunctionInput: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  code?: string;
+  // Deprecated: steps created before inline code
+  logicFunctionId?: string;
+  logicFunctionInput: {
+    // oxlint-disable-next-line typescript/no-explicit-any
     [key: string]: any;
   };
 };

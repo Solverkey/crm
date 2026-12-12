@@ -1,130 +1,30 @@
-import styled from '@emotion/styled';
-import omit from 'lodash.omit';
-import { z } from 'zod';
-
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { SettingsDataModelPreviewFormCard } from '@/settings/data-model/components/SettingsDataModelPreviewFormCard';
-import { SETTINGS_FIELD_TYPE_CONFIGS } from '@/settings/data-model/constants/SettingsFieldTypeConfigs';
-import { settingsDataModelFieldAddressFormSchema } from '@/settings/data-model/fields/forms/address/components/SettingsDataModelFieldAddressForm';
+import { SettingsPreviewCard } from '@/settings/components/SettingsPreviewCard';
 import { SettingsDataModelFieldAddressSettingsFormCard } from '@/settings/data-model/fields/forms/address/components/SettingsDataModelFieldAddressSettingsFormCard';
-import { settingsDataModelFieldBooleanFormSchema } from '@/settings/data-model/fields/forms/boolean/components/SettingsDataModelFieldBooleanForm';
 import { SettingsDataModelFieldBooleanSettingsFormCard } from '@/settings/data-model/fields/forms/boolean/components/SettingsDataModelFieldBooleanSettingsFormCard';
-import { settingsDataModelFieldtextFormSchema } from '@/settings/data-model/fields/forms/components/text/SettingsDataModelFieldTextForm';
+import { SettingsDataModelFieldIsUniqueForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldIsUniqueForm';
+import { SettingsDataModelFieldMaxValuesForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldMaxValuesForm';
 import { SettingsDataModelFieldTextSettingsFormCard } from '@/settings/data-model/fields/forms/components/text/SettingsDataModelFieldTextSettingsFormCard';
-import { settingsDataModelFieldCurrencyFormSchema } from '@/settings/data-model/fields/forms/currency/components/SettingsDataModelFieldCurrencyForm';
 import { SettingsDataModelFieldCurrencySettingsFormCard } from '@/settings/data-model/fields/forms/currency/components/SettingsDataModelFieldCurrencySettingsFormCard';
-import { settingsDataModelFieldDateFormSchema } from '@/settings/data-model/fields/forms/date/components/SettingsDataModelFieldDateForm';
 import { SettingsDataModelFieldDateSettingsFormCard } from '@/settings/data-model/fields/forms/date/components/SettingsDataModelFieldDateSettingsFormCard';
-import { settingsDataModelFieldNumberFormSchema } from '@/settings/data-model/fields/forms/number/components/SettingsDataModelFieldNumberForm';
 import { SettingsDataModelFieldNumberSettingsFormCard } from '@/settings/data-model/fields/forms/number/components/SettingsDataModelFieldNumberSettingsFormCard';
-import { settingsDataModelFieldPhonesFormSchema } from '@/settings/data-model/fields/forms/phones/components/SettingsDataModelFieldPhonesForm';
 import { SettingsDataModelFieldPhonesSettingsFormCard } from '@/settings/data-model/fields/forms/phones/components/SettingsDataModelFieldPhonesSettingsFormCard';
-import { settingsDataModelFieldRelationFormSchema } from '@/settings/data-model/fields/forms/relation/components/SettingsDataModelFieldRelationForm';
-import { SettingsDataModelFieldRelationSettingsFormCard } from '@/settings/data-model/fields/forms/relation/components/SettingsDataModelFieldRelationSettingsFormCard';
-import {
-  settingsDataModelFieldMultiSelectFormSchema,
-  settingsDataModelFieldSelectFormSchema,
-} from '@/settings/data-model/fields/forms/select/components/SettingsDataModelFieldSelectForm';
 import { SettingsDataModelFieldSelectSettingsFormCard } from '@/settings/data-model/fields/forms/select/components/SettingsDataModelFieldSelectSettingsFormCard';
-import {
-  SettingsDataModelFieldPreviewCard,
-  SettingsDataModelFieldPreviewCardProps,
-} from '@/settings/data-model/fields/preview/components/SettingsDataModelFieldPreviewCard';
+import { SettingsDataModelFieldPreviewWidget } from '@/settings/data-model/fields/preview/components/SettingsDataModelFieldPreviewWidget';
+
+import { SettingsCardSeparator } from '@/settings/components/SettingsCardSeparator';
+import { SettingsDataModelFieldLinksVariantForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldLinksVariantForm';
+import { SettingsDataModelFieldOnClickActionForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldOnClickActionForm';
+import { SettingsDataModelFieldRelationFormCard } from '@/settings/data-model/fields/forms/morph-relation/components/SettingsDataModelFieldRelationFormCard';
+import { useFormContext } from 'react-hook-form';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
-
-const booleanFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.BOOLEAN) })
-  .merge(settingsDataModelFieldBooleanFormSchema);
-
-const currencyFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.CURRENCY) })
-  .merge(settingsDataModelFieldCurrencyFormSchema);
-
-const dateFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.DATE) })
-  .merge(settingsDataModelFieldDateFormSchema);
-
-const dateTimeFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.DATE_TIME) })
-  .merge(settingsDataModelFieldDateFormSchema);
-
-const relationFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.RELATION) })
-  .merge(settingsDataModelFieldRelationFormSchema);
-
-const selectFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.SELECT) })
-  .merge(settingsDataModelFieldSelectFormSchema);
-
-const multiSelectFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.MULTI_SELECT) })
-  .merge(settingsDataModelFieldMultiSelectFormSchema);
-
-const numberFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.NUMBER) })
-  .merge(settingsDataModelFieldNumberFormSchema);
-
-const textFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.TEXT) })
-  .merge(settingsDataModelFieldtextFormSchema);
-
-const addressFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.ADDRESS) })
-  .merge(settingsDataModelFieldAddressFormSchema);
-
-const phonesFieldFormSchema = z
-  .object({ type: z.literal(FieldMetadataType.PHONES) })
-  .merge(settingsDataModelFieldPhonesFormSchema);
-
-const otherFieldsFormSchema = z.object({
-  type: z.enum(
-    Object.keys(
-      omit(SETTINGS_FIELD_TYPE_CONFIGS, [
-        FieldMetadataType.BOOLEAN,
-        FieldMetadataType.CURRENCY,
-        FieldMetadataType.RELATION,
-        FieldMetadataType.SELECT,
-        FieldMetadataType.MULTI_SELECT,
-        FieldMetadataType.DATE,
-        FieldMetadataType.DATE_TIME,
-        FieldMetadataType.NUMBER,
-        FieldMetadataType.ADDRESS,
-        FieldMetadataType.PHONES,
-        FieldMetadataType.TEXT,
-      ]),
-    ) as [FieldMetadataType, ...FieldMetadataType[]],
-  ),
-});
-
-export const settingsDataModelFieldSettingsFormSchema = z.discriminatedUnion(
-  'type',
-  [
-    booleanFieldFormSchema,
-    currencyFieldFormSchema,
-    dateFieldFormSchema,
-    dateTimeFieldFormSchema,
-    relationFieldFormSchema,
-    selectFieldFormSchema,
-    multiSelectFieldFormSchema,
-    numberFieldFormSchema,
-    textFieldFormSchema,
-    addressFieldFormSchema,
-    phonesFieldFormSchema,
-    otherFieldsFormSchema,
-  ],
-);
+import { type SettingsDataModelFieldEditFormValues } from '@/settings/data-model/types/SettingsDataModelFieldEditFormValues';
 
 type SettingsDataModelFieldSettingsFormCardProps = {
-  fieldMetadataItem: Pick<
-    FieldMetadataItem,
-    'icon' | 'label' | 'type' | 'isCustom' | 'settings'
-  > &
-    Partial<Omit<FieldMetadataItem, 'icon' | 'label' | 'type'>>;
-} & Pick<SettingsDataModelFieldPreviewCardProps, 'objectMetadataItem'>;
-
-const StyledFieldPreviewCard = styled(SettingsDataModelFieldPreviewCard)`
-  flex: 1 1 100%;
-`;
+  existingFieldMetadataId: string;
+  fieldType: FieldMetadataType;
+  objectNameSingular: string;
+  disabled?: boolean;
+};
 
 const previewableTypes = [
   FieldMetadataType.ARRAY,
@@ -134,6 +34,7 @@ const previewableTypes = [
   FieldMetadataType.DATE,
   FieldMetadataType.DATE_TIME,
   FieldMetadataType.EMAILS,
+  FieldMetadataType.FILES,
   FieldMetadataType.FULL_NAME,
   FieldMetadataType.LINKS,
   FieldMetadataType.MULTI_SELECT,
@@ -142,112 +43,189 @@ const previewableTypes = [
   FieldMetadataType.RATING,
   FieldMetadataType.RAW_JSON,
   FieldMetadataType.RELATION,
+  FieldMetadataType.MORPH_RELATION,
+  FieldMetadataType.RICH_TEXT,
   FieldMetadataType.SELECT,
   FieldMetadataType.TEXT,
+  FieldMetadataType.UUID,
 ];
 
 export const SettingsDataModelFieldSettingsFormCard = ({
-  fieldMetadataItem,
-  objectMetadataItem,
+  existingFieldMetadataId,
+  fieldType,
+  objectNameSingular,
+  disabled = false,
 }: SettingsDataModelFieldSettingsFormCardProps) => {
-  if (!previewableTypes.includes(fieldMetadataItem.type)) {
+  const { watch } = useFormContext<SettingsDataModelFieldEditFormValues>();
+
+  if (!previewableTypes.includes(fieldType)) {
     return null;
   }
 
-  if (fieldMetadataItem.type === FieldMetadataType.BOOLEAN) {
+  if (fieldType === FieldMetadataType.BOOLEAN) {
     return (
       <SettingsDataModelFieldBooleanSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
       />
     );
   }
 
-  if (fieldMetadataItem.type === FieldMetadataType.CURRENCY) {
+  if (fieldType === FieldMetadataType.CURRENCY) {
     return (
       <SettingsDataModelFieldCurrencySettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
       />
     );
   }
 
   if (
-    fieldMetadataItem.type === FieldMetadataType.DATE ||
-    fieldMetadataItem.type === FieldMetadataType.DATE_TIME
+    fieldType === FieldMetadataType.DATE ||
+    fieldType === FieldMetadataType.DATE_TIME
   ) {
     return (
       <SettingsDataModelFieldDateSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
-      />
-    );
-  }
-
-  if (fieldMetadataItem.type === FieldMetadataType.RELATION) {
-    return (
-      <SettingsDataModelFieldRelationSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
-      />
-    );
-  }
-
-  if (fieldMetadataItem.type === FieldMetadataType.NUMBER) {
-    return (
-      <SettingsDataModelFieldNumberSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
-      />
-    );
-  }
-
-  if (fieldMetadataItem.type === FieldMetadataType.TEXT) {
-    return (
-      <SettingsDataModelFieldTextSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
-      />
-    );
-  }
-
-  if (fieldMetadataItem.type === FieldMetadataType.ADDRESS) {
-    return (
-      <SettingsDataModelFieldAddressSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
-      />
-    );
-  }
-
-  if (fieldMetadataItem.type === FieldMetadataType.PHONES) {
-    return (
-      <SettingsDataModelFieldPhonesSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
+        existingFieldMetadataId={existingFieldMetadataId}
+        fieldType={fieldType}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
       />
     );
   }
 
   if (
-    fieldMetadataItem.type === FieldMetadataType.SELECT ||
-    fieldMetadataItem.type === FieldMetadataType.MULTI_SELECT
+    fieldType === FieldMetadataType.RELATION ||
+    fieldType === FieldMetadataType.MORPH_RELATION
+  ) {
+    return (
+      <SettingsDataModelFieldRelationFormCard
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (fieldType === FieldMetadataType.NUMBER) {
+    return (
+      <SettingsDataModelFieldNumberSettingsFormCard
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (fieldType === FieldMetadataType.TEXT) {
+    return (
+      <SettingsDataModelFieldTextSettingsFormCard
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (fieldType === FieldMetadataType.ADDRESS) {
+    return (
+      <SettingsDataModelFieldAddressSettingsFormCard
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (fieldType === FieldMetadataType.PHONES) {
+    return (
+      <SettingsDataModelFieldPhonesSettingsFormCard
+        existingFieldMetadataId={existingFieldMetadataId}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (
+    fieldType === FieldMetadataType.SELECT ||
+    fieldType === FieldMetadataType.MULTI_SELECT
   ) {
     return (
       <SettingsDataModelFieldSelectSettingsFormCard
-        fieldMetadataItem={fieldMetadataItem}
-        objectMetadataItem={objectMetadataItem}
+        existingFieldMetadataId={existingFieldMetadataId}
+        fieldType={fieldType}
+        objectNameSingular={objectNameSingular}
+        disabled={disabled}
       />
     );
   }
 
   return (
-    <SettingsDataModelPreviewFormCard
+    <SettingsPreviewCard
       preview={
-        <StyledFieldPreviewCard
-          fieldMetadataItem={fieldMetadataItem}
-          objectMetadataItem={objectMetadataItem}
+        <SettingsDataModelFieldPreviewWidget
+          fieldMetadataItem={{
+            type: fieldType,
+            label: watch('label'),
+            icon: watch('icon'),
+            defaultValue: watch('defaultValue'),
+            settings: watch('settings'),
+          }}
+          objectNameSingular={objectNameSingular}
         />
+      }
+      content={
+        <>
+          {[
+            FieldMetadataType.EMAILS,
+            FieldMetadataType.LINKS,
+            FieldMetadataType.ARRAY,
+            FieldMetadataType.FILES,
+          ].includes(fieldType) && (
+            <>
+              <SettingsDataModelFieldMaxValuesForm
+                existingFieldMetadataId={existingFieldMetadataId}
+                fieldType={fieldType}
+                disabled={disabled}
+              />
+              <SettingsCardSeparator />
+            </>
+          )}
+          {fieldType === FieldMetadataType.LINKS && (
+            <>
+              <SettingsDataModelFieldLinksVariantForm
+                existingFieldMetadataId={existingFieldMetadataId}
+                disabled={disabled}
+              />
+              <SettingsCardSeparator />
+            </>
+          )}
+          {[FieldMetadataType.EMAILS, FieldMetadataType.LINKS].includes(
+            fieldType,
+          ) && (
+            <>
+              <SettingsDataModelFieldOnClickActionForm
+                existingFieldMetadataId={existingFieldMetadataId}
+                fieldType={
+                  fieldType as
+                    | FieldMetadataType.EMAILS
+                    | FieldMetadataType.LINKS
+                }
+                disabled={disabled}
+              />
+              <SettingsCardSeparator />
+            </>
+          )}
+          <SettingsDataModelFieldIsUniqueForm
+            fieldType={fieldType}
+            existingFieldMetadataId={existingFieldMetadataId}
+            objectNameSingular={objectNameSingular}
+            disabled={disabled}
+          />
+        </>
       }
     />
   );

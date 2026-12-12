@@ -1,22 +1,23 @@
-import { ImportedRow } from '@/spreadsheet-import/types';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { type ImportedRow } from '@/spreadsheet-import/types';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
 import { SpreadsheetColumnType } from '@/spreadsheet-import/types/SpreadsheetColumnType';
-import { atom, selectorFamily } from 'recoil';
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
+import { createAtomWritableFamilySelector } from '@/ui/utilities/state/jotai/utils/createAtomWritableFamilySelector';
 
-export const matchColumnsState = atom({
+export const matchColumnsState = createAtomState<SpreadsheetColumns>({
   key: 'MatchColumnsState',
-  default: [] as SpreadsheetColumns<string>,
+  defaultValue: [] as SpreadsheetColumns,
 });
 
-export const initialComputedColumnsSelector = selectorFamily<
-  SpreadsheetColumns<string>,
+export const initialComputedColumnsSelector = createAtomWritableFamilySelector<
+  SpreadsheetColumns,
   ImportedRow
 >({
   key: 'initialComputedColumnsSelector',
   get:
     (headerValues: ImportedRow) =>
     ({ get }) => {
-      const currentState = get(matchColumnsState) as SpreadsheetColumns<string>;
+      const currentState = get(matchColumnsState) as SpreadsheetColumns;
       if (currentState.length === 0) {
         // Do not remove spread, it indexes empty array elements, otherwise map() skips over them
         const initialState = ([...headerValues] as string[]).map(
@@ -26,14 +27,13 @@ export const initialComputedColumnsSelector = selectorFamily<
             header: value ?? '',
           }),
         );
-        return initialState as SpreadsheetColumns<string>;
-      } else {
-        return currentState;
+        return initialState as SpreadsheetColumns;
       }
+      return currentState;
     },
   set:
     () =>
     ({ set }, newValue) => {
-      set(matchColumnsState, newValue as SpreadsheetColumns<string>);
+      set(matchColumnsState, newValue as SpreadsheetColumns);
     },
 });

@@ -1,383 +1,136 @@
-import { useApolloClient } from '@apollo/client';
-import { useCallback, useMemo } from 'react';
-import { useRecoilCallback, useRecoilState, useRecoilValue } from 'recoil';
-import { v4 } from 'uuid';
+import { useStore } from 'jotai';
+import { useCallback, useRef } from 'react';
 
-import { useUploadAttachmentFile } from '@/activities/files/hooks/useUploadAttachmentFile';
 import { useUpsertActivity } from '@/activities/hooks/useUpsertActivity';
 import { canCreateActivityState } from '@/activities/states/canCreateActivityState';
-import { ActivityEditorHotkeyScope } from '@/activities/types/ActivityEditorHotkeyScope';
-import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { modifyRecordFromCache } from '@/object-record/cache/utils/modifyRecordFromCache';
-import { isFieldValueReadOnly } from '@/object-record/record-field/utils/isFieldValueReadOnly';
+import { type Note } from '@/activities/types/Note';
+import { type Task } from '@/activities/types/Task';
+import { useLabelIdentifierFieldMetadataItem } from '@/object-metadata/hooks/useLabelIdentifierFieldMetadataItem';
+import { RichTextFieldEditor } from '@/object-record/record-field/ui/meta-types/input/components/RichTextFieldEditor';
+import { type FieldRichTextValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { RICH_TEXT_FIELD_EDITOR_GLOBAL_HOTKEYS_CONFIG } from '@/object-record/record-field/ui/meta-types/input/constants/RichTextFieldEditorGlobalHotkeysConfig';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { isNonTextWritingKey } from '@/ui/utilities/hotkey/utils/isNonTextWritingKey';
-import { Key } from 'ts-key-enum';
-import { useDebouncedCallback } from 'use-debounce';
-
-import { BLOCK_SCHEMA } from '@/activities/blocks/constants/Schema';
-import { ActivityRichTextEditorChangeOnActivityIdEffect } from '@/activities/components/ActivityRichTextEditorChangeOnActivityIdEffect';
-import { Attachment } from '@/activities/files/types/Attachment';
-import { Note } from '@/activities/types/Note';
-import { Task } from '@/activities/types/Task';
-import { filterAttachmentsToRestore } from '@/activities/utils/filterAttachmentsToRestore';
-import { getActivityAttachmentIdsToDelete } from '@/activities/utils/getActivityAttachmentIdsToDelete';
-import { getActivityAttachmentPathsToRestore } from '@/activities/utils/getActivityAttachmentPathsToRestore';
-import { commandMenuPageState } from '@/command-menu/states/commandMenuPageState';
-import { CommandMenuHotkeyScope } from '@/command-menu/types/CommandMenuHotkeyScope';
-import { CommandMenuPages } from '@/command-menu/types/CommandMenuPages';
-import { useDeleteManyRecords } from '@/object-record/hooks/useDeleteManyRecords';
-import { useLazyFetchAllRecords } from '@/object-record/hooks/useLazyFetchAllRecords';
-import { useRestoreManyRecords } from '@/object-record/hooks/useRestoreManyRecords';
-import { useIsRecordReadOnly } from '@/object-record/record-field/hooks/useIsRecordReadOnly';
-import { BlockEditor } from '@/ui/input/editor/components/BlockEditor';
-import type { PartialBlock } from '@blocknote/core';
-import '@blocknote/core/fonts/inter.css';
-import '@blocknote/mantine/style.css';
-import { useCreateBlockNote } from '@blocknote/react';
-import '@blocknote/react/style.css';
-import { isArray, isNonEmptyString } from '@sniptt/guards';
+import { isTitleCellInEditModeComponentState } from '@/object-record/record-title-cell/states/isTitleCellInEditModeComponentState';
+import { useRecordTitleCellInstanceId } from '@/object-record/record-title-cell/hooks/useRecordTitleCellInstanceId';
+import { RecordTitleCellContainerType } from '@/object-record/record-title-cell/types/RecordTitleCellContainerType';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
+import { type Editor } from '@tiptap/core';
+import { type StandardObjectNameSingular } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 type ActivityRichTextEditorProps = {
   activityId: string;
   activityObjectNameSingular:
-    | CoreObjectNameSingular.Task
-    | CoreObjectNameSingular.Note;
-};
-
-type Activity = (Task | Note) & {
-  attachments: Attachment[];
+    | StandardObjectNameSingular.Task
+    | StandardObjectNameSingular.Note;
 };
 
 export const ActivityRichTextEditor = ({
   activityId,
   activityObjectNameSingular,
 }: ActivityRichTextEditorProps) => {
-  const [activityInStore] = useRecoilState(recordStoreFamilyState(activityId));
+  const store = useStore();
 
-  const cache = useApolloClient().cache;
-  const activity = activityInStore as Task | Note | null;
-
-  const { objectMetadataItem: objectMetadataItemActivity } =
-    useObjectMetadataItem({
-      objectNameSingular: activityObjectNameSingular,
-    });
-
-  const isRecordReadOnly = useIsRecordReadOnly({
-    recordId: activityId,
-    objectMetadataId: objectMetadataItemActivity.id,
-  });
-
-  const isReadOnly = isFieldValueReadOnly({
-    objectNameSingular: activityObjectNameSingular,
-    isRecordReadOnly,
-    isCustom: objectMetadataItemActivity.isCustom,
-  });
-
-  const { deleteManyRecords: deleteAttachments } = useDeleteManyRecords({
-    objectNameSingular: CoreObjectNameSingular.Attachment,
-  });
-
-  const { restoreManyRecords: restoreAttachments } = useRestoreManyRecords({
-    objectNameSingular: CoreObjectNameSingular.Attachment,
-  });
-
-  const { fetchAllRecords: findSoftDeletedAttachments } =
-    useLazyFetchAllRecords({
-      objectNameSingular: CoreObjectNameSingular.Attachment,
-      filter: {
-        deletedAt: {
-          is: 'NOT_NULL',
-        },
-      },
-    });
-
-  const {
-    goBackToPreviousHotkeyScope,
-    setHotkeyScopeAndMemorizePreviousScope,
-  } = usePreviousHotkeyScope();
+  // oxlint-disable-next-line twenty/no-state-useref
+  const editorRef = useRef<Editor | null>(null);
 
   const { upsertActivity } = useUpsertActivity({
-    activityObjectNameSingular: activityObjectNameSingular,
+    activityObjectNameSingular,
   });
 
-  const persistBodyDebounced = useDebouncedCallback((blocknote: string) => {
-    if (isReadOnly) return;
-
-    const input = {
-      bodyV2: {
-        blocknote,
-        markdown: null,
-      },
-    };
-
-    if (isDefined(activity)) {
-      upsertActivity({
-        activity,
-        input,
-      });
-    }
-  }, 300);
-
-  const [canCreateActivity, setCanCreateActivity] = useRecoilState(
+  const [canCreateActivity, setCanCreateActivity] = useAtomState(
     canCreateActivityState,
   );
 
-  const { uploadAttachmentFile } = useUploadAttachmentFile();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
-  const handleUploadAttachment = async (file: File) => {
-    return await uploadAttachmentFile(file, {
-      id: activityId,
-      targetObjectNameSingular: activityObjectNameSingular,
+  const { labelIdentifierFieldMetadataItem } =
+    useLabelIdentifierFieldMetadataItem({
+      objectNameSingular: activityObjectNameSingular,
     });
-  };
 
-  const prepareBody = (newStringifiedBody: string) => {
-    if (!newStringifiedBody) return newStringifiedBody;
-
-    const body = JSON.parse(newStringifiedBody);
-
-    const bodyWithSignedPayload = body.map((block: any) => {
-      if (block.type !== 'image' || !block.props.url) {
-        return block;
-      }
-
-      const imageProps = block.props;
-      const imageUrl = new URL(imageProps.url);
-
-      return {
-        ...block,
-        props: {
-          ...imageProps,
-          url: `${imageUrl.toString()}`,
-        },
-      };
-    });
-    return JSON.stringify(bodyWithSignedPayload);
-  };
+  const recordTitleCellId = useRecordTitleCellInstanceId({
+    recordId: activityId,
+    fieldName: labelIdentifierFieldMetadataItem?.name,
+    containerType: RecordTitleCellContainerType.ShowPage,
+  });
 
   const handlePersistBody = useCallback(
-    (activityBody: string) => {
+    (richTextValue: FieldRichTextValue) => {
       if (!canCreateActivity) {
         setCanCreateActivity(true);
       }
 
-      persistBodyDebounced(prepareBody(activityBody));
+      const activity = store.get(
+        recordStoreFamilyState.atomFamily(activityId),
+      ) as Task | Note | null;
+
+      if (isDefined(activity)) {
+        upsertActivity({
+          activity,
+          input: { bodyV2: richTextValue },
+        });
+      }
     },
-    [persistBodyDebounced, setCanCreateActivity, canCreateActivity],
-  );
-
-  const handleBodyChange = useRecoilCallback(
-    ({ set, snapshot }) =>
-      async (newStringifiedBody: string) => {
-        const oldActivity = snapshot
-          .getLoadable(recordStoreFamilyState(activityId))
-          .getValue() as Activity;
-
-        set(recordStoreFamilyState(activityId), (oldActivity) => {
-          return {
-            ...oldActivity,
-            id: activityId,
-            bodyV2: {
-              blocknote: newStringifiedBody,
-              markdown: null,
-            },
-            __typename: 'Activity',
-          };
-        });
-
-        modifyRecordFromCache({
-          recordId: activityId,
-          fieldModifiers: {
-            bodyV2: () => {
-              return {
-                blocknote: newStringifiedBody,
-                markdown: null,
-              };
-            },
-          },
-          cache,
-          objectMetadataItem: objectMetadataItemActivity,
-        });
-
-        handlePersistBody(newStringifiedBody);
-
-        const attachmentIdsToDelete = getActivityAttachmentIdsToDelete(
-          newStringifiedBody,
-          oldActivity.attachments,
-        );
-
-        if (attachmentIdsToDelete.length > 0) {
-          await deleteAttachments({
-            recordIdsToDelete: attachmentIdsToDelete,
-          });
-        }
-
-        const attachmentPathsToRestore = getActivityAttachmentPathsToRestore(
-          newStringifiedBody,
-          oldActivity.attachments,
-        );
-
-        if (attachmentPathsToRestore.length > 0) {
-          const softDeletedAttachments =
-            (await findSoftDeletedAttachments()) as Attachment[];
-
-          const attachmentIdsToRestore = filterAttachmentsToRestore(
-            attachmentPathsToRestore,
-            softDeletedAttachments,
-          );
-
-          await restoreAttachments({
-            idsToRestore: attachmentIdsToRestore,
-          });
-        }
-      },
     [
+      canCreateActivity,
+      setCanCreateActivity,
+      store,
       activityId,
-      cache,
-      objectMetadataItemActivity,
-      handlePersistBody,
-      deleteAttachments,
-      restoreAttachments,
-      findSoftDeletedAttachments,
+      upsertActivity,
     ],
   );
 
-  const handleBodyChangeDebounced = useDebouncedCallback(handleBodyChange, 500);
+  const handleFocus = useCallback(() => {
+    const isRecordTitleCellOpen = store.get(
+      isTitleCellInEditModeComponentState.atomFamily({
+        instanceId: recordTitleCellId,
+      }),
+    );
 
-  const handleEditorChange = () => {
-    const newStringifiedBody = JSON.stringify(editor.document) ?? '';
-
-    handleBodyChangeDebounced(newStringifiedBody);
-  };
-
-  const initialBody = useMemo(() => {
-    const blocknote = activity?.bodyV2?.blocknote;
-
-    if (
-      isDefined(activity) &&
-      isNonEmptyString(blocknote) &&
-      blocknote !== '{}'
-    ) {
-      let parsedBody: PartialBlock[] | undefined = undefined;
-
-      // TODO: Remove this once we have removed the old rich text
-      try {
-        parsedBody = JSON.parse(blocknote);
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          `Failed to parse body for activity ${activityId}, for rich text version 'v2'`,
-        );
-        // eslint-disable-next-line no-console
-        console.warn(blocknote);
-      }
-
-      if (isArray(parsedBody) && parsedBody.length === 0) {
-        return undefined;
-      }
-
-      return parsedBody;
+    if (isRecordTitleCellOpen) {
+      editorRef.current?.commands.blur();
+      return;
     }
 
-    return undefined;
-  }, [activity, activityId]);
-
-  const handleEditorBuiltInUploadFile = async (file: File) => {
-    const { attachmentAbsoluteURL } = await handleUploadAttachment(file);
-
-    return attachmentAbsoluteURL;
-  };
-
-  const editor = useCreateBlockNote({
-    initialContent: initialBody,
-    domAttributes: { editor: { class: 'editor' } },
-    schema: BLOCK_SCHEMA,
-    uploadFile: handleEditorBuiltInUploadFile,
-  });
-
-  const commandMenuPage = useRecoilValue(commandMenuPageState);
-
-  useScopedHotkeys(
-    Key.Escape,
-    () => {
-      editor.domElement?.blur();
-    },
-    ActivityEditorHotkeyScope.ActivityBody,
-  );
-
-  useScopedHotkeys(
-    '*',
-    (keyboardEvent) => {
-      // TODO: remove once stacked hotkeys / focusKeys are in place
-      if (commandMenuPage !== CommandMenuPages.EditRichText) {
-        return;
-      }
-
-      if (keyboardEvent.key === Key.Escape) {
-        return;
-      }
-
-      const isWritingText =
-        !isNonTextWritingKey(keyboardEvent.key) &&
-        !keyboardEvent.ctrlKey &&
-        !keyboardEvent.metaKey;
-
-      if (!isWritingText) {
-        return;
-      }
-
-      keyboardEvent.preventDefault();
-      keyboardEvent.stopPropagation();
-      keyboardEvent.stopImmediatePropagation();
-
-      const newBlockId = v4();
-      const newBlock = {
-        id: newBlockId,
-        type: 'paragraph' as const,
-        content: keyboardEvent.key,
-      };
-
-      const lastBlock = editor.document[editor.document.length - 1];
-      editor.insertBlocks([newBlock], lastBlock);
-
-      editor.setTextCursorPosition(newBlockId, 'end');
-      editor.focus();
-    },
-    CommandMenuHotkeyScope.CommandMenuFocused,
-    [],
-    {
-      preventDefault: false,
-    },
-  );
-
-  const handleBlockEditorFocus = () => {
-    setHotkeyScopeAndMemorizePreviousScope({
-      scope: ActivityEditorHotkeyScope.ActivityBody,
+    pushFocusItemToFocusStack({
+      component: {
+        instanceId: activityId,
+        type: FocusComponentType.ACTIVITY_RICH_TEXT_EDITOR,
+      },
+      focusId: activityId,
+      globalHotkeysConfig: RICH_TEXT_FIELD_EDITOR_GLOBAL_HOTKEYS_CONFIG,
     });
-  };
+  }, [recordTitleCellId, activityId, pushFocusItemToFocusStack, store]);
 
-  const handlerBlockEditorBlur = () => {
-    goBackToPreviousHotkeyScope();
-  };
+  const handleBlur = useCallback(() => {
+    const isRecordTitleCellOpen = store.get(
+      isTitleCellInEditModeComponentState.atomFamily({
+        instanceId: recordTitleCellId,
+      }),
+    );
+
+    if (isRecordTitleCellOpen) {
+      return;
+    }
+
+    removeFocusItemFromFocusStackById({ focusId: activityId });
+  }, [activityId, recordTitleCellId, removeFocusItemFromFocusStackById, store]);
 
   return (
-    <>
-      <ActivityRichTextEditorChangeOnActivityIdEffect
-        editor={editor}
-        activityId={activityId}
-      />
-      <BlockEditor
-        onFocus={handleBlockEditorFocus}
-        onBlur={handlerBlockEditorBlur}
-        onChange={handleEditorChange}
-        editor={editor}
-        readonly={isReadOnly}
-      />
-    </>
+    <RichTextFieldEditor
+      recordId={activityId}
+      objectNameSingular={activityObjectNameSingular}
+      fieldName="bodyV2"
+      onPersistBody={handlePersistBody}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      editorRef={editorRef}
+    />
   );
 };

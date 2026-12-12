@@ -1,36 +1,39 @@
-import { act } from 'react-dom/test-utils';
 import { renderHook } from '@testing-library/react';
-import { RecoilRoot, useSetRecoilState } from 'recoil';
-
-import { CurrentUser, currentUserState } from '@/auth/states/currentUserState';
-import { tokenPairState } from '@/auth/states/tokenPairState';
+import { createElement, act } from 'react';
+import { Provider as JotaiProvider } from 'jotai';
+import {
+  type CurrentUser,
+  currentUserState,
+} from '@/auth/states/currentUserState';
+import { isCookieAuthActiveState } from '@/auth/states/isCookieAuthActiveState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { useOnboardingStatus } from '@/onboarding/hooks/useOnboardingStatus';
-import { OnboardingStatus } from '~/generated/graphql';
+import { OnboardingStatus } from '~/generated-metadata/graphql';
 
-const tokenPair = {
-  accessToken: { token: 'accessToken', expiresAt: 'expiresAt' },
-  refreshToken: { token: 'refreshToken', expiresAt: 'expiresAt' },
-};
 const currentUser = {
   id: '1',
   onboardingStatus: null,
 } as CurrentUser;
 
+const Wrapper = ({ children }: { children: React.ReactNode }) =>
+  createElement(JotaiProvider, { store: jotaiStore }, children);
+
 const renderHooks = () => {
   const { result } = renderHook(
     () => {
       const onboardingStatus = useOnboardingStatus();
-      const setCurrentUser = useSetRecoilState(currentUserState);
-      const setTokenPair = useSetRecoilState(tokenPairState);
+      const setCurrentUser = useSetAtomState(currentUserState);
+      const setIsCookieAuthActive = useSetAtomState(isCookieAuthActiveState);
 
       return {
         onboardingStatus,
         setCurrentUser,
-        setTokenPair,
+        setIsCookieAuthActive,
       };
     },
     {
-      wrapper: RecoilRoot,
+      wrapper: Wrapper,
     },
   );
   return { result };
@@ -45,10 +48,10 @@ describe('useOnboardingStatus', () => {
   Object.values(OnboardingStatus).forEach((onboardingStatus) => {
     it(`should return "${onboardingStatus}"`, async () => {
       const { result } = renderHooks();
-      const { setTokenPair, setCurrentUser } = result.current;
+      const { setIsCookieAuthActive, setCurrentUser } = result.current;
 
       act(() => {
-        setTokenPair(tokenPair);
+        setIsCookieAuthActive(true);
         setCurrentUser({
           ...currentUser,
           onboardingStatus,

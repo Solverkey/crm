@@ -1,75 +1,107 @@
 import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { getSnapshotValue } from '@/ui/utilities/state/utils/getSnapshotValue';
-import { usePersistViewSortRecords } from '@/views/hooks/internal/usePersistViewSortRecords';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { usePerformViewSortApiPersist } from '@/views/hooks/internal/usePerformViewSortApiPersist';
+import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
 import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
 import { getViewSortsToCreate } from '@/views/utils/getViewSortsToCreate';
 import { getViewSortsToDelete } from '@/views/utils/getViewSortsToDelete';
 import { getViewSortsToUpdate } from '@/views/utils/getViewSortsToUpdate';
 import { mapRecordSortToViewSort } from '@/views/utils/mapRecordSortToViewSort';
-import { useRecoilCallback } from 'recoil';
+import { mapViewSortToCreateViewSortMutationVariables } from '@/views/utils/mapViewSortToCreateViewSortMutationVariables';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useSaveRecordSortsToViewSorts = () => {
+  const { canPersistChanges } = useCanPersistViewChanges();
   const {
-    createViewSortRecords,
-    updateViewSortRecords,
-    deleteViewSortRecords,
-  } = usePersistViewSortRecords();
+    performViewSortApiCreate,
+    performViewSortApiUpdate,
+    performViewSortApiDestroy,
+  } = usePerformViewSortApiPersist();
 
   const { currentView } = useGetCurrentViewOnly();
 
-  const currentRecordSortsCallbackState = useRecoilComponentCallbackStateV2(
+  const currentRecordSortsCallbackState = useAtomComponentStateCallbackState(
     currentRecordSortsComponentState,
   );
 
-  const saveRecordSortsToViewSorts = useRecoilCallback(
-    ({ snapshot }) =>
-      async () => {
-        if (!isDefined(currentView)) {
-          return;
-        }
+  const store = useStore();
 
-        const currentViewSorts = currentView?.viewSorts ?? [];
+  const saveRecordSortsToViewSorts = useCallback(async () => {
+    if (!canPersistChanges || !isDefined(currentView)) {
+      return;
+    }
 
-        const currentRecordSorts = getSnapshotValue(
-          snapshot,
-          currentRecordSortsCallbackState,
-        );
+    const currentViewSorts = currentView?.viewSorts ?? [];
 
-        const newViewSorts = currentRecordSorts.map(mapRecordSortToViewSort);
+    const currentRecordSorts = store.get(currentRecordSortsCallbackState);
 
-        const viewSortsToCreate = getViewSortsToCreate(
-          currentViewSorts,
-          newViewSorts,
-        );
+    const newViewSorts = currentRecordSorts.map(mapRecordSortToViewSort);
 
-        const viewSortsToDelete = getViewSortsToDelete(
-          currentViewSorts,
-          newViewSorts,
-        );
+    const viewSortsToCreate = getViewSortsToCreate(
+      currentViewSorts,
+      newViewSorts,
+    );
 
-        const viewSortsToUpdate = getViewSortsToUpdate(
-          currentViewSorts,
-          newViewSorts,
-        );
+    const viewSortsToDelete = getViewSortsToDelete(
+      currentViewSorts,
+      newViewSorts,
+    );
 
-        const viewSortIdsToDelete = viewSortsToDelete.map(
-          (viewSort) => viewSort.id,
-        );
+    const viewSortsToUpdate = getViewSortsToUpdate(
+      currentViewSorts,
+      newViewSorts,
+    );
 
-        await createViewSortRecords(viewSortsToCreate, currentView);
-        await updateViewSortRecords(viewSortsToUpdate);
-        await deleteViewSortRecords(viewSortIdsToDelete);
+    const createViewSortInputs = viewSortsToCreate.map((viewSort) =>
+      mapViewSortToCreateViewSortMutationVariables({
+        viewSort,
+        viewId: currentView.id,
+      }),
+    );
+
+    const updateViewSortInputs = viewSortsToUpdate.map((viewSort) => ({
+      input: {
+        id: viewSort.id,
+        update: {
+          direction: viewSort.direction,
+          subFieldName: viewSort.subFieldName ?? null,
+          relationTargetFieldMetadataId:
+            viewSort.relationTargetFieldMetadataId ?? null,
+        },
       },
-    [
-      createViewSortRecords,
-      deleteViewSortRecords,
-      updateViewSortRecords,
-      currentRecordSortsCallbackState,
-      currentView,
-    ],
-  );
+    }));
+
+    const destroyViewSortInputs = viewSortsToDelete.map((viewSort) => ({
+      input: {
+        id: viewSort.id,
+      },
+    }));
+
+    const createResult = await performViewSortApiCreate(createViewSortInputs);
+    if (createResult.status === 'failed') {
+      return;
+    }
+
+    const updateResult = await performViewSortApiUpdate(updateViewSortInputs);
+    if (updateResult.status === 'failed') {
+      return;
+    }
+
+    const deleteResult = await performViewSortApiDestroy(destroyViewSortInputs);
+    if (deleteResult.status === 'failed') {
+      return;
+    }
+  }, [
+    canPersistChanges,
+    currentView,
+    store,
+    currentRecordSortsCallbackState,
+    performViewSortApiCreate,
+    performViewSortApiUpdate,
+    performViewSortApiDestroy,
+  ]);
 
   return {
     saveRecordSortsToViewSorts,

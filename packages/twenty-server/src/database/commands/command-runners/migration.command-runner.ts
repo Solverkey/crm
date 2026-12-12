@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { type Logger } from '@nestjs/common';
 
 import chalk from 'chalk';
 import { CommandRunner, Option } from 'nest-commander';
@@ -52,11 +52,11 @@ export abstract class MigrationCommandRunner extends CommandRunner {
 
     try {
       await this.runMigrationCommand(passedParams, options);
+
+      this.logger.log(chalk.blue('Command completed!'));
     } catch (error) {
       this.logger.error(chalk.red(`Command failed`));
       throw error;
-    } finally {
-      this.logger.log(chalk.blue('Command completed!'));
     }
   }
 

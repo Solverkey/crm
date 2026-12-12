@@ -2,16 +2,23 @@
 
 import { Field, InputType } from '@nestjs/graphql';
 
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 
-@InputType()
-export class GetAuthorizationUrlForSSOInput {
-  @Field(() => String)
-  @IsString()
+import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
+
+@InputType('GetAuthorizationUrlForSSOInput')
+export class GetAuthorizationUrlForSsoInput {
+  @Field(() => UUIDScalarType)
+  @IsUUID()
   identityProviderId: string;
 
   @Field(() => String, { nullable: true })
   @IsString()
   @IsOptional()
   workspaceInviteHash?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsString()
+  @IsOptional()
+  workspacePersonalInviteToken?: string;
 }

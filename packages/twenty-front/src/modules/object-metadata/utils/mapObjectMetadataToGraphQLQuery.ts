@@ -1,23 +1,34 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { getObjectPermissionsForObject } from '@/object-metadata/utils/getObjectPermissionsForObject';
+import { getRelationIdFieldNames } from '@/object-metadata/utils/getRelationIdFieldNames';
 import { mapFieldMetadataToGraphQLQuery } from '@/object-metadata/utils/mapFieldMetadataToGraphQLQuery';
 import { shouldFieldBeQueried } from '@/object-metadata/utils/shouldFieldBeQueried';
-import { RecordGqlFields } from '@/object-record/graphql/types/RecordGqlFields';
+import {
+  FieldMetadataType,
+  type ObjectRecordsPermissions,
+  type RecordGqlFields,
+  RelationType,
+} from 'twenty-shared/types';
+import { type ReadableRelationWithArguments } from '@/object-record/graphql/types/ReadableRelationWithArguments';
 import { isRecordGqlFieldsNode } from '@/object-record/graphql/utils/isRecordGraphlFieldsNode';
-import { FieldMetadataType } from 'twenty-shared/types';
-import { isDefined } from 'twenty-shared/utils';
-import { ObjectPermission } from '~/generated-metadata/graphql';
+import {
+  canAccessThroughAllRecordsOrRlsPermission,
+  computeMorphRelationGqlFieldName,
+  isDefined,
+} from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 type MapObjectMetadataToGraphQLQueryArgs = {
-  objectMetadataItems: ObjectMetadataItem[];
+  objectMetadataItems: EnrichedObjectMetadataItem[];
   objectMetadataItem: Pick<
-    ObjectMetadataItem,
-    'nameSingular' | 'fields' | 'id'
+    EnrichedObjectMetadataItem,
+    'nameSingular' | 'fields' | 'id' | 'readableFields'
   >;
   recordGqlFields?: RecordGqlFields;
   computeReferences?: boolean;
   isRootLevel?: boolean;
-  objectPermissionsByObjectMetadataId: Record<string, ObjectPermission>;
+  objectPermissionsByObjectMetadataId: Record<string, ObjectRecordsPermissions>;
+  readableRelationsWithArguments?: ReadableRelationWithArguments[];
 };
 
 export const mapObjectMetadataToGraphQLQuery = ({
@@ -27,6 +38,7 @@ export const mapObjectMetadataToGraphQLQuery = ({
   computeReferences = false,
   isRootLevel = true,
   objectPermissionsByObjectMetadataId,
+  readableRelationsWithArguments = [],
 }: MapObjectMetadataToGraphQLQueryArgs): string => {
   if (
     !isRootLevel &&
@@ -37,35 +49,81 @@ export const mapObjectMetadataToGraphQLQuery = ({
       objectPermissionsByObjectMetadataId,
       objectMetadataItem.id,
     );
-    if (!objectPermission.canReadObjectRecords) {
+    if (
+      !canAccessThroughAllRecordsOrRlsPermission({
+        objectRecordsPermissions: objectPermission,
+        operationType: 'read',
+      })
+    ) {
       return '';
     }
   }
 
-  const manyToOneRelationFields = objectMetadataItem?.fields
+  const manyToOneRelationFields = objectMetadataItem?.readableFields
     .filter((field) => field.isActive)
-    .filter((field) => field.type === FieldMetadataType.RELATION)
-    .filter((field) => isDefined(field.settings?.joinColumnName));
+    .filter((field) => {
+      if (field.type === FieldMetadataType.RELATION) {
+        return field.relation?.type === RelationType.MANY_TO_ONE;
+      }
+      if (field.type === FieldMetadataType.MORPH_RELATION) {
+        return field.settings?.relationType === RelationType.MANY_TO_ONE;
+      }
+      return false;
+    });
 
   const manyToOneRelationGqlFieldWithFieldMetadata =
-    manyToOneRelationFields.map((field) => ({
-      gqlField: field.settings?.joinColumnName,
-      fieldMetadata: field,
-    }));
-
-  const gqlFieldWithFieldMetadataThatCouldBeQueried = [
-    ...objectMetadataItem.fields
-      .filter((fieldMetadata) => fieldMetadata.isActive)
-      .map((fieldMetadata) => ({
-        gqlField: fieldMetadata.name,
+    manyToOneRelationFields.flatMap((fieldMetadata) =>
+      getRelationIdFieldNames(fieldMetadata).map((gqlField) => ({
+        gqlField,
         fieldMetadata,
       })),
-    ...manyToOneRelationGqlFieldWithFieldMetadata,
-  ].sort((gqlFieldWithFieldMetadataA, gqlFieldWithFieldMetadataB) =>
-    gqlFieldWithFieldMetadataA.gqlField.localeCompare(
-      gqlFieldWithFieldMetadataB.gqlField,
-    ),
+    );
+
+  const readableFields = objectMetadataItem.readableFields.filter(
+    (fieldMetadata) => fieldMetadata.isActive,
   );
+
+  const activeReadableFields = readableFields.flatMap((fieldMetadata) => {
+    const isMorphRelation =
+      fieldMetadata.type === FieldMetadataType.MORPH_RELATION;
+    if (!isMorphRelation) {
+      return [
+        {
+          gqlField: fieldMetadata.name,
+          fieldMetadata,
+        },
+      ];
+    }
+
+    if (!isDefined(fieldMetadata.morphRelations)) {
+      return [];
+    }
+
+    return fieldMetadata.morphRelations.map((morphRelation) => ({
+      gqlField: computeMorphRelationGqlFieldName({
+        fieldName: fieldMetadata.name,
+        relationType: morphRelation.type,
+        targetObjectMetadataNameSingular:
+          morphRelation.targetObjectMetadata.nameSingular,
+        targetObjectMetadataNamePlural:
+          morphRelation.targetObjectMetadata.namePlural,
+      }),
+      fieldMetadata,
+    }));
+  });
+
+  const gqlFieldsWithFieldMetadata = [
+    ...activeReadableFields,
+    ...manyToOneRelationGqlFieldWithFieldMetadata,
+  ];
+
+  const gqlFieldWithFieldMetadataThatCouldBeQueried =
+    gqlFieldsWithFieldMetadata.sort(
+      (gqlFieldWithFieldMetadataA, gqlFieldWithFieldMetadataB) =>
+        gqlFieldWithFieldMetadataA.gqlField.localeCompare(
+          gqlFieldWithFieldMetadataB.gqlField,
+        ),
+    );
 
   const gqlFieldWithFieldMetadataThatSouldBeQueried =
     gqlFieldWithFieldMetadataThatCouldBeQueried.filter(
@@ -78,11 +136,10 @@ export const mapObjectMetadataToGraphQLQuery = ({
     );
 
   if (!isRootLevel && computeReferences) {
-    return `{
+    return doNotTranslate(`{
       __ref
-    }`;
+    }`);
   }
-
   const mappedFields = gqlFieldWithFieldMetadataThatSouldBeQueried
     .map((gqlFieldWithFieldMetadata) => {
       const currentRecordGqlFields =
@@ -101,11 +158,30 @@ export const mapObjectMetadataToGraphQLQuery = ({
         objectPermissionsByObjectMetadataId,
       });
     })
+    .concat(
+      readableRelationsWithArguments.map(
+        ({
+          fieldMetadataItem,
+          recordGqlFields,
+          selectionHead,
+          connectionGqlFieldNames,
+        }) =>
+          mapFieldMetadataToGraphQLQuery({
+            objectMetadataItems,
+            gqlField: selectionHead,
+            fieldMetadata: fieldMetadataItem,
+            relationRecordGqlFields: recordGqlFields,
+            relationConnectionGqlFieldNames: connectionGqlFieldNames,
+            computeReferences,
+            objectPermissionsByObjectMetadataId,
+          }),
+      ),
+    )
     .filter((field) => field !== '')
     .join('\n');
 
-  return `{
+  return doNotTranslate(`{
 __typename
 ${mappedFields}
-}`;
+}`);
 };

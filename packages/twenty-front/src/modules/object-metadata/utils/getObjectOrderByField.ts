@@ -1,28 +1,28 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 
 import { getLabelIdentifierFieldMetadataItem } from '@/object-metadata/utils/getLabelIdentifierFieldMetadataItem';
-import { getOrderByForFieldMetadataType } from '@/object-metadata/utils/getOrderByForFieldMetadataType';
-import { RecordGqlOperationOrderBy } from '@/object-record/graphql/types/RecordGqlOperationOrderBy';
-import { OrderBy } from '@/types/OrderBy';
-import { isDefined } from 'twenty-shared/utils';
+import {
+  type OrderBy,
+  type RecordGqlOperationOrderBy,
+} from 'twenty-shared/types';
+import { getOrderByForFieldMetadataType, isDefined } from 'twenty-shared/utils';
 
 export const getOrderByFieldForObjectMetadataItem = (
-  objectMetadataItem: ObjectMetadataItem,
+  objectMetadataItem: EnrichedObjectMetadataItem,
   orderBy?: OrderBy | null,
 ): RecordGqlOperationOrderBy => {
   const labelIdentifierFieldMetadata =
     getLabelIdentifierFieldMetadataItem(objectMetadataItem);
 
   if (isDefined(labelIdentifierFieldMetadata)) {
-    return getOrderByForFieldMetadataType(
-      labelIdentifierFieldMetadata,
-      orderBy,
-    );
-  } else {
-    return [
-      {
-        createdAt: orderBy ?? 'DescNullsLast',
-      },
-    ];
+    return getOrderByForFieldMetadataType({
+      field: labelIdentifierFieldMetadata,
+      orderByDirection: orderBy,
+    });
   }
+  return [
+    {
+      createdAt: orderBy ?? 'DescNullsLast',
+    },
+  ];
 };

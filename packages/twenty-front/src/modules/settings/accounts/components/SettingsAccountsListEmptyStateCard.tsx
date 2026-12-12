@@ -1,74 +1,76 @@
 import { isGoogleCalendarEnabledState } from '@/client-config/states/isGoogleCalendarEnabledState';
 import { isGoogleMessagingEnabledState } from '@/client-config/states/isGoogleMessagingEnabledState';
+import { isImapSmtpCaldavEnabledState } from '@/client-config/states/isImapSmtpCaldavEnabledState';
 import { isMicrosoftCalendarEnabledState } from '@/client-config/states/isMicrosoftCalendarEnabledState';
 import { isMicrosoftMessagingEnabledState } from '@/client-config/states/isMicrosoftMessagingEnabledState';
 import { useTriggerApisOAuth } from '@/settings/accounts/hooks/useTriggerApiOAuth';
-import styled from '@emotion/styled';
+import { SettingsCard } from '@/settings/components/SettingsCard';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
-import { useRecoilValue } from 'recoil';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
-import { Button } from 'twenty-ui/input';
-import { Card, CardContent, CardHeader } from 'twenty-ui/layout';
-import { IconGoogle, IconMicrosoft } from 'twenty-ui/display';
+import { ConnectedAccountProvider, SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { IconAt, IconGoogle, IconMicrosoft } from 'twenty-ui/icon';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
-const StyledHeader = styled(CardHeader)`
-  align-items: center;
+const StyledCardsContainer = styled.div`
   display: flex;
-  height: ${({ theme }) => theme.spacing(6)};
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[2]};
 `;
 
-const StyledBody = styled(CardContent)`
-  display: flex;
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing(2)};
-`;
-
-type SettingsAccountsListEmptyStateCardProps = {
-  label?: string;
-};
-
-export const SettingsAccountsListEmptyStateCard = ({
-  label,
-}: SettingsAccountsListEmptyStateCardProps) => {
+export const SettingsAccountsListEmptyStateCard = () => {
+  const theme = useTheme();
   const { triggerApisOAuth } = useTriggerApisOAuth();
 
   const { t } = useLingui();
 
-  const isGoogleMessagingEnabled = useRecoilValue(
+  const isGoogleMessagingEnabled = useAtomStateValue(
     isGoogleMessagingEnabledState,
   );
-  const isMicrosoftMessagingEnabled = useRecoilValue(
+  const isMicrosoftMessagingEnabled = useAtomStateValue(
     isMicrosoftMessagingEnabledState,
   );
 
-  const isGoogleCalendarEnabled = useRecoilValue(isGoogleCalendarEnabledState);
+  const isGoogleCalendarEnabled = useAtomStateValue(
+    isGoogleCalendarEnabledState,
+  );
 
-  const isMicrosoftCalendarEnabled = useRecoilValue(
+  const isMicrosoftCalendarEnabled = useAtomStateValue(
     isMicrosoftCalendarEnabledState,
   );
 
-  return (
-    <Card>
-      <StyledHeader>{label || t`No connected account`}</StyledHeader>
-      <StyledBody>
-        {(isGoogleMessagingEnabled || isGoogleCalendarEnabled) && (
-          <Button
-            Icon={IconGoogle}
-            title={t`Connect with Google`}
-            variant="secondary"
-            onClick={() => triggerApisOAuth(ConnectedAccountProvider.GOOGLE)}
-          />
-        )}
+  const isImapSmtpCaldavEnabled = useAtomStateValue(
+    isImapSmtpCaldavEnabledState,
+  );
 
-        {(isMicrosoftMessagingEnabled || isMicrosoftCalendarEnabled) && (
-          <Button
-            Icon={IconMicrosoft}
-            title={t`Connect with Microsoft`}
-            variant="secondary"
-            onClick={() => triggerApisOAuth(ConnectedAccountProvider.MICROSOFT)}
-          />
-        )}
-      </StyledBody>
-    </Card>
+  return (
+    <StyledCardsContainer>
+      {(isGoogleMessagingEnabled || isGoogleCalendarEnabled) && (
+        <SettingsCard
+          Icon={<IconGoogle size={theme.icon.size.md} />}
+          title={t`Connect with Google`}
+          onClick={() => triggerApisOAuth(ConnectedAccountProvider.GOOGLE)}
+        />
+      )}
+
+      {(isMicrosoftMessagingEnabled || isMicrosoftCalendarEnabled) && (
+        <SettingsCard
+          Icon={<IconMicrosoft size={theme.icon.size.md} />}
+          title={t`Connect with Microsoft`}
+          onClick={() => triggerApisOAuth(ConnectedAccountProvider.MICROSOFT)}
+        />
+      )}
+
+      {isImapSmtpCaldavEnabled && (
+        <SettingsCard
+          to={getSettingsPath(
+            SettingsPath.AppPreferencesNewImapSmtpCaldavConnection,
+          )}
+          Icon={<IconAt size={theme.icon.size.md} />}
+          title={t`Connect via IMAP/SMTP`}
+        />
+      )}
+    </StyledCardsContainer>
   );
 };

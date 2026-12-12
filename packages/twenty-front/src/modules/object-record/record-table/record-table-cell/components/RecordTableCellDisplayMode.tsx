@@ -1,8 +1,9 @@
-import { FieldContext } from '@/object-record/record-field/contexts/FieldContext';
-import { useIsFieldInputOnly } from '@/object-record/record-field/hooks/useIsFieldInputOnly';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
+import { useIsFieldInputOnly } from '@/object-record/record-field/ui/hooks/useIsFieldInputOnly';
 import { useRecordTableBodyContextOrThrow } from '@/object-record/record-table/contexts/RecordTableBodyContext';
+import { useRecordTableRowContextOrThrow } from '@/object-record/record-table/contexts/RecordTableRowContext';
 import { useOpenRecordTableCellFromCell } from '@/object-record/record-table/record-table-cell/hooks/useOpenRecordTableCellFromCell';
-import { ReactNode, useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { RecordTableCellDisplayContainer } from './RecordTableCellDisplayContainer';
 
 export const RecordTableCellDisplayMode = ({
@@ -10,17 +11,14 @@ export const RecordTableCellDisplayMode = ({
 }: {
   children: ReactNode;
 }) => {
-  const { recordId, isReadOnly } = useContext(FieldContext);
+  const { isRecordFieldReadOnly: isReadOnly } = useContext(FieldContext);
+  const { recordId } = useRecordTableRowContextOrThrow();
 
-  const { onActionMenuDropdownOpened } = useRecordTableBodyContextOrThrow();
+  const { openRecordContextMenu } = useRecordTableBodyContextOrThrow();
 
   const { openTableCell } = useOpenRecordTableCellFromCell();
 
   const isFieldInputOnly = useIsFieldInputOnly();
-
-  const handleActionMenuDropdown = (event: React.MouseEvent) => {
-    onActionMenuDropdownOpened(event, recordId);
-  };
 
   const handleClick = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -31,7 +29,7 @@ export const RecordTableCellDisplayMode = ({
 
   return (
     <RecordTableCellDisplayContainer
-      onContextMenu={handleActionMenuDropdown}
+      onContextMenu={(event) => openRecordContextMenu({ event, recordId })}
       onClick={handleClick}
     >
       {children}

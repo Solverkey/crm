@@ -1,20 +1,19 @@
 import { objectSortDropdownSearchInputComponentState } from '@/object-record/object-sort-dropdown/states/objectSortDropdownSearchInputComponentState';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useRecoilCallback } from 'recoil';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 
 export const useResetRecordSortDropdownSearchInput = () => {
   const objectSortDropdownSearchInputCallbackState =
-    useRecoilComponentCallbackStateV2(
+    useAtomComponentStateCallbackState(
       objectSortDropdownSearchInputComponentState,
     );
 
-  const resetRecordSortDropdownSearchInput = useRecoilCallback(
-    ({ set }) =>
-      () => {
-        set(objectSortDropdownSearchInputCallbackState, '');
-      },
-    [objectSortDropdownSearchInputCallbackState],
-  );
+  const store = useStore();
+
+  const resetRecordSortDropdownSearchInput = useCallback(() => {
+    store.set(objectSortDropdownSearchInputCallbackState, '');
+  }, [objectSortDropdownSearchInputCallbackState, store]);
 
   return {
     resetRecordSortDropdownSearchInput,

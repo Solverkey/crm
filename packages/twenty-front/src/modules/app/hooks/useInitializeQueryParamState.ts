@@ -1,63 +1,76 @@
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
 
 import { billingCheckoutSessionState } from '@/auth/states/billingCheckoutSessionState';
-import { BillingCheckoutSession } from '@/auth/types/billingCheckoutSession.type';
-import { BILLING_CHECKOUT_SESSION_DEFAULT_VALUE } from '@/billing/constants/BillingCheckoutSessionDefaultValue';
-import deepEqual from 'deep-equal';
+import { affiliatePartnerNameState } from '@/auth/states/affiliatePartnerNameState';
+import { returnToPathState } from '@/auth/states/returnToPathState';
+import { type BillingCheckoutSession } from '@/auth/types/BillingCheckoutSession';
+import { isValidReturnToPath } from '@/auth/utils/isValidReturnToPath';
+import { BILLING_CHECKOUT_SESSION_DEFAULT_VALUE } from '@/settings/billing/constants/BillingCheckoutSessionDefaultValue';
+import { useStore } from 'jotai';
+import { isDefined, normalizePartner } from 'twenty-shared/utils';
+import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
 
-// Initialize state that are hydrated from query parameters
-// We used to use recoil-sync to do this, but it was causing issues with Firefox
 export const useInitializeQueryParamState = () => {
-  const initializeQueryParamState = useRecoilCallback(
-    ({ set, snapshot }) =>
-      () => {
-        const handlers = {
-          billingCheckoutSession: (value: string) => {
-            const billingCheckoutSession = snapshot
-              .getLoadable(billingCheckoutSessionState)
-              .getValue();
+  const store = useStore();
+  const initializeQueryParamState = useCallback(() => {
+    const handlers: Record<string, (value: string) => void> = {
+      billingCheckoutSession: (value: string) => {
+        const billingCheckoutSession = store.get(
+          billingCheckoutSessionState.atom,
+        );
 
-            try {
-              const parsedValue = JSON.parse(decodeURIComponent(value));
+        try {
+          const parsedValue = JSON.parse(decodeURIComponent(value));
 
-              if (
-                typeof parsedValue === 'object' &&
-                parsedValue !== null &&
-                'plan' in parsedValue &&
-                'interval' in parsedValue &&
-                'requirePaymentMethod' in parsedValue &&
-                !deepEqual(billingCheckoutSession, parsedValue)
-              ) {
-                set(
-                  billingCheckoutSessionState,
-                  parsedValue as BillingCheckoutSession,
-                );
-              }
-            } catch (error) {
-              // eslint-disable-next-line no-console
-              console.error(
-                'Failed to parse billingCheckoutSession from URL',
-                error,
-              );
-              set(
-                billingCheckoutSessionState,
-                BILLING_CHECKOUT_SESSION_DEFAULT_VALUE,
-              );
-            }
-          },
-        };
-
-        const queryParams = new URLSearchParams(window.location.search);
-
-        for (const [paramName, handler] of Object.entries(handlers)) {
-          const value = queryParams.get(paramName);
-          if (value !== null) {
-            handler(value);
+          if (
+            typeof parsedValue === 'object' &&
+            parsedValue !== null &&
+            'interval' in parsedValue &&
+            'requirePaymentMethod' in parsedValue &&
+            !isDeeplyEqual(billingCheckoutSession, parsedValue)
+          ) {
+            store.set(
+              billingCheckoutSessionState.atom,
+              parsedValue as BillingCheckoutSession,
+            );
           }
+        } catch (error) {
+          // oxlint-disable-next-line no-console
+          console.error(
+            'Failed to parse billingCheckoutSession from URL',
+            error,
+          );
+          store.set(
+            billingCheckoutSessionState.atom,
+            BILLING_CHECKOUT_SESSION_DEFAULT_VALUE,
+          );
         }
       },
-    [],
-  );
+      returnToPath: (value: string) => {
+        if (isValidReturnToPath(value)) {
+          store.set(returnToPathState.atom, value);
+        }
+      },
+      via: (value: string) => {
+        const affiliatePartnerName = normalizePartner(value);
+
+        if (isDefined(affiliatePartnerName)) {
+          store.set(affiliatePartnerNameState.atom, {
+            partner: affiliatePartnerName,
+          });
+        }
+      },
+    };
+
+    const queryParams = new URLSearchParams(window.location.search);
+
+    for (const [paramName, handler] of Object.entries(handlers)) {
+      const value = queryParams.get(paramName);
+      if (value !== null) {
+        handler(value);
+      }
+    }
+  }, [store]);
 
   return { initializeQueryParamState };
 };

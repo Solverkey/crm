@@ -1,52 +1,25 @@
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 
-import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
-import { isRowSelectedComponentFamilyState } from '@/object-record/record-table/record-table-row/states/isRowSelectedComponentFamilyState';
-import { allRowsSelectedStatusComponentSelector } from '@/object-record/record-table/states/selectors/allRowsSelectedStatusComponentSelector';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
+import { useSelectAllRecords } from '@/object-record/record-selection/hooks/useSelectAllRecords';
+import { hasUserSelectedAllRecordsComponentState } from '@/object-record/record-selection/states/hasUserSelectedAllRecordsComponentState';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 
 export const useSelectAllRows = (recordTableId?: string) => {
-  const allRowsSelectedStatusSelector = useRecoilComponentCallbackStateV2(
-    allRowsSelectedStatusComponentSelector,
-    recordTableId,
-  );
-  const isRowSelectedFamilyState = useRecoilComponentCallbackStateV2(
-    isRowSelectedComponentFamilyState,
-    recordTableId,
-  );
-  const recordIndexAllRecordIdsSelector = useRecoilComponentCallbackStateV2(
-    recordIndexAllRecordIdsComponentSelector,
+  const { selectAllRecords } = useSelectAllRecords(recordTableId);
+
+  const hasUserSelectedAllRecords = useAtomComponentStateCallbackState(
+    hasUserSelectedAllRecordsComponentState,
     recordTableId,
   );
 
-  const selectAllRows = useRecoilCallback(
-    ({ set, snapshot }) =>
-      () => {
-        const allRowsSelectedStatus = getSnapshotValue(
-          snapshot,
-          allRowsSelectedStatusSelector,
-        );
+  const store = useStore();
 
-        const allRecordIds = getSnapshotValue(
-          snapshot,
-          recordIndexAllRecordIdsSelector,
-        );
-
-        for (const recordId of allRecordIds) {
-          const isSelected =
-            allRowsSelectedStatus === 'none' ||
-            allRowsSelectedStatus === 'some';
-
-          set(isRowSelectedFamilyState(recordId), isSelected);
-        }
-      },
-    [
-      allRowsSelectedStatusSelector,
-      recordIndexAllRecordIdsSelector,
-      isRowSelectedFamilyState,
-    ],
-  );
+  const selectAllRows = useCallback(() => {
+    if (selectAllRecords()) {
+      store.set(hasUserSelectedAllRecords, true);
+    }
+  }, [selectAllRecords, hasUserSelectedAllRecords, store]);
 
   return {
     selectAllRows,

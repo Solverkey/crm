@@ -1,24 +1,25 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { FieldDisplay } from '@/object-record/record-field/components/FieldDisplay';
-import { FieldContext } from '@/object-record/record-field/contexts/FieldContext';
-import { RecordFieldComponentInstanceContext } from '@/object-record/record-field/states/contexts/RecordFieldComponentInstanceContext';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { FieldDisplay } from '@/object-record/record-field/ui/components/FieldDisplay';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
+import { RecordFieldComponentInstanceContext } from '@/object-record/record-field/ui/states/contexts/RecordFieldComponentInstanceContext';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 type EventFieldDiffValueProps = {
   diffArtificialRecordStoreId: string;
-  mainObjectMetadataItem: ObjectMetadataItem;
+  mainObjectMetadataItem: EnrichedObjectMetadataItem;
   fieldMetadataItem: FieldMetadataItem;
 };
 
 const StyledEventFieldDiffValue = styled.div`
   align-items: center;
+  color: ${themeCssVariables.font.color.primary};
   display: flex;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: ${({ theme }) => theme.font.color.primary};
 `;
 
 export const EventFieldDiffValue = ({
@@ -49,7 +50,7 @@ export const EventFieldDiffValue = ({
               },
               defaultValue: fieldMetadataItem.defaultValue,
             },
-            isReadOnly: false,
+            isRecordFieldReadOnly: false,
           }}
         >
           <FieldDisplay />

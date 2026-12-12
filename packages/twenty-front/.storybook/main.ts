@@ -1,4 +1,4 @@
-import { StorybookConfig } from '@storybook/react-vite';
+import type { StorybookConfig } from '@storybook/react-vite';
 
 const computeStoriesGlob = () => {
   if (process.env.STORYBOOK_SCOPE === 'pages') {
@@ -28,9 +28,11 @@ const computeStoriesGlob = () => {
   return ['../src/**/*.docs.mdx', '../src/**/*.stories.@(js|jsx|ts|tsx)'];
 };
 
+const isCoverageEnabled = process.env.STORYBOOK_COVERAGE === 'true';
+
 const config: StorybookConfig = {
   stories: computeStoriesGlob(),
-  staticDirs: ['../public'],
+
   build: {
     test: {
       disabledAddons: [
@@ -39,33 +41,29 @@ const config: StorybookConfig = {
       ],
     },
   },
+
   addons: [
+    '@storybook-community/storybook-addon-cookie',
     '@storybook/addon-links',
-    '@storybook/addon-essentials',
-    '@storybook/addon-onboarding',
-    '@storybook/addon-interactions',
-    '@storybook/addon-coverage',
-    'storybook-dark-mode',
-    'storybook-addon-cookie',
+    ...(isCoverageEnabled ? ['@storybook/addon-coverage'] : []),
     'storybook-addon-pseudo-states',
-    'storybook-addon-mock-date'
+    'storybook-addon-mock-date',
+    '@storybook/addon-vitest',
   ],
-  framework: {
-    name: '@storybook/react-vite',
-    options: {},
-  },
-  viteFinal: async (config) => {
-    // Merge custom configuration into the default config
+
+  framework: '@storybook/react-vite',
+
+  viteFinal: async (viteConfig) => {
     const { mergeConfig } = await import('vite');
 
-    return mergeConfig(config, {
-      resolve: {
-        alias: {
-          'react-dom/client': 'react-dom/profiling',
-        },
-      },
+    return mergeConfig(viteConfig, {
+      logLevel: 'warn',
     });
   },
+
   logLevel: 'error',
+
+  docs: {},
 };
+
 export default config;

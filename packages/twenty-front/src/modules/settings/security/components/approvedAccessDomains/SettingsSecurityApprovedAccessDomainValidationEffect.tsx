@@ -1,17 +1,22 @@
+import { approvedAccessDomainsState } from '@/settings/security/states/ApprovedAccessDomainsState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { useMutation } from '@apollo/client/react';
+import { t } from '@lingui/core/macro';
 import { useEffect } from 'react';
-import { useValidateApprovedAccessDomainMutation } from '~/generated/graphql';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
 import { useSearchParams } from 'react-router-dom';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
 import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
+import { ValidateApprovedAccessDomainDocument } from '~/generated-metadata/graphql';
 
 export const SettingsSecurityApprovedAccessDomainValidationEffect = () => {
-  const [validateApprovedAccessDomainMutation] =
-    useValidateApprovedAccessDomainMutation();
-  const { enqueueSnackBar } = useSnackBar();
+  const [validateApprovedAccessDomainMutation] = useMutation(
+    ValidateApprovedAccessDomainDocument,
+  );
+  const { enqueueToast } = useToast();
   const [searchParams] = useSearchParams();
   const approvedAccessDomainId = searchParams.get('wtdId');
   const validationToken = searchParams.get('validationToken');
+  const setApprovedAccessDomains = useSetAtomState(approvedAccessDomainsState);
 
   useEffect(() => {
     if (isDefined(validationToken) && isDefined(approvedAccessDomainId)) {
@@ -23,21 +28,34 @@ export const SettingsSecurityApprovedAccessDomainValidationEffect = () => {
           },
         },
         onCompleted: () => {
-          enqueueSnackBar('Approved access domain validated', {
+          setApprovedAccessDomains((approvedAccessDomains) =>
+            approvedAccessDomains.map((approvedAccessDomain) => ({
+              ...approvedAccessDomain,
+              isValidated:
+                approvedAccessDomain.id === approvedAccessDomainId
+                  ? true
+                  : approvedAccessDomain.isValidated,
+            })),
+          );
+          enqueueToast({
+            status: 'success',
+            children: t`Approved access domain validated`,
             dedupeKey: 'approved-access-domain-validation-dedupe-key',
-            variant: SnackBarVariant.Success,
           });
         },
-        onError: () => {
-          enqueueSnackBar('Error validating approved access domain', {
+        onError: (error) => {
+          enqueueToast({
+            status: 'error',
+            children: error?.message
+              ? error.message
+              : t`Error validating approved access domain`,
             dedupeKey: 'approved-access-domain-validation-error-dedupe-key',
-            variant: SnackBarVariant.Error,
           });
         },
       });
     }
     // Validate approved access domain only needs to run once at mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return <></>;

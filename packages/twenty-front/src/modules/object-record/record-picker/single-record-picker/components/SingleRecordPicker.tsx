@@ -1,18 +1,19 @@
+import { type SingleRecordPickerMenuItemsWithSearchProps } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerMenuItemsWithSearchProps';
 import { useRef } from 'react';
 
-import {
-  SingleRecordPickerMenuItemsWithSearch,
-  SingleRecordPickerMenuItemsWithSearchProps,
-} from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerMenuItemsWithSearch';
+import { SingleRecordPickerMenuItemsWithSearch } from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerMenuItemsWithSearch';
 import { SingleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/single-record-picker/states/contexts/SingleRecordPickerComponentInstanceContext';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { singleRecordPickerSearchFilterComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSearchFilterComponentState';
+import { type RecordPickerPickableMorphItem } from '@/object-record/record-picker/types/RecordPickerPickableMorphItem';
+import { LegacyDropdownContent } from '@/ui/layout/dropdown/components/LegacyDropdownContent';
 import { useListenClickOutside } from '@/ui/utilities/pointer-event/hooks/useListenClickOutside';
-import { isDefined } from 'twenty-shared/utils';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 
 export const SINGLE_RECORD_PICKER_LISTENER_ID = 'single-record-select';
 
 export type SingleRecordPickerProps = {
   componentInstanceId: string;
+  dropdownWidth?: number;
 } & SingleRecordPickerMenuItemsWithSearchProps;
 
 export const SingleRecordPicker = ({
@@ -21,16 +22,38 @@ export const SingleRecordPicker = ({
   excludedRecordIds,
   onCancel,
   onCreate,
-  onRecordSelected,
-  objectNameSingular,
+  onMorphItemSelected,
+  objectNameSingulars,
   componentInstanceId,
   layoutDirection,
+  dropdownWidth,
+  focusId,
 }: SingleRecordPickerProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const setSingleRecordPickerSearchFilter = useSetAtomComponentState(
+    singleRecordPickerSearchFilterComponentState,
+    componentInstanceId,
+  );
+
+  const handleCancel = () => {
+    setSingleRecordPickerSearchFilter('');
+
+    onCancel?.();
+  };
+
+  const handleMorphItemSelected = (
+    selectedMorphItem?: RecordPickerPickableMorphItem | undefined,
+  ) => {
+    setSingleRecordPickerSearchFilter('');
+
+    onMorphItemSelected?.(selectedMorphItem);
+  };
 
   useListenClickOutside({
     refs: [containerRef],
     callback: (event) => {
+      event.preventDefault();
       event.stopImmediatePropagation();
 
       const weAreNotInAnHTMLInput = !(
@@ -38,8 +61,8 @@ export const SingleRecordPicker = ({
         event.target.tagName === 'INPUT'
       );
 
-      if (weAreNotInAnHTMLInput && isDefined(onCancel)) {
-        onCancel();
+      if (weAreNotInAnHTMLInput) {
+        handleCancel();
       }
     },
     listenerId: SINGLE_RECORD_PICKER_LISTENER_ID,
@@ -49,20 +72,21 @@ export const SingleRecordPicker = ({
     <SingleRecordPickerComponentInstanceContext.Provider
       value={{ instanceId: componentInstanceId }}
     >
-      <DropdownContent ref={containerRef}>
+      <LegacyDropdownContent ref={containerRef} widthInPixels={dropdownWidth}>
         <SingleRecordPickerMenuItemsWithSearch
+          focusId={focusId}
           {...{
             EmptyIcon,
             emptyLabel,
             excludedRecordIds,
-            onCancel,
+            onCancel: handleCancel,
             onCreate,
-            onRecordSelected,
-            objectNameSingular,
+            onMorphItemSelected: handleMorphItemSelected,
+            objectNameSingulars,
             layoutDirection,
           }}
         />
-      </DropdownContent>
+      </LegacyDropdownContent>
     </SingleRecordPickerComponentInstanceContext.Provider>
   );
 };

@@ -1,28 +1,30 @@
 import { SettingsNewAccountSection } from '@/settings/accounts/components/SettingsNewAccountSection';
+import { useAccountsSettingsBreadcrumbLink } from '@/settings/app-preferences/hooks/useAccountsSettingsBreadcrumbLink';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { useLingui } from '@lingui/react/macro';
 
 export const SettingsNewAccount = () => {
+  const { t } = useLingui();
+  const accountsBreadcrumbLink = useAccountsSettingsBreadcrumbLink();
+
   return (
-    <SubMenuTopBarContainer
-      title="New Account"
+    <SettingsPageLayout
+      title={t`New Account`}
       links={[
         {
-          children: 'User',
+          children: t`User`,
           href: getSettingsPath(SettingsPath.ProfilePage),
         },
-        {
-          children: 'Accounts',
-          href: getSettingsPath(SettingsPath.Accounts),
-        },
-        { children: `New` },
+        accountsBreadcrumbLink,
+        { children: t`New` },
       ]}
     >
       <SettingsPageContainer>
         <SettingsNewAccountSection />
       </SettingsPageContainer>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

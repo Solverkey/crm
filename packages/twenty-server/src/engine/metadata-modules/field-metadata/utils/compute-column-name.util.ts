@@ -1,14 +1,14 @@
-import { FieldMetadataType } from 'twenty-shared/types';
-
-import { CompositeProperty } from 'src/engine/metadata-modules/field-metadata/interfaces/composite-type.interface';
-import { FieldMetadataInterface } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata.interface';
+import {
+  type FieldMetadataType,
+  type CompositeProperty,
+} from 'twenty-shared/types';
+import { pascalCase } from 'twenty-shared/utils';
 
 import {
   FieldMetadataException,
   FieldMetadataExceptionCode,
 } from 'src/engine/metadata-modules/field-metadata/field-metadata.exception';
 import { isCompositeFieldMetadataType } from 'src/engine/metadata-modules/field-metadata/utils/is-composite-field-metadata-type.util';
-import { pascalCase } from 'src/utils/pascal-case';
 
 type ComputeColumnNameOptions = { isForeignKey?: boolean };
 
@@ -18,16 +18,7 @@ export type FieldTypeAndNameMetadata = {
 };
 
 export function computeColumnName(
-  fieldName: string,
-  options?: ComputeColumnNameOptions,
-): string;
-export function computeColumnName<T extends FieldMetadataType>(
-  fieldMetadata: FieldMetadataInterface<T>,
-  ioptions?: ComputeColumnNameOptions,
-): string;
-// TODO: If we need to implement custom name logic for columns, we can do it here
-export function computeColumnName<T extends FieldMetadataType>(
-  fieldMetadataOrFieldName: FieldMetadataInterface<T> | string,
+  fieldMetadataOrFieldName: FieldTypeAndNameMetadata | string,
   options?: ComputeColumnNameOptions,
 ): string {
   const generateName = (name: string) => {
@@ -47,19 +38,9 @@ export function computeColumnName<T extends FieldMetadataType>(
 
   return generateName(fieldMetadataOrFieldName.name);
 }
+
 export function computeCompositeColumnName(
-  fieldName: string,
-  compositeProperty: CompositeProperty,
-): string;
-export function computeCompositeColumnName<T extends FieldMetadataType>(
-  fieldMetadata: FieldTypeAndNameMetadata | FieldMetadataInterface<T>,
-  compositeProperty: CompositeProperty,
-): string;
-export function computeCompositeColumnName<T extends FieldMetadataType>(
-  fieldMetadataOrFieldName:
-    | FieldTypeAndNameMetadata
-    | FieldMetadataInterface<T>
-    | string,
+  fieldMetadataOrFieldName: FieldTypeAndNameMetadata | string,
   compositeProperty: CompositeProperty,
 ): string {
   const generateName = (name: string) => {
@@ -77,7 +58,5 @@ export function computeCompositeColumnName<T extends FieldMetadataType>(
     );
   }
 
-  return `${fieldMetadataOrFieldName.name}${pascalCase(
-    compositeProperty.name,
-  )}`;
+  return generateName(fieldMetadataOrFieldName.name);
 }

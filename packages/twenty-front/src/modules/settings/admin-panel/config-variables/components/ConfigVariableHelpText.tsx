@@ -1,13 +1,14 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 
 import { isConfigVariablesInDbEnabledState } from '@/client-config/states/isConfigVariablesInDbEnabledState';
-import { useRecoilValue } from 'recoil';
-import { ConfigSource, ConfigVariable } from '~/generated/graphql';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { ConfigSource, type ConfigVariable } from '~/generated-admin/graphql';
 
 const StyledHelpText = styled.div<{ color?: string }>`
-  color: ${({ theme, color }) => color || theme.font.color.tertiary};
-  font-size: ${({ theme }) => theme.font.size.sm};
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.sm};
   line-height: 1.5;
 `;
 
@@ -21,7 +22,7 @@ export const ConfigVariableHelpText = ({
   variable,
   hasValueChanged,
 }: ConfigVariableHelpTextProps) => {
-  const isConfigVariablesInDbEnabled = useRecoilValue(
+  const isConfigVariablesInDbEnabled = useAtomStateValue(
     isConfigVariablesInDbEnabledState,
   );
   const { t } = useLingui();
@@ -70,15 +71,14 @@ export const ConfigVariableHelpText = ({
           </StyledHelpText>
         </>
       );
-    } else {
-      return (
-        <StyledHelpText>
-          {isFromEnvironment
-            ? t`Current value from server environment. Set a custom value to override.`
-            : t`Using default value. Set a custom value to override.`}
-        </StyledHelpText>
-      );
     }
+    return (
+      <StyledHelpText>
+        {isFromEnvironment
+          ? t`Current value from server environment. Set a custom value to override.`
+          : t`Using default value. Set a custom value to override.`}
+      </StyledHelpText>
+    );
   }
 
   return <StyledHelpText>{t`This should never happen`}</StyledHelpText>;

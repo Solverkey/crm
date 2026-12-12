@@ -1,7 +1,7 @@
 import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
-import { AggregateOperationsOmittingStandardOperations } from '@/object-record/types/AggregateOperationsOmittingStandardOperations';
+import { type AggregateOperationsOmittingStandardOperations } from '@/object-record/types/AggregateOperationsOmittingStandardOperations';
 import { isFieldTypeValidForAggregateOperation } from '@/object-record/utils/isFieldTypeValidForAggregateOperation';
-import { FieldMetadataType } from '~/generated/graphql';
+import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 describe('isFieldTypeValidForAggregateOperation', () => {
   it('should return true for valid field types and operations', () => {
@@ -18,6 +18,30 @@ describe('isFieldTypeValidForAggregateOperation', () => {
         AggregateOperations.MIN,
       ),
     ).toBe(true);
+  });
+
+  it('should allow min, max and avg but not sum for rating fields', () => {
+    expect(
+      (
+        [
+          AggregateOperations.MIN,
+          AggregateOperations.MAX,
+          AggregateOperations.AVG,
+        ] as const
+      ).every((operation) =>
+        isFieldTypeValidForAggregateOperation(
+          FieldMetadataType.RATING,
+          operation,
+        ),
+      ),
+    ).toBe(true);
+
+    expect(
+      isFieldTypeValidForAggregateOperation(
+        FieldMetadataType.RATING,
+        AggregateOperations.SUM,
+      ),
+    ).toBe(false);
   });
 
   it('should return false for invalid field types', () => {

@@ -1,69 +1,75 @@
-import { UseFilters, UseGuards } from '@nestjs/common';
-import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { UseFilters, UseGuards, UsePipes } from '@nestjs/common';
+import { Args, Mutation } from '@nestjs/graphql';
 
-import { buildCreatedByFromFullNameMetadata } from 'src/engine/core-modules/actor/utils/build-created-by-from-full-name-metadata.util';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { RunWorkflowVersionInput } from 'src/engine/core-modules/workflow/dtos/run-workflow-version-input.dto';
+import { PermissionFlagType } from 'twenty-shared/constants';
+
+import { CoreResolver } from 'src/engine/api/graphql/graphql-config/decorators/core-resolver.decorator';
+import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
+import { PreventNestToAutoLogGraphqlErrorsFilter } from 'src/engine/core-modules/graphql/filters/prevent-nest-to-auto-log-graphql-errors.filter';
+import { ResolverValidationPipe } from 'src/engine/core-modules/graphql/pipes/resolver-validation.pipe';
+import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
 import { WorkflowRunDTO } from 'src/engine/core-modules/workflow/dtos/workflow-run.dto';
+import { WorkflowQueryValidationGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-query-validation-graphql-api-exception.filter';
 import { WorkflowTriggerGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-trigger-graphql-api-exception.filter';
-import { AuthUser } from 'src/engine/decorators/auth/auth-user.decorator';
-import { AuthWorkspaceMemberId } from 'src/engine/decorators/auth/auth-workspace-member-id.decorator';
-import { SettingsPermissionsGuard } from 'src/engine/guards/settings-permissions.guard';
-import { UserAuthGuard } from 'src/engine/guards/user-auth.guard';
-import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
-import { SettingPermissionType } from 'src/engine/metadata-modules/permissions/constants/setting-permission-type.constants';
-import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/metadata-modules/permissions/utils/permissions-graphql-api-exception.filter';
-import { WorkflowTriggerWorkspaceService } from 'src/modules/workflow/workflow-trigger/workspace-services/workflow-trigger.workspace-service';
+import { WorkflowVersionValidationGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-version-validation-graphql-api-exception.filter';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
+import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/permissions/utils/permissions-graphql-api-exception.filter';
+import { WorkflowRunnerWorkspaceService } from 'src/modules/workflow/workflow-runner/workspace-services/workflow-runner.workspace-service';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 
-@Resolver()
+@CoreResolver()
 @UseGuards(
-  WorkspaceAuthGuard,
-  UserAuthGuard,
-  SettingsPermissionsGuard(SettingPermissionType.WORKFLOWS),
+  AccessPolicyGuard({
+    authPrincipals: {
+      userSession: {
+        standard: true,
+        impersonated: true,
+        playground: true,
+        workspaceAgnostic: false,
+      },
+      apiKey: true,
+      oauthClient: true,
+      application: true,
+    },
+    requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+  }),
 )
+@UsePipes(ResolverValidationPipe)
 @UseFilters(
   WorkflowTriggerGraphqlApiExceptionFilter,
+  WorkflowQueryValidationGraphqlApiExceptionFilter,
+  WorkflowVersionValidationGraphqlApiExceptionFilter,
   PermissionsGraphqlApiExceptionFilter,
+  PreventNestToAutoLogGraphqlErrorsFilter,
+  AuthGraphqlApiExceptionFilter,
 )
 export class WorkflowTriggerResolver {
   constructor(
-    private readonly workflowTriggerWorkspaceService: WorkflowTriggerWorkspaceService,
+    private readonly workflowRunnerWorkspaceService: WorkflowRunnerWorkspaceService,
   ) {}
 
-  @Mutation(() => Boolean)
-  async activateWorkflowVersion(
-    @Args('workflowVersionId') workflowVersionId: string,
+  @Mutation(() => WorkflowRunDTO)
+  async stopWorkflowRun(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('workflowRunId', { type: () => UUIDScalarType })
+    workflowRunId: string,
   ) {
-    return await this.workflowTriggerWorkspaceService.activateWorkflowVersion(
-      workflowVersionId,
-    );
-  }
-
-  @Mutation(() => Boolean)
-  async deactivateWorkflowVersion(
-    @Args('workflowVersionId') workflowVersionId: string,
-  ) {
-    return await this.workflowTriggerWorkspaceService.deactivateWorkflowVersion(
-      workflowVersionId,
+    return this.workflowRunnerWorkspaceService.stopWorkflowRun(
+      workspace.id,
+      workflowRunId,
     );
   }
 
   @Mutation(() => WorkflowRunDTO)
-  async runWorkflowVersion(
-    @AuthWorkspaceMemberId() workspaceMemberId: string,
-    @AuthUser() user: User,
-    @Args('input') { workflowVersionId, payload }: RunWorkflowVersionInput,
+  async retryWorkflowRun(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('workflowRunId', { type: () => UUIDScalarType })
+    workflowRunId: string,
   ) {
-    return await this.workflowTriggerWorkspaceService.runWorkflowVersion({
-      workflowVersionId,
-      payload: payload ?? {},
-      createdBy: buildCreatedByFromFullNameMetadata({
-        fullNameMetadata: {
-          firstName: user.firstName,
-          lastName: user.lastName,
-        },
-        workspaceMemberId: workspaceMemberId,
-      }),
-    });
+    return this.workflowRunnerWorkspaceService.retryWorkflowRun(
+      workspace.id,
+      workflowRunId,
+    );
   }
 }

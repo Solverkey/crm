@@ -1,54 +1,38 @@
 import { useContext } from 'react';
 
-import { FieldContext } from '@/object-record/record-field/contexts/FieldContext';
-import { FieldDefinition } from '@/object-record/record-field/types/FieldDefinition';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { useRecordTableRowContextOrThrow } from '@/object-record/record-table/contexts/RecordTableRowContext';
-import { TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
-
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
 import { useRecordTableBodyContextOrThrow } from '@/object-record/record-table/contexts/RecordTableBodyContext';
 import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
-import { TableHotkeyScope } from '../../types/TableHotkeyScope';
-
-export const DEFAULT_CELL_SCOPE: HotkeyScope = {
-  scope: TableHotkeyScope.CellEditMode,
-};
-
-export type OpenTableCellArgs = {
-  initialValue?: string;
-  cellPosition: TableCellPosition;
-  isReadOnly: boolean;
-  pathToShowPage: string;
-  customCellHotkeyScope: HotkeyScope | null;
-  fieldDefinition: FieldDefinition<FieldMetadata>;
-  recordId: string;
-};
+import { useGetRecordTableCellPosition } from '@/object-record/record-table/record-table-cell/hooks/useGetRecordTableCellPosition';
+import { isDefined } from 'twenty-shared/utils';
 
 export const useOpenRecordTableCellFromCell = () => {
-  const { recordId, fieldDefinition, isReadOnly } = useContext(FieldContext);
+  const {
+    recordId,
+    fieldDefinition,
+    isRecordFieldReadOnly: isReadOnly,
+  } = useContext(FieldContext);
 
-  const { pathToShowPage, objectNameSingular } =
-    useRecordTableRowContextOrThrow();
+  const { recordField } = useContext(RecordTableCellContext);
 
   const { onOpenTableCell } = useRecordTableBodyContextOrThrow();
 
-  const { cellPosition } = useContext(RecordTableCellContext);
+  const { getRecordTableCellPosition } = useGetRecordTableCellPosition();
 
-  const openTableCell = (
-    initialValue?: string,
-    isActionButtonClick = false,
-    isNavigating = false,
-  ) => {
+  const openTableCell = (initialValue?: string, isNavigating = false) => {
+    const cellPosition = getRecordTableCellPosition();
+
+    if (!isDefined(cellPosition)) {
+      return;
+    }
+
     onOpenTableCell({
       cellPosition,
       recordId,
+      recordFieldId: recordField.id,
       fieldDefinition,
       isReadOnly,
-      pathToShowPage,
-      objectNameSingular,
       initialValue,
-      isActionButtonClick,
       isNavigating,
     });
   };

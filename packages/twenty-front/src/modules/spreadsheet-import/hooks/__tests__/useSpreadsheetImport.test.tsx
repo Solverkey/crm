@@ -1,65 +1,64 @@
 import { renderHook } from '@testing-library/react';
-import { RecoilRoot, useRecoilState } from 'recoil';
+import { Provider as JotaiProvider } from 'jotai';
+import React, { act } from 'react';
 
 import { useOpenSpreadsheetImportDialog } from '@/spreadsheet-import/hooks/useOpenSpreadsheetImportDialog';
 import { spreadsheetImportDialogState } from '@/spreadsheet-import/states/spreadsheetImportDialogState';
 import { SpreadsheetImportStepType } from '@/spreadsheet-import/steps/types/SpreadsheetImportStepType';
 import {
-  ImportedRow,
-  SpreadsheetImportDialogOptions,
+  type ImportedRow,
+  type SpreadsheetImportDialogOptions,
 } from '@/spreadsheet-import/types';
-import { act } from 'react';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
-  <RecoilRoot>{children}</RecoilRoot>
+  <JotaiProvider store={jotaiStore}>{children}</JotaiProvider>
 );
-type SpreadsheetKey = 'spreadsheet_key';
 
-export const mockedSpreadsheetOptions: SpreadsheetImportDialogOptions<SpreadsheetKey> =
-  {
-    onClose: () => {},
-    fields: [],
-    uploadStepHook: async () => [],
-    selectHeaderStepHook: async (
-      headerValues: ImportedRow,
-      data: ImportedRow[],
-    ) => ({
-      headerRow: headerValues,
-      importedRows: data,
-    }),
-    matchColumnsStepHook: async () => [],
-    rowHook: () => ({ spreadsheet_key: 'rowHook' }),
-    tableHook: () => [{ spreadsheet_key: 'tableHook' }],
-    onSubmit: async () => {},
-    allowInvalidSubmit: false,
-    customTheme: {},
-    maxRecords: 10,
-    maxFileSize: 50,
-    autoMapHeaders: true,
-    autoMapDistance: 1,
-    initialStepState: {
-      type: SpreadsheetImportStepType.upload,
-    },
-    dateFormat: 'MM/DD/YY',
-    parseRaw: true,
-    rtl: false,
-    selectHeader: true,
-    availableFieldMetadataItems: [],
-  };
+export const mockedSpreadsheetOptions: SpreadsheetImportDialogOptions = {
+  onClose: () => {},
+  spreadsheetImportFields: [],
+  uploadStepHook: async () => [],
+  selectHeaderStepHook: async (
+    headerValues: ImportedRow,
+    data: ImportedRow[],
+  ) => ({
+    headerRow: headerValues,
+    importedRows: data,
+  }),
+  matchColumnsStepHook: async () => [],
+  rowHook: () => ({ spreadsheet_key: 'rowHook' }),
+  tableHook: () => [{ spreadsheet_key: 'tableHook' }],
+  onSubmit: async () => {},
+  allowInvalidSubmit: false,
+  customTheme: {},
+  maxRecords: 10,
+  maxFileSize: 50,
+  autoMapHeaders: true,
+  autoMapDistance: 1,
+  initialStepState: {
+    type: SpreadsheetImportStepType.upload,
+  },
+  dateFormat: 'MM/DD/YY',
+  parseRaw: true,
+  rtl: false,
+  selectHeader: true,
+  availableFieldMetadataItems: [],
+};
 
 describe('useSpreadsheetImport', () => {
-  it('should set isOpen to true, and update the options in the Recoil state', async () => {
+  it('should set isOpen to true, and update the options in state', async () => {
     const { result } = renderHook(
       () => ({
-        useSpreadsheetImport: useOpenSpreadsheetImportDialog<SpreadsheetKey>(),
-        spreadsheetImportState: useRecoilState(spreadsheetImportDialogState)[0],
+        useSpreadsheetImport: useOpenSpreadsheetImportDialog(),
       }),
       {
         wrapper: Wrapper,
       },
     );
-    expect(result.current.spreadsheetImportState).toStrictEqual({
+    expect(jotaiStore.get(spreadsheetImportDialogState.atom)).toStrictEqual({
       isOpen: false,
+      isStepBarVisible: true,
       options: null,
     });
     act(() => {
@@ -67,8 +66,9 @@ describe('useSpreadsheetImport', () => {
         mockedSpreadsheetOptions,
       );
     });
-    expect(result.current.spreadsheetImportState).toStrictEqual({
+    expect(jotaiStore.get(spreadsheetImportDialogState.atom)).toStrictEqual({
       isOpen: true,
+      isStepBarVisible: true,
       options: mockedSpreadsheetOptions,
     });
   });

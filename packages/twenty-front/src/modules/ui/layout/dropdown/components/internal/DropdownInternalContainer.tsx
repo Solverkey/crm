@@ -1,36 +1,29 @@
-import { RootStackingContextZIndices } from '@/ui/layout/constants/RootStackingContextZIndices';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { useInternalHotkeyScopeManagement } from '@/ui/layout/dropdown/hooks/useInternalHotkeyScopeManagement';
+import { StyledOverlayPortalLayer } from '@/ui/layout/overlay/components/StyledOverlayPortalLayer';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
+
 import { activeDropdownFocusIdState } from '@/ui/layout/dropdown/states/activeDropdownFocusIdState';
+import { dropdownPlacementComponentState } from '@/ui/layout/dropdown/states/dropdownPlacementComponentState';
 import { dropdownMaxHeightComponentState } from '@/ui/layout/dropdown/states/internal/dropdownMaxHeightComponentState';
 import { dropdownMaxWidthComponentState } from '@/ui/layout/dropdown/states/internal/dropdownMaxWidthComponentState';
+import { isDropdownOpenComponentState } from '@/ui/layout/dropdown/states/isDropdownOpenComponentState';
 import { OverlayContainer } from '@/ui/layout/overlay/components/OverlayContainer';
 import { HotkeyEffect } from '@/ui/utilities/hotkey/components/HotkeyEffect';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
 import { ClickOutsideListenerContext } from '@/ui/utilities/pointer-event/contexts/ClickOutsideListenerContext';
+import { ParentClickOutsideIdContext } from '@/ui/utilities/pointer-event/contexts/ParentClickOutsideIdContext';
 import { useListenClickOutside } from '@/ui/utilities/pointer-event/hooks/useListenClickOutside';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import styled from '@emotion/styled';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { styled } from '@linaria/react';
 import {
   FloatingPortal,
-  Placement,
-  UseFloatingReturn,
+  type Placement,
+  type UseFloatingReturn,
 } from '@floating-ui/react';
 import { useContext, useEffect } from 'react';
-import { Keys } from 'react-hotkeys-hook';
-import { useRecoilValue } from 'recoil';
+import { type Keys } from 'react-hotkeys-hook';
 import { Key } from 'ts-key-enum';
-
-export const StyledDropdownContentContainer = styled.div<{
-  isDropdownInModal?: boolean;
-}>`
-  display: flex;
-  z-index: ${({ isDropdownInModal }) =>
-    isDropdownInModal
-      ? RootStackingContextZIndices.DropdownPortalAboveModal
-      : RootStackingContextZIndices.DropdownPortalBelowModal};
-`;
 
 const StyledDropdownInsideContainer = styled.div`
   display: flex;
@@ -40,16 +33,14 @@ const StyledDropdownInsideContainer = styled.div`
   width: 100%;
 `;
 
-export type DropdownInternalContainerProps = {
+type DropdownInternalContainerProps = {
   dropdownId: string;
   dropdownPlacement: Placement;
   floatingUiRefs: UseFloatingReturn['refs'];
   onClickOutside?: () => void;
-  hotkeyScope: HotkeyScope;
   floatingStyles: UseFloatingReturn['floatingStyles'];
   hotkey?: {
     key: Keys;
-    scope: string;
   };
   onHotkeyTriggered?: () => void;
   dropdownComponents: React.ReactNode;
@@ -63,7 +54,6 @@ export const DropdownInternalContainer = ({
   dropdownPlacement,
   floatingUiRefs,
   onClickOutside,
-  hotkeyScope,
   floatingStyles,
   hotkey,
   onHotkeyTriggered,
@@ -71,21 +61,30 @@ export const DropdownInternalContainer = ({
   excludedClickOutsideIds,
   isDropdownInModal = false,
 }: DropdownInternalContainerProps) => {
-  const { isDropdownOpen, closeDropdown, setDropdownPlacement } =
-    useDropdown(dropdownId);
+  const isDropdownOpen = useAtomComponentStateValue(
+    isDropdownOpenComponentState,
+  );
 
-  const activeDropdownFocusId = useRecoilValue(activeDropdownFocusIdState);
+  const { closeDropdown } = useCloseDropdown();
 
-  const dropdownMaxHeight = useRecoilComponentValueV2(
+  const activeDropdownFocusId = useAtomStateValue(activeDropdownFocusIdState);
+
+  const dropdownMaxHeight = useAtomComponentStateValue(
     dropdownMaxHeightComponentState,
     dropdownId,
   );
 
-  const dropdownMaxWidth = useRecoilComponentValueV2(
+  const dropdownMaxWidth = useAtomComponentStateValue(
     dropdownMaxWidthComponentState,
     dropdownId,
   );
 
+  const setDropdownPlacement = useSetAtomComponentState(
+    dropdownPlacementComponentState,
+    dropdownId,
+  );
+
+  // TODO: remove this useEffect
   useEffect(() => {
     setDropdownPlacement(dropdownPlacement);
   }, [dropdownPlacement, setDropdownPlacement]);
@@ -94,13 +93,15 @@ export const DropdownInternalContainer = ({
     refs: [floatingUiRefs.floating, floatingUiRefs.domReference],
     listenerId: dropdownId,
     callback: (event) => {
-      if (activeDropdownFocusId !== dropdownId) return;
+      if (activeDropdownFocusId !== dropdownId) {
+        return;
+      }
 
       if (isDropdownOpen) {
         event.stopImmediatePropagation();
         event.preventDefault();
 
-        closeDropdown();
+        closeDropdown(dropdownId);
       }
 
       onClickOutside?.();
@@ -108,23 +109,25 @@ export const DropdownInternalContainer = ({
     excludedClickOutsideIds,
   });
 
-  useInternalHotkeyScopeManagement({
-    dropdownScopeId: dropdownId,
-    dropdownHotkeyScopeFromParent: hotkeyScope,
-  });
-
-  useScopedHotkeys(
-    [Key.Escape],
-    () => {
-      if (activeDropdownFocusId !== dropdownId) return;
+  useHotkeysOnFocusedElement({
+    keys: [Key.Escape],
+    callback: () => {
+      if (activeDropdownFocusId !== dropdownId) {
+        return;
+      }
 
       if (isDropdownOpen) {
-        closeDropdown();
+        closeDropdown(dropdownId);
       }
     },
-    hotkeyScope?.scope,
-    [closeDropdown, isDropdownOpen],
-  );
+    focusId: dropdownId,
+    dependencies: [
+      closeDropdown,
+      isDropdownOpen,
+      activeDropdownFocusId,
+      dropdownId,
+    ],
+  });
 
   const dropdownMenuStyles = {
     ...floatingStyles,
@@ -133,28 +136,38 @@ export const DropdownInternalContainer = ({
   };
 
   const { excludedClickOutsideId } = useContext(ClickOutsideListenerContext);
+  const parentClickOutsideId = useContext(ParentClickOutsideIdContext);
 
   return (
     <>
       {hotkey && onHotkeyTriggered && (
-        <HotkeyEffect hotkey={hotkey} onHotkeyTriggered={onHotkeyTriggered} />
+        <HotkeyEffect
+          hotkey={hotkey}
+          onHotkeyTriggered={onHotkeyTriggered}
+          focusId={dropdownId}
+        />
       )}
 
       <FloatingPortal>
-        <StyledDropdownContentContainer
+        <StyledOverlayPortalLayer
+          data-floating-ui-viewport
           ref={floatingUiRefs.setFloating}
           style={dropdownMenuStyles}
           role="listbox"
           id={`${dropdownId}-options`}
           data-click-outside-id={excludedClickOutsideId}
-          isDropdownInModal={isDropdownInModal}
+          isAboveModal={isDropdownInModal}
         >
           <OverlayContainer>
-            <StyledDropdownInsideContainer id={dropdownId} data-select-disable>
+            <StyledDropdownInsideContainer
+              id={dropdownId}
+              data-select-disable
+              data-click-outside-id={parentClickOutsideId}
+            >
               {dropdownComponents}
             </StyledDropdownInsideContainer>
           </OverlayContainer>
-        </StyledDropdownContentContainer>
+        </StyledOverlayPortalLayer>
       </FloatingPortal>
     </>
   );

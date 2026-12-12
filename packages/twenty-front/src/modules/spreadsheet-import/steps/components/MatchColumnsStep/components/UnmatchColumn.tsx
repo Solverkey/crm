@@ -1,33 +1,38 @@
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
 import { SubMatchingSelectRow } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/SubMatchingSelectRow';
 import { UnmatchColumnBanner } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/UnmatchColumnBanner';
-import { SpreadsheetImportFields } from '@/spreadsheet-import/types';
-import { SpreadsheetColumn } from '@/spreadsheet-import/types/SpreadsheetColumn';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
-import styled from '@emotion/styled';
+import { type SpreadsheetImportFields } from '@/spreadsheet-import/types';
+import { type SpreadsheetColumn } from '@/spreadsheet-import/types/SpreadsheetColumn';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { SpreadsheetColumnType } from '@/spreadsheet-import/types/SpreadsheetColumnType';
+import { styled } from '@linaria/react';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { t } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { AnimatedExpandableContainer } from 'twenty-ui/layout';
+import { Collapsible } from 'twenty-ui/primitives/layout';
 
-const getExpandableContainerTitle = <T extends string>(
-  fields: SpreadsheetImportFields<T>,
-  column: SpreadsheetColumn<T>,
-) => {
+const getExpandableContainerTitle = (
+  fields: SpreadsheetImportFields,
+  column: SpreadsheetColumn,
+): string => {
   const fieldLabel = fields.find(
     (field) => 'value' in column && field.key === column.value,
   )?.label;
 
-  return `Match ${fieldLabel} (${
-    'matchedOptions' in column &&
-    column.matchedOptions?.filter((option) => !isDefined(option.value)).length
-  } Unmatched)`;
+  const unmatchedCount =
+    'matchedOptions' in column
+      ? column.matchedOptions.filter((option) => !isDefined(option.value))
+          .length
+      : 0;
+
+  return t`Match ${fieldLabel ?? ''} (${unmatchedCount} Unmatched)`;
 };
 
-type UnmatchColumnProps<T extends string> = {
-  columns: SpreadsheetColumns<T>;
+type UnmatchColumnProps = {
+  columns: SpreadsheetColumns;
   columnIndex: number;
-  onSubChange: (val: T, index: number, option: string) => void;
+  onSubChange: (val: string, index: number, option: string) => void;
 };
 
 const StyledContainer = styled.div`
@@ -38,37 +43,34 @@ const StyledContainer = styled.div`
 const StyledContentWrapper = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(3)};
-  margin-top: ${({ theme }) => theme.spacing(4)};
-  padding-bottom: ${({ theme }) => theme.spacing(4)};
+  gap: ${themeCssVariables.spacing[3]};
+  margin-top: ${themeCssVariables.spacing[4]};
+  padding-bottom: ${themeCssVariables.spacing[4]};
 `;
 
-export const UnmatchColumn = <T extends string>({
+export const UnmatchColumn = ({
   columns,
   columnIndex,
   onSubChange,
-}: UnmatchColumnProps<T>) => {
-  const { fields } = useSpreadsheetImportInternal<T>();
-  const [isExpanded, setIsExpanded] = useState(false);
+}: UnmatchColumnProps) => {
+  const { spreadsheetImportFields: fields } = useSpreadsheetImportInternal();
   const column = columns[columnIndex];
   const isSelect = 'matchedOptions' in column;
   const { t } = useLingui();
 
-  if (!isSelect) return null;
+  const allMatched = column.type === SpreadsheetColumnType.matchedSelectOptions;
+
+  if (!isSelect) {
+    return null;
+  }
 
   return (
-    <StyledContainer>
+    <Collapsible.Root render={<StyledContainer />}>
       <UnmatchColumnBanner
         message={getExpandableContainerTitle(fields, column)}
-        buttonOnClick={() => setIsExpanded(!isExpanded)}
-        isExpanded={isExpanded}
+        allMatched={allMatched}
       />
-      <AnimatedExpandableContainer
-        isExpanded={isExpanded}
-        dimension="height"
-        mode="scroll-height"
-        containAnimation
-      >
+      <Collapsible.Panel dimension="height" containAnimation>
         <StyledContentWrapper>
           {column.matchedOptions?.map((option) => (
             <SubMatchingSelectRow
@@ -80,7 +82,7 @@ export const UnmatchColumn = <T extends string>({
             />
           ))}
         </StyledContentWrapper>
-      </AnimatedExpandableContainer>
-    </StyledContainer>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 };

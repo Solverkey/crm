@@ -1,13 +1,14 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { FieldDefinition } from '@/object-record/record-field/types/FieldDefinition';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { getFieldButtonIcon } from '@/object-record/record-field/utils/getFieldButtonIcon';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { type FieldDefinition } from '@/object-record/record-field/ui/types/FieldDefinition';
+import { type FieldMetadata } from '@/object-record/record-field/ui/types/FieldMetadata';
 
-import { FieldMetadataItem } from '../types/FieldMetadataItem';
+import { getFieldButtonIcon } from '@/object-record/record-field/ui/utils/getFieldButtonIcon';
+import { FieldMetadataType } from 'twenty-shared/types';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 
 export type FieldMetadataItemAsFieldDefinitionProps = {
   field: FieldMetadataItem;
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
   showLabel?: boolean;
   labelWidth?: number;
 };
@@ -22,10 +23,21 @@ export const formatFieldMetadataItemAsFieldDefinition = ({
 
   const relationFieldMetadataId = field.relation?.targetFieldMetadata.id;
 
+  const isRelation = field.type === FieldMetadataType.RELATION;
+  const isMorphRelation = field.type === FieldMetadataType.MORPH_RELATION;
+
+  const relationType = isRelation
+    ? field.relation?.type
+    : isMorphRelation
+      ? field.morphRelations?.[0]?.type
+      : undefined;
+
   const fieldDefintionMetadata = {
+    description: field.description,
     fieldName: field.name,
     placeHolder: field.label,
-    relationType: field.relation?.type,
+    relationType,
+    morphRelations: isMorphRelation ? field.morphRelations : [],
     relationFieldMetadataId,
     relationObjectMetadataNameSingular:
       relationObjectMetadataItem?.nameSingular ?? '',
@@ -37,7 +49,8 @@ export const formatFieldMetadataItemAsFieldDefinition = ({
     options: field.options,
     settings: field.settings,
     isNullable: field.isNullable,
-    isCustom: field.isCustom ?? false,
+    applicationId: field.applicationId,
+    isUIEditable: field.isUIEditable ?? true,
   };
 
   return {

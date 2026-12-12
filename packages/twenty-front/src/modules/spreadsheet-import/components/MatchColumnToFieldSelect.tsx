@@ -1,151 +1,123 @@
 import { useState } from 'react';
-import { ReadonlyDeep } from 'type-fest';
+import { type ReadonlyDeep } from 'type-fest';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { isCompositeFieldType } from '@/object-record/object-filter-dropdown/utils/isCompositeFieldType';
-import { getSubFieldOptionKey } from '@/object-record/spreadsheet-import/utils/getSubFieldOptionKey';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 import { MatchColumnSelectFieldSelectDropdownContent } from '@/spreadsheet-import/components/MatchColumnSelectFieldSelectDropdownContent';
 import { MatchColumnSelectSubFieldSelectDropdownContent } from '@/spreadsheet-import/components/MatchColumnSelectSubFieldSelectDropdownContent';
 import { DO_NOT_IMPORT_OPTION_KEY } from '@/spreadsheet-import/constants/DoNotImportOptionKey';
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import styled from '@emotion/styled';
+import { type SpreadsheetImportFieldOption } from '@/spreadsheet-import/types/SpreadsheetImportFieldOption';
+import { hasNestedFields } from '@/spreadsheet-import/utils/spreadsheetImportHasNestedFields';
+import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { SelectControl } from '@/ui/input/components/SelectControl';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { useLingui } from '@lingui/react/macro';
 import { isDefined } from 'twenty-shared/utils';
-import { IconChevronDown } from 'twenty-ui/display';
-import { SelectOption } from 'twenty-ui/input';
-import { MenuItem } from 'twenty-ui/navigation';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { type SelectOption } from 'twenty-ui/primitives/input';
 
-interface MatchColumnToFieldSelectProps {
+type MatchColumnToFieldSelectProps = {
   columnIndex: string;
-  onChange: (value: ReadonlyDeep<SelectOption> | null) => void;
+  onChange: (value: ReadonlyDeep<SelectOption>) => void;
   value?: ReadonlyDeep<SelectOption>;
-  options: readonly ReadonlyDeep<SelectOption>[];
+  options: readonly Readonly<SpreadsheetImportFieldOption>[];
+  suggestedOptions: readonly ReadonlyDeep<SelectOption>[];
   placeholder?: string;
-}
+};
 
-const StyledMenuItem = styled(MenuItem)`
-  background-color: ${({ theme }) => theme.background.transparent.lighter};
-  border: 1px solid ${({ theme }) => theme.border.color.medium};
-  border-radius: ${({ theme }) => theme.border.radius.sm};
-`;
 export const MatchColumnToFieldSelect = ({
   onChange,
   value,
   options,
+  suggestedOptions,
   placeholder,
   columnIndex,
 }: MatchColumnToFieldSelectProps) => {
-  const dropdownId = `match-column-select-v2-dropdown-${columnIndex}`;
-
-  const { closeDropdown } = useDropdown(dropdownId);
-
+  const { t } = useLingui();
+  const dropdownId = `match-column-select-dropdown-${columnIndex}`;
   const [selectedFieldMetadataItem, setSelectedFieldMetadataItem] =
     useState<FieldMetadataItem | null>(null);
-
-  const handleFieldMetadataItemSelect = (
-    selectedFieldMetadataItem: FieldMetadataItem,
-  ) => {
-    setSelectedFieldMetadataItem(selectedFieldMetadataItem);
-
-    if (!isCompositeFieldType(selectedFieldMetadataItem.type)) {
-      const correspondingOption = options.find(
-        (option) => option.value === selectedFieldMetadataItem.name,
-      );
-
-      if (isDefined(correspondingOption)) {
-        setSelectedFieldMetadataItem(null);
-
-        onChange(correspondingOption);
-        closeDropdown();
-      }
-    }
-  };
-
-  const handleSubFieldSelect = (subFieldNameSelected: string) => {
-    if (!isDefined(selectedFieldMetadataItem)) {
-      return;
-    }
-
-    const correspondingOption = options.find((option) => {
-      const optionKey = getSubFieldOptionKey(
-        selectedFieldMetadataItem,
-        subFieldNameSelected,
-      );
-
-      return option.value === optionKey;
-    });
-
-    if (isDefined(correspondingOption)) {
-      setSelectedFieldMetadataItem(null);
-
-      onChange(correspondingOption);
-      closeDropdown();
-    }
-  };
-
-  const handleDoNotImportSelect = () => {
-    if (isDefined(doNotImportOption)) {
-      onChange(doNotImportOption);
-      closeDropdown();
-    }
-  };
-
-  const handleClickOutside = () => {
-    setSelectedFieldMetadataItem(null);
-  };
-
-  const handleSubFieldBack = () => {
-    setSelectedFieldMetadataItem(null);
-  };
-
-  const handleCancelSelectClick = () => {
-    setSelectedFieldMetadataItem(null);
-    closeDropdown();
-  };
 
   const doNotImportOption = options.find(
     (option) => option.value === DO_NOT_IMPORT_OPTION_KEY,
   );
 
-  const shouldDisplaySubFieldMetadataItemSelect =
-    isDefined(selectedFieldMetadataItem?.type) &&
-    isCompositeFieldType(selectedFieldMetadataItem?.type);
+  const handleFieldMetadataItemSelect = (
+    fieldMetadataItem: FieldMetadataItem,
+  ) => {
+    if (hasNestedFields(fieldMetadataItem)) {
+      setSelectedFieldMetadataItem(fieldMetadataItem);
+      return;
+    }
+
+    const correspondingOption = options.find(
+      (option) => option.value === fieldMetadataItem.name,
+    );
+
+    if (isDefined(correspondingOption)) {
+      onChange(correspondingOption);
+    }
+  };
+
+  const handleSubFieldSelect = (subFieldName: string) => {
+    const correspondingOption = options.find(
+      (option) => option.value === subFieldName,
+    );
+
+    if (isDefined(correspondingOption)) {
+      onChange(correspondingOption);
+    }
+  };
 
   return (
-    <Dropdown
+    <DropdownRoot
       dropdownId={dropdownId}
-      dropdownHotkeyScope={{
-        scope: dropdownId,
+      type="picker"
+      onOpenChange={(open) => {
+        if (!open) {
+          setSelectedFieldMetadataItem(null);
+        }
       }}
-      dropdownPlacement="bottom-start"
-      clickableComponent={
-        <StyledMenuItem
-          LeftIcon={value?.Icon}
-          text={value?.label ?? placeholder ?? ''}
-          accent={value?.label ? 'default' : 'placeholder'}
-          RightIcon={IconChevronDown}
+    >
+      <Dropdown.Trigger render={<div />} nativeButton={false}>
+        <SelectControl
+          selectedOption={{
+            label: value?.label ?? placeholder ?? '',
+            value: value?.value ?? null,
+            Icon: value?.Icon,
+          }}
+          textAccent={isDefined(value) ? 'default' : 'placeholder'}
         />
-      }
-      dropdownComponents={
-        shouldDisplaySubFieldMetadataItemSelect && selectedFieldMetadataItem ? (
-          <MatchColumnSelectSubFieldSelectDropdownContent
-            fieldMetadataItem={selectedFieldMetadataItem}
-            onSubFieldSelect={handleSubFieldSelect}
-            options={options}
-            onBack={handleSubFieldBack}
-          />
-        ) : (
+      </Dropdown.Trigger>
+      <DropdownContent
+        align="start"
+        width={GenericDropdownContentWidth.ExtraLarge}
+        aria-label={t`Select matching field`}
+      >
+        <Dropdown.Page id="root">
           <MatchColumnSelectFieldSelectDropdownContent
             selectedValue={value}
             onSelectFieldMetadataItem={handleFieldMetadataItemSelect}
-            onCancelSelect={handleCancelSelectClick}
-            onDoNotImportSelect={handleDoNotImportSelect}
-            options={options}
+            onSelectSuggestedOption={onChange}
+            onDoNotImportSelect={() => {
+              if (isDefined(doNotImportOption)) {
+                onChange(doNotImportOption);
+              }
+            }}
+            suggestedOptions={suggestedOptions}
           />
-        )
-      }
-      onClickOutside={handleClickOutside}
-      isDropdownInModal
-    />
+        </Dropdown.Page>
+        <Dropdown.Page id="sub-field">
+          {isDefined(selectedFieldMetadataItem) && (
+            <MatchColumnSelectSubFieldSelectDropdownContent
+              fieldMetadataItem={selectedFieldMetadataItem}
+              selectedValue={value}
+              onSubFieldSelect={handleSubFieldSelect}
+              options={options}
+            />
+          )}
+        </Dropdown.Page>
+      </DropdownContent>
+    </DropdownRoot>
   );
 };

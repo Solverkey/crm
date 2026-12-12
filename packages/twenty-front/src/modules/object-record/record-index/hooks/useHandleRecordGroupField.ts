@@ -1,161 +1,123 @@
 import { useContextStoreObjectMetadataItemOrThrow } from '@/context-store/hooks/useContextStoreObjectMetadataItemOrThrow';
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { useSetRecordGroups } from '@/object-record/record-group/hooks/useSetRecordGroups';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { usePersistViewGroupRecords } from '@/views/hooks/internal/usePersistViewGroupRecords';
-import { useGetViewFromPrefetchState } from '@/views/hooks/useGetViewFromPrefetchState';
-import { ViewGroup } from '@/views/types/ViewGroup';
-import { useRecoilCallback } from 'recoil';
-import { v4 } from 'uuid';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { isManyToOneRelationField } from '@/object-metadata/utils/isManyToOneRelationField';
+import { useLoadRecordIndexStates } from '@/object-record/record-index/hooks/useLoadRecordIndexStates';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { usePerformViewApiUpdate } from '@/views/hooks/internal/usePerformViewApiUpdate';
+import { useGetViewFromState } from '@/views/hooks/useGetViewFromState';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
+import { isDefined } from 'twenty-shared/utils';
 
 export const useHandleRecordGroupField = () => {
-  const { createViewGroupRecords, deleteViewGroupRecords } =
-    usePersistViewGroupRecords();
-
-  const currentViewIdCallbackState = useRecoilComponentCallbackStateV2(
+  const currentViewIdCallbackState = useAtomComponentStateCallbackState(
     contextStoreCurrentViewIdComponentState,
   );
 
   const { objectMetadataItem } = useContextStoreObjectMetadataItemOrThrow();
 
-  const { getViewFromPrefetchState } = useGetViewFromPrefetchState();
+  const { getViewFromState } = useGetViewFromState();
 
-  const { setRecordGroupsFromViewGroups } = useSetRecordGroups();
+  const { performViewApiUpdate } = usePerformViewApiUpdate();
+  const { loadRecordIndexStates } = useLoadRecordIndexStates();
 
-  const handleRecordGroupFieldChange = useRecoilCallback(
-    ({ snapshot }) =>
-      async (fieldMetadataItem: FieldMetadataItem) => {
-        const currentViewId = snapshot
-          .getLoadable(currentViewIdCallbackState)
-          .getValue();
+  const store = useStore();
 
-        if (!currentViewId) {
-          return;
-        }
+  const updateViewMainGroupByFieldMetadataId = useCallback(
+    async ({
+      viewId,
+      mainGroupByFieldMetadataId,
+    }: {
+      viewId: string;
+      mainGroupByFieldMetadataId: string | null;
+    }) => {
+      const updatedViewResult = await performViewApiUpdate({
+        id: viewId,
+        input: {
+          mainGroupByFieldMetadataId,
+        },
+      });
 
-        const view = await getViewFromPrefetchState(currentViewId);
+      if (updatedViewResult.status !== 'successful') {
+        return;
+      }
 
-        if (isUndefinedOrNull(view)) {
-          return;
-        }
+      const updatedView = updatedViewResult.response.data?.updateView;
 
-        if (
-          isUndefinedOrNull(fieldMetadataItem.options) ||
-          fieldMetadataItem.options.length === 0
-        ) {
-          return;
-        }
+      if (!isDefined(updatedView)) {
+        return;
+      }
 
-        const existingGroupKeys = new Set(
-          view.viewGroups.map(
-            (group) => `${group.fieldMetadataId}:${group.fieldValue}`,
-          ),
-        );
+      loadRecordIndexStates(updatedView, objectMetadataItem);
+    },
+    [performViewApiUpdate, loadRecordIndexStates, objectMetadataItem],
+  );
 
-        const viewGroupsToCreate = fieldMetadataItem.options
-          // Avoid creation of already existing view groups
-          .filter(
-            (option) =>
-              !existingGroupKeys.has(`${fieldMetadataItem.id}:${option.value}`),
-          )
-          // Alphabetically sort the options by default
-          .sort((a, b) => a.value.localeCompare(b.value))
-          .map(
-            (option, index) =>
-              ({
-                __typename: 'ViewGroup',
-                id: v4(),
-                fieldValue: option.value,
-                isVisible: true,
-                position: index,
-                fieldMetadataId: fieldMetadataItem.id,
-              }) satisfies ViewGroup,
-          );
+  const handleRecordGroupFieldChange = useCallback(
+    async (fieldMetadataItem: FieldMetadataItem) => {
+      const currentViewId = store.get(currentViewIdCallbackState);
 
-        if (
-          !existingGroupKeys.has(`${fieldMetadataItem.id}:`) &&
-          fieldMetadataItem.isNullable === true
-        ) {
-          viewGroupsToCreate.push({
-            __typename: 'ViewGroup',
-            id: v4(),
-            fieldValue: '',
-            isVisible: true,
-            position: fieldMetadataItem.options.length,
-            fieldMetadataId: fieldMetadataItem.id,
-          } satisfies ViewGroup);
-        }
+      if (!currentViewId) {
+        return;
+      }
 
-        const viewGroupsToDelete = view.viewGroups.filter(
-          (group) => group.fieldMetadataId !== fieldMetadataItem.id,
-        );
+      const view = getViewFromState(currentViewId);
 
-        const newViewGroupsList = [
-          ...view.viewGroups.filter(
-            (group) => group.fieldMetadataId === fieldMetadataItem.id,
-          ),
-          ...viewGroupsToCreate,
-        ];
+      if (!isDefined(view)) {
+        return;
+      }
 
-        setRecordGroupsFromViewGroups(
-          view.id,
-          newViewGroupsList,
-          objectMetadataItem,
-        );
+      const isRelationGroupBy = isManyToOneRelationField(fieldMetadataItem);
 
-        if (viewGroupsToCreate.length > 0) {
-          await createViewGroupRecords({ viewGroupsToCreate, viewId: view.id });
-        }
+      if (
+        !isRelationGroupBy &&
+        (!isDefined(fieldMetadataItem.options) ||
+          fieldMetadataItem.options.length === 0)
+      ) {
+        return;
+      }
 
-        if (viewGroupsToDelete.length > 0) {
-          await deleteViewGroupRecords(viewGroupsToDelete);
-        }
-      },
+      await updateViewMainGroupByFieldMetadataId({
+        viewId: view.id,
+        mainGroupByFieldMetadataId: fieldMetadataItem.id,
+      });
+    },
     [
-      objectMetadataItem,
       currentViewIdCallbackState,
-      getViewFromPrefetchState,
-      setRecordGroupsFromViewGroups,
-      createViewGroupRecords,
-      deleteViewGroupRecords,
+      getViewFromState,
+      updateViewMainGroupByFieldMetadataId,
+      store,
     ],
   );
 
-  const resetRecordGroupField = useRecoilCallback(
-    ({ snapshot }) =>
-      async () => {
-        const currentViewId = snapshot
-          .getLoadable(currentViewIdCallbackState)
-          .getValue();
+  const resetRecordGroupField = useCallback(async () => {
+    const currentViewId = store.get(currentViewIdCallbackState);
 
-        if (!currentViewId) {
-          return;
-        }
+    if (!currentViewId) {
+      return;
+    }
 
-        const view = getViewFromPrefetchState(currentViewId);
+    const view = getViewFromState(currentViewId);
 
-        if (isUndefinedOrNull(view)) {
-          return;
-        }
+    if (!isDefined(view)) {
+      return;
+    }
 
-        if (view.viewGroups.length === 0) {
-          return;
-        }
+    if (!isDefined(view.mainGroupByFieldMetadataId)) {
+      return;
+    }
 
-        await deleteViewGroupRecords(view.viewGroups);
-
-        setRecordGroupsFromViewGroups(view.id, [], objectMetadataItem);
-      },
-    [
-      deleteViewGroupRecords,
-      currentViewIdCallbackState,
-      getViewFromPrefetchState,
-      setRecordGroupsFromViewGroups,
-      objectMetadataItem,
-    ],
-  );
+    await updateViewMainGroupByFieldMetadataId({
+      viewId: view.id,
+      mainGroupByFieldMetadataId: null,
+    });
+  }, [
+    currentViewIdCallbackState,
+    getViewFromState,
+    updateViewMainGroupByFieldMetadataId,
+    store,
+  ]);
 
   return { handleRecordGroupFieldChange, resetRecordGroupField };
 };

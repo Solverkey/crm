@@ -1,35 +1,54 @@
 import { useFormContext } from 'react-hook-form';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { CurrencyCode } from '@/object-record/record-field/types/CurrencyCode';
-import { SettingsDataModelFieldCurrencyFormValues } from '@/settings/data-model/fields/forms/currency/components/SettingsDataModelFieldCurrencyForm';
+import { useFieldMetadataItemById } from '@/object-metadata/hooks/useFieldMetadataItemById';
+import { type SettingsDataModelFieldCurrencyFormValues } from '@/settings/data-model/fields/forms/currency/components/SettingsDataModelFieldCurrencyForm';
+import { CurrencyCode } from 'twenty-shared/constants';
+import { getFieldMetadataItemInitialValues } from '@/settings/data-model/fields/forms/utils/getFieldMetadataItemInitialValues';
+import { DEFAULT_DECIMAL_VALUE } from '@/localization/utils/formatNumber';
 import { applySimpleQuotesToString } from '~/utils/string/applySimpleQuotesToString';
 
+type UseCurrencySettingsFormInitialValuesArgs = {
+  existingFieldMetadataId: string;
+};
 export const useCurrencySettingsFormInitialValues = ({
-  fieldMetadataItem,
-}: {
-  fieldMetadataItem?: Pick<FieldMetadataItem, 'defaultValue'>;
-}) => {
-  const initialAmountMicrosValue =
-    (fieldMetadataItem?.defaultValue?.amountMicros as number | null) ?? null;
-  const initialCurrencyCodeValue =
-    fieldMetadataItem?.defaultValue?.currencyCode ??
-    applySimpleQuotesToString(CurrencyCode.USD);
-  const initialDefaultValue = {
-    amountMicros: initialAmountMicrosValue,
-    currencyCode: initialCurrencyCodeValue,
+  existingFieldMetadataId,
+}: UseCurrencySettingsFormInitialValuesArgs) => {
+  const { fieldMetadataItem } = useFieldMetadataItemById(
+    existingFieldMetadataId,
+  );
+
+  const { settings, defaultValue } =
+    getFieldMetadataItemInitialValues(fieldMetadataItem);
+
+  const initialFormValues: SettingsDataModelFieldCurrencyFormValues = {
+    settings: settings ?? {
+      format: 'short',
+      decimals: DEFAULT_DECIMAL_VALUE,
+    },
+    defaultValue: defaultValue ?? {
+      amountMicros: null,
+      currencyCode: applySimpleQuotesToString(CurrencyCode.USD),
+    },
   };
+
+  const initialAmountMicrosValue = initialFormValues.defaultValue.amountMicros;
+  const initialCurrencyCodeValue = initialFormValues.defaultValue.currencyCode;
 
   const { resetField } =
     useFormContext<SettingsDataModelFieldCurrencyFormValues>();
 
-  const resetDefaultValueField = () =>
-    resetField('defaultValue', { defaultValue: initialDefaultValue });
+  const resetDefaultValueField = () => {
+    resetField('defaultValue', {
+      defaultValue: initialFormValues.defaultValue,
+    });
+    resetField('settings', { defaultValue: initialFormValues.settings });
+  };
 
   return {
     initialAmountMicrosValue,
     initialCurrencyCodeValue,
-    initialDefaultValue,
+    initialSettingsValue: initialFormValues.settings,
+    initialDefaultValue: initialFormValues.defaultValue,
     resetDefaultValueField,
   };
 };

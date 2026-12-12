@@ -1,26 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 
-import axios, { AxiosInstance } from 'axios';
+import { isNonEmptyString } from '@sniptt/guards';
+import { type AxiosInstance } from 'axios';
 import uniqBy from 'lodash.uniqby';
 import { TWENTY_COMPANIES_BASE_URL } from 'twenty-shared/constants';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
-import { DeepPartial, ILike, Repository } from 'typeorm';
+import {
+  type ConnectedAccountProvider,
+  type FieldActorSource,
+} from 'twenty-shared/types';
+import { isDefined, normalizeDomain } from 'twenty-shared/utils';
+import { type DeepPartial, In } from 'typeorm';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { FieldActorSource } from 'src/engine/metadata-modules/field-metadata/composite-types/actor.composite-type';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace.repository';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
-import { STANDARD_OBJECT_IDS } from 'src/engine/workspace-manager/workspace-sync-metadata/constants/standard-object-ids';
+import { SecureHttpClientService } from 'src/engine/core-modules/secure-http-client/secure-http-client.service';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { type WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace-repository';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 import { CompanyWorkspaceEntity } from 'src/modules/company/standard-objects/company.workspace-entity';
-import { extractDomainFromLink } from 'src/modules/contact-creation-manager/utils/extract-domain-from-link.util';
 import { getCompanyNameFromDomainName } from 'src/modules/contact-creation-manager/utils/get-company-name-from-domain-name.util';
+import { getDomainNamesFromLinks } from 'src/modules/contact-creation-manager/utils/get-domain-names-from-links.util';
 import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 import { computeDisplayName } from 'src/utils/compute-display-name';
 
-type CompanyToCreate = {
+export type CompanyToCreate = {
   domainName: string | undefined;
   createdBySource: FieldActorSource;
   createdByWorkspaceMember?: WorkspaceMemberWorkspaceEntity | null;
@@ -34,17 +35,15 @@ export class CreateCompanyService {
   private readonly httpService: AxiosInstance;
 
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    private readonly secureHttpClientService: SecureHttpClientService,
   ) {
-    this.httpService = axios.create({
+    this.httpService = this.secureHttpClientService.getHttpClient({
       baseURL: TWENTY_COMPANIES_BASE_URL,
     });
   }
 
-  async createCompanies(
+  async createOrRestoreCompanies(
     companies: CompanyToCreate[],
     workspaceId: string,
   ): Promise<{
@@ -54,86 +53,213 @@ export class CreateCompanyService {
       return {};
     }
 
-    const objectMetadata = await this.objectMetadataRepository.findOne({
-      where: {
-        standardId: STANDARD_OBJECT_IDS.company,
-        workspaceId,
-      },
-    });
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    if (!objectMetadata) {
-      throw new Error('Object metadata not found');
-    }
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const companyRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks(
+          CompanyWorkspaceEntity,
+        );
 
-    const companyRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace(
-        workspaceId,
-        CompanyWorkspaceEntity,
-        {
-          shouldBypassPermissionChecks: true,
+      const normalizedCompanies = companies.map((company) => ({
+        ...company,
+        domainName: company.domainName
+          ? normalizeDomain(company.domainName)
+          : undefined,
+      }));
+
+      const uniqueCompanies = uniqBy(normalizedCompanies, 'domainName');
+
+      const domainNames = uniqueCompanies
+        .map((companyToCreate) => companyToCreate.domainName)
+        .filter(isNonEmptyString);
+
+      if (domainNames.length === 0) {
+        return {};
+      }
+
+      const companiesMatchedOnPrimaryLink = await companyRepository.find({
+        where: {
+          domainName: {
+            primaryLinkUrl: In(domainNames),
+          },
+        },
+        withDeleted: true,
+      });
+
+      const domainNamesWithoutLiveCompany = domainNames.filter(
+        (domainName) =>
+          !isDefined(
+            this.findExistingCompanyByDomainName({
+              existingCompanies: companiesMatchedOnPrimaryLink.filter(
+                (company) => !isDefined(company.deletedAt),
+              ),
+              domainName,
+            }),
+          ),
+      );
+
+      const companiesMatchedOnSecondaryLinks =
+        await this.findCompaniesBySecondaryDomainNames({
+          domainNames: domainNamesWithoutLiveCompany,
+        });
+
+      const companyIdsMatchedOnPrimaryLink = new Set(
+        companiesMatchedOnPrimaryLink.map((company) => company.id),
+      );
+
+      const matchedCompanies = [
+        ...companiesMatchedOnPrimaryLink,
+        ...companiesMatchedOnSecondaryLinks.filter(
+          (company) => !companyIdsMatchedOnPrimaryLink.has(company.id),
+        ),
+      ];
+
+      const existingCompanies = [
+        ...matchedCompanies.filter((company) => !isDefined(company.deletedAt)),
+        ...matchedCompanies.filter((company) => isDefined(company.deletedAt)),
+      ];
+
+      const existingCompanyIdsMap = this.createCompanyMap(existingCompanies);
+
+      const newCompaniesToCreate = uniqueCompanies.filter(
+        (company) =>
+          !isDefined(
+            this.findExistingCompanyByDomainName({
+              existingCompanies,
+              domainName: company.domainName,
+            }),
+          ),
+      );
+
+      const companiesToRestore = this.filterCompaniesToRestore(
+        uniqueCompanies,
+        existingCompanies,
+      );
+
+      if (
+        newCompaniesToCreate.length === 0 &&
+        companiesToRestore.length === 0
+      ) {
+        return existingCompanyIdsMap;
+      }
+
+      let lastCompanyPosition =
+        await this.getLastCompanyPosition(companyRepository);
+      const newCompaniesData = await Promise.all(
+        newCompaniesToCreate.map((company) =>
+          this.prepareCompanyData(company, ++lastCompanyPosition),
+        ),
+      );
+
+      const createdCompanies = await companyRepository.save(newCompaniesData);
+
+      const restoredCompanies = await companyRepository.updateMany(
+        companiesToRestore.map((company) => {
+          return {
+            criteria: company.id,
+            partialEntity: {
+              deletedAt: null,
+            },
+          };
+        }),
+      );
+
+      const formattedRestoredCompanies = restoredCompanies.raw.map(
+        (row: { id: string; domainNamePrimaryLinkUrl: string }) => {
+          return {
+            id: row.id,
+            domainName: {
+              primaryLinkUrl: row.domainNamePrimaryLinkUrl,
+            },
+          };
         },
       );
 
-    // Avoid creating duplicate companies
-    const uniqueCompanies = uniqBy(companies, 'domainName');
-    const conditions = uniqueCompanies.map((companyToCreate) => ({
-      domainName: {
-        primaryLinkUrl: ILike(`%${companyToCreate.domainName}%`),
-      },
-    }));
+      return {
+        ...existingCompanyIdsMap,
+        ...(createdCompanies.length > 0
+          ? this.createCompanyMap(createdCompanies)
+          : {}),
+        ...(formattedRestoredCompanies.length > 0
+          ? this.createCompanyMap(formattedRestoredCompanies)
+          : {}),
+      };
+    }, authContext);
+  }
 
-    // Find existing companies
-    const existingCompanies = await companyRepository.find({
-      where: conditions,
-    });
-    const existingCompanyIdsMap = this.createCompanyMap(existingCompanies);
-
-    // Filter out companies that already exist
-    const newCompaniesToCreate = uniqueCompanies.filter(
-      (company) =>
-        !existingCompanies.some(
-          (existingCompany) =>
-            existingCompany.domainName &&
-            extractDomainFromLink(existingCompany.domainName.primaryLinkUrl) ===
-              company.domainName,
-        ),
-    );
-
-    if (newCompaniesToCreate.length === 0) {
-      return existingCompanyIdsMap;
+  private async findCompaniesBySecondaryDomainNames({
+    domainNames,
+  }: {
+    domainNames: string[];
+  }): Promise<CompanyWorkspaceEntity[]> {
+    if (domainNames.length === 0) {
+      return [];
     }
 
-    // Retrieve the last company position
-    let lastCompanyPosition =
-      await this.getLastCompanyPosition(companyRepository);
-    const newCompaniesData = await Promise.all(
-      newCompaniesToCreate.map((company) =>
-        this.prepareCompanyData(company, ++lastCompanyPosition),
-      ),
+    const companyRepository =
+      this.workspaceOrmManager.getRepositoryWithoutPermissionChecks(
+        CompanyWorkspaceEntity,
+      );
+
+    const containmentConditions = domainNames
+      .map(
+        (_, index) =>
+          `"company"."domainNameSecondaryLinks" @> CAST(:secondaryLink${index} AS jsonb)`,
+      )
+      .join(' OR ');
+
+    const containmentParameters = Object.fromEntries(
+      domainNames.map((domainName, index) => [
+        `secondaryLink${index}`,
+        JSON.stringify([{ url: domainName }]),
+      ]),
     );
 
-    // Create new companies
-    const createdCompanies = await companyRepository.save(newCompaniesData);
+    return companyRepository
+      .createQueryBuilder('company')
+      .where(containmentConditions, containmentParameters)
+      .withDeleted()
+      .getMany();
+  }
 
-    this.workspaceEventEmitter.emitDatabaseBatchEvent({
-      objectMetadataNameSingular: 'company',
-      action: DatabaseEventAction.CREATED,
-      events: createdCompanies.map((createdCompany) => ({
-        recordId: createdCompany.id,
-        objectMetadata,
-        properties: {
-          after: createdCompany,
-        },
-      })),
-      workspaceId,
-    });
+  private findExistingCompanyByDomainName({
+    existingCompanies,
+    domainName,
+  }: {
+    existingCompanies: CompanyWorkspaceEntity[];
+    domainName: string | undefined;
+  }): CompanyWorkspaceEntity | undefined {
+    if (!isNonEmptyString(domainName)) {
+      return undefined;
+    }
 
-    const createdCompanyIdsMap = this.createCompanyMap(createdCompanies);
+    return existingCompanies.find((existingCompany) =>
+      getDomainNamesFromLinks(existingCompany.domainName).includes(domainName),
+    );
+  }
 
-    return {
-      ...existingCompanyIdsMap,
-      ...createdCompanyIdsMap,
-    };
+  private filterCompaniesToRestore(
+    uniqueCompanies: CompanyToCreate[],
+    existingCompanies: CompanyWorkspaceEntity[],
+  ) {
+    return uniqueCompanies
+      .map((company) => {
+        const existingCompany = this.findExistingCompanyByDomainName({
+          existingCompanies,
+          domainName: company.domainName,
+        });
+
+        return isDefined(existingCompany) &&
+          isDefined(existingCompany.deletedAt)
+          ? {
+              domainName: company.domainName,
+              id: existingCompany.id,
+              deletedAt: null,
+            }
+          : undefined;
+      })
+      .filter(isDefined);
   }
 
   private async prepareCompanyData(
@@ -149,7 +275,7 @@ export class CreateCompanyService {
 
     return {
       domainName: {
-        primaryLinkUrl: 'https://' + company.domainName,
+        primaryLinkUrl: company.domainName ?? '',
       },
       name,
       createdBy: {
@@ -167,15 +293,20 @@ export class CreateCompanyService {
     };
   }
 
-  private createCompanyMap(companies: DeepPartial<CompanyWorkspaceEntity>[]) {
+  private createCompanyMap(
+    companies: Pick<CompanyWorkspaceEntity, 'id' | 'domainName'>[],
+  ) {
     return companies.reduce(
       (acc, company) => {
-        if (!company.domainName?.primaryLinkUrl || !company.id) {
+        if (!company.id) {
           return acc;
         }
-        const key = extractDomainFromLink(company.domainName.primaryLinkUrl);
 
-        acc[key] = company.id;
+        for (const domainName of getDomainNamesFromLinks(company.domainName)) {
+          if (!isDefined(acc[domainName])) {
+            acc[domainName] = company.id;
+          }
+        }
 
         return acc;
       },
@@ -209,7 +340,7 @@ export class CreateCompanyService {
         name: data.name ?? getCompanyNameFromDomainName(domainName ?? ''),
         city: data.city,
       };
-    } catch (e) {
+    } catch {
       return {
         name: getCompanyNameFromDomainName(domainName ?? ''),
         city: '',

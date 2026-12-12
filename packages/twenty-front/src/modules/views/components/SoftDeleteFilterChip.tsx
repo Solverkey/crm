@@ -1,9 +1,9 @@
 import { useRemoveRecordFilter } from '@/object-record/record-filter/hooks/useRemoveRecordFilter';
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
 import { isSoftDeleteFilterActiveComponentState } from '@/object-record/record-table/states/isSoftDeleteFilterActiveComponentState';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { SortOrFilterChip } from '@/views/components/SortOrFilterChip';
-import { useIcons } from 'twenty-ui/display';
+import { useIcons } from 'twenty-ui/icon/provider';
 
 type SoftDeleteFilterChipProps = {
   recordFilter: RecordFilter;
@@ -14,7 +14,7 @@ export const SoftDeleteFilterChip = ({
   recordFilter,
   viewBarId,
 }: SoftDeleteFilterChipProps) => {
-  const setIsSoftDeleteFilterActive = useSetRecoilComponentStateV2(
+  const setIsSoftDeleteFilterActive = useSetAtomComponentState(
     isSoftDeleteFilterActiveComponentState,
     viewBarId,
   );
@@ -34,7 +34,7 @@ export const SoftDeleteFilterChip = ({
   return (
     <SortOrFilterChip
       testId={recordFilter.fieldMetadataId}
-      variant={'danger'}
+      variant="danger"
       labelValue={recordFilter.label ?? ''}
       Icon={ChipIcon}
       onRemove={handleRemoveClick}

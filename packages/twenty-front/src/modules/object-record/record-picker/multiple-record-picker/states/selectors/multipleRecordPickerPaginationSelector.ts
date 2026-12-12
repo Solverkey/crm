@@ -1,19 +1,14 @@
 import { MultipleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/multiple-record-picker/states/contexts/MultipleRecordPickerComponentInstanceContext';
 import { multipleRecordPickerPaginationState } from '@/object-record/record-picker/multiple-record-picker/states/multipleRecordPickerPaginationState';
-import { createComponentSelectorV2 } from '@/ui/utilities/state/component-state/utils/createComponentSelectorV2';
+import { createAtomComponentSelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentSelector';
 
-export const multipleRecordPickerPaginationSelector = createComponentSelectorV2(
-  {
+export const multipleRecordPickerPaginationSelector =
+  createAtomComponentSelector({
     key: 'multipleRecordPickerPaginationSelector',
     componentInstanceContext: MultipleRecordPickerComponentInstanceContext,
     get:
-      ({ instanceId }) =>
+      (componentStateKey) =>
       ({ get }) => {
-        return get(
-          multipleRecordPickerPaginationState.atomFamily({
-            instanceId,
-          }),
-        );
+        return get(multipleRecordPickerPaginationState, componentStateKey);
       },
-  },
-);
+  });

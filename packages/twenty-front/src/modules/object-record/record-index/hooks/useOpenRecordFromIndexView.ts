@@ -1,92 +1,97 @@
-import { useOpenRecordInCommandMenu } from '@/command-menu/hooks/useOpenRecordInCommandMenu';
-import { MAIN_CONTEXT_STORE_INSTANCE_ID } from '@/context-store/constants/MainContextStoreInstanceId';
-import { contextStoreRecordShowParentViewComponentState } from '@/context-store/states/contextStoreRecordShowParentViewComponentState';
-import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
-import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
+import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
+import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
+import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
+import { sidePanelPageInfoSelector } from '@/side-panel/states/sidePanelPageInfoSelector';
+import { buildRecordShowParentViewInitialization } from '@/context-store/utils/buildRecordShowParentViewInitialization';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
-import { recordIndexOpenRecordInState } from '@/object-record/record-index/states/recordIndexOpenRecordInState';
-import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
-import { AppPath } from '@/types/AppPath';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { ViewOpenRecordInType } from '@/views/types/ViewOpenRecordInType';
-import { useRecoilCallback } from 'recoil';
-import { useNavigateApp } from '~/hooks/useNavigateApp';
+import { useOpenRecordShowPage } from '@/object-record/record-index/hooks/useOpenRecordShowPage';
+import { useResolveOpenRecordIn } from '@/object-record/record-index/hooks/useResolveOpenRecordIn';
+import { buildRecordShowParentView } from '@/object-record/record-index/utils/buildRecordShowParentView';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
+import { OpenRecordIn, SidePanelPages } from 'twenty-shared/types';
 
 export const useOpenRecordFromIndexView = () => {
-  const { recordIndexId } = useRecordIndexContextOrThrow();
-
-  const { objectNameSingular } = useRecordIndexContextOrThrow();
-
-  const navigate = useNavigateApp();
-  const { openRecordInCommandMenu } = useOpenRecordInCommandMenu();
-
-  const currentRecordFilters = useRecoilComponentCallbackStateV2(
-    currentRecordFiltersComponentState,
-    recordIndexId,
+  const { recordIndexId, objectNameSingular, objectMetadataItem } =
+    useRecordIndexContextOrThrow();
+  const currentViewIdState = useAtomComponentStateCallbackState(
+    contextStoreCurrentViewIdComponentState,
   );
 
-  const currentRecordSorts = useRecoilComponentCallbackStateV2(
-    currentRecordSortsComponentState,
-    recordIndexId,
-  );
+  const { openRecordShowPage } = useOpenRecordShowPage();
+  const { openRecordInSidePanel } = useOpenRecordInSidePanel();
+  const workspaceSurface = useWorkspaceSurface();
 
-  const currentRecordFilterGroups = useRecoilComponentCallbackStateV2(
-    currentRecordFilterGroupsComponentState,
-    recordIndexId,
-  );
+  const openRecordIn = useResolveOpenRecordIn(objectNameSingular);
 
-  const openRecordFromIndexView = useRecoilCallback(
-    ({ snapshot, set }) =>
-      ({ recordId }: { recordId: string }) => {
-        const recordIndexOpenRecordIn = snapshot
-          .getLoadable(recordIndexOpenRecordInState)
-          .getValue();
+  const { closeSidePanelMenu } = useSidePanelMenu();
 
-        const parentViewFilters = snapshot
-          .getLoadable(currentRecordFilters)
-          .getValue();
+  const store = useStore();
 
-        const parentViewSorts = snapshot
-          .getLoadable(currentRecordSorts)
-          .getValue();
+  const openRecordFromIndexView = useCallback(
+    ({ recordId }: { recordId: string }) => {
+      const parentView = buildRecordShowParentView({
+        store,
+        recordIndexId,
+        objectMetadataItem,
+        currentViewId: store.get(currentViewIdState),
+      });
 
-        const parentViewFilterGroups = snapshot
-          .getLoadable(currentRecordFilterGroups)
-          .getValue();
+      // Related lists read this from their own page's store, so set it on the destination.
+      const setParentViewOn = buildRecordShowParentViewInitialization({
+        store,
+        parentView,
+      });
 
-        set(
-          contextStoreRecordShowParentViewComponentState.atomFamily({
-            instanceId: MAIN_CONTEXT_STORE_INSTANCE_ID,
-          }),
-          {
-            parentViewComponentId: recordIndexId,
-            parentViewObjectNameSingular: objectNameSingular,
-            parentViewFilterGroups,
-            parentViewFilters,
-            parentViewSorts,
-          },
-        );
+      if (workspaceSurface.type === 'side-panel') {
+        openRecordInSidePanel({
+          recordId,
+          objectNameSingular,
+          resetNavigationStack: false,
+          onDestinationPageInitialization: setParentViewOn,
+        });
 
-        if (recordIndexOpenRecordIn === ViewOpenRecordInType.SIDE_PANEL) {
-          openRecordInCommandMenu({
-            recordId,
-            objectNameSingular,
-          });
-        } else {
-          navigate(AppPath.RecordShowPage, {
-            objectNameSingular,
-            objectRecordId: recordId,
-          });
-        }
-      },
+        return;
+      }
+
+      if (openRecordIn === OpenRecordIn.SIDE_PANEL) {
+        openRecordInSidePanel({
+          recordId,
+          objectNameSingular,
+          resetNavigationStack: true,
+          onDestinationPageInitialization: setParentViewOn,
+        });
+
+        return;
+      }
+
+      const isSidePanelAiChat =
+        store.get(sidePanelPageInfoSelector.atom).page === SidePanelPages.AskAI;
+
+      if (!isSidePanelAiChat) {
+        closeSidePanelMenu();
+      }
+
+      openRecordShowPage({
+        objectNameSingular,
+        recordId,
+        openRecordIn,
+        onDestinationPageInitialization: setParentViewOn,
+      });
+    },
     [
-      currentRecordFilters,
-      currentRecordSorts,
-      currentRecordFilterGroups,
+      currentViewIdState,
+      objectMetadataItem,
       recordIndexId,
       objectNameSingular,
-      navigate,
-      openRecordInCommandMenu,
+      openRecordShowPage,
+      openRecordInSidePanel,
+      openRecordIn,
+      closeSidePanelMenu,
+      store,
+      workspaceSurface.type,
     ],
   );
 

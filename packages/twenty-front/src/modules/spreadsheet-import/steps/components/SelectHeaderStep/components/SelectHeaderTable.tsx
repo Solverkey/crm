@@ -1,45 +1,45 @@
-import { useMemo } from 'react';
-
-import { SpreadsheetImportTable } from '@/spreadsheet-import/components/SpreadsheetImportTable';
-import { ImportedRow } from '@/spreadsheet-import/types';
-
-import { generateSelectionColumns } from './SelectColumn';
+import { useCallback, useMemo } from 'react';
+import { SpreadsheetImportSingleSelectTable } from '@/spreadsheet-import/components/SpreadsheetImportSingleSelectTable';
+import { type ImportedRow } from '@/spreadsheet-import/types';
+import { useLingui } from '@lingui/react/macro';
 
 type SelectHeaderTableProps = {
   importedRows: ImportedRow[];
-  selectedRowIndexes: ReadonlySet<number>;
-  setSelectedRowIndexes: (rowIndexes: ReadonlySet<number>) => void;
+  selectedRowIndex: number;
+  onSelectedRowChange: (rowIndex: number) => void;
 };
 
 export const SelectHeaderTable = ({
   importedRows,
-  selectedRowIndexes,
-  setSelectedRowIndexes,
+  selectedRowIndex,
+  onSelectedRowChange,
 }: SelectHeaderTableProps) => {
-  const columns = useMemo(
-    () => generateSelectionColumns(importedRows),
+  const { t } = useLingui();
+  const rowKeyGetter = useCallback(
+    (row: ImportedRow) => importedRows.indexOf(row),
     [importedRows],
   );
 
+  const columns = useMemo(() => {
+    const longestRowLength = importedRows.reduce(
+      (length, row) => Math.max(length, row.length),
+      0,
+    );
+
+    return Array.from({ length: longestRowLength }, (_, index) => ({
+      key: index.toString(),
+      name: '',
+    }));
+  }, [importedRows]);
+
   return (
-    <SpreadsheetImportTable
-      // Todo: remove usage of react-data-grid
-      rowKeyGetter={(row: any) => importedRows.indexOf(row)}
+    <SpreadsheetImportSingleSelectTable
+      rowKeyGetter={rowKeyGetter}
       rows={importedRows}
       columns={columns}
-      selectedRowIndexes={selectedRowIndexes}
-      onSelectedRowIndexesChange={(newRowIndexes: number[]) => {
-        // allow selecting only one row
-        newRowIndexes.forEach((value: any) => {
-          if (!selectedRowIndexes.has(value as number)) {
-            setSelectedRowIndexes(new Set([value as number]));
-            return;
-          }
-        });
-      }}
-      onRowClick={(row: any) => {
-        setSelectedRowIndexes(new Set([importedRows.indexOf(row)]));
-      }}
+      selectionLabel={t`Select header row`}
+      selectedRowKey={selectedRowIndex}
+      onSelectedRowChange={onSelectedRowChange}
       headerRowHeight={0}
     />
   );

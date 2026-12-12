@@ -1,28 +1,36 @@
+import { SettingsCardSeparator } from '@/settings/components/SettingsCardSeparator';
 import { Controller, useFormContext } from 'react-hook-form';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { addressSchema as addressFieldDefaultValueSchema } from '@/object-record/record-field/types/guards/isFieldAddressValue';
+import { addressFieldSettingsSchema } from '@/object-record/record-field/ui/validation-schemas/addressFieldSettingsSchema';
+import { addressFieldValueSchema } from '@/object-record/record-field/ui/validation-schemas/addressFieldValueSchema';
 import { SettingsOptionCardContentSelect } from '@/settings/components/SettingsOptions/SettingsOptionCardContentSelect';
+import { MultiSelectAddressFields } from '@/settings/data-model/fields/forms/address/components/MultiSelectAddressFields';
+import { DEFAULT_SELECTION_ADDRESS_WITH_MESSAGES } from '@/settings/data-model/fields/forms/address/constants/DefaultSelectionAddressWithMessages';
+import { useAddressSettingsFormInitialValues } from '@/settings/data-model/fields/forms/address/hooks/useAddressSettingsFormInitialValues';
 import { useCountries } from '@/ui/input/components/internal/hooks/useCountries';
 import { Select } from '@/ui/input/components/Select';
 import { useLingui } from '@lingui/react/macro';
+import {
+  IconCircleOff,
+  IconList,
+  IconMap,
+  IconRefresh,
+  type IconComponentProps,
+} from 'twenty-ui/icon';
+import { type SelectOption } from 'twenty-ui/primitives/input';
 import { z } from 'zod';
 import { applySimpleQuotesToString } from '~/utils/string/applySimpleQuotesToString';
 import { stripSimpleQuotesFromString } from '~/utils/string/stripSimpleQuotesFromString';
-import { IconCircleOff, IconComponentProps, IconMap } from 'twenty-ui/display';
-import { SelectOption } from 'twenty-ui/input';
 
 type SettingsDataModelFieldAddressFormProps = {
   disabled?: boolean;
   defaultCountry?: string;
-  fieldMetadataItem: Pick<
-    FieldMetadataItem,
-    'icon' | 'label' | 'type' | 'defaultValue' | 'settings'
-  >;
+  existingFieldMetadataId: string;
 };
 
 export const settingsDataModelFieldAddressFormSchema = z.object({
-  defaultValue: addressFieldDefaultValueSchema,
+  defaultValue: addressFieldValueSchema,
+  settings: addressFieldSettingsSchema,
 });
 
 export type SettingsDataModelFieldTextFormValues = z.infer<
@@ -31,13 +39,13 @@ export type SettingsDataModelFieldTextFormValues = z.infer<
 
 export const SettingsDataModelFieldAddressForm = ({
   disabled,
-  fieldMetadataItem,
+  existingFieldMetadataId,
 }: SettingsDataModelFieldAddressFormProps) => {
   const { t } = useLingui();
   const { control } = useFormContext<SettingsDataModelFieldTextFormValues>();
   const countries = [
     {
-      label: 'No country',
+      label: t`No country`,
       value: '',
       Icon: IconCircleOff,
     },
@@ -50,52 +58,79 @@ export const SettingsDataModelFieldAddressForm = ({
           Flag({ width: props.size, height: props.size }),
       })),
   ];
-
-  const defaultDefaultValue = {
-    addressStreet1: "''",
-    addressStreet2: null,
-    addressCity: null,
-    addressState: null,
-    addressPostcode: null,
-    addressCountry: null,
-    addressLat: null,
-    addressLng: null,
-  };
+  const {
+    initialDisplaySubFields,
+    initialDefaultValue,
+    resetDefaultValueField,
+  } = useAddressSettingsFormInitialValues({ existingFieldMetadataId });
 
   return (
-    <Controller
-      name="defaultValue"
-      defaultValue={{
-        ...defaultDefaultValue,
-        ...fieldMetadataItem?.defaultValue,
-      }}
-      control={control}
-      render={({ field: { onChange, value } }) => {
-        const defaultCountry = value?.addressCountry || '';
-        return (
-          <SettingsOptionCardContentSelect
-            Icon={IconMap}
-            title={t`Default Country`}
-            description={t`The default country for new addresses`}
-          >
-            <Select<string>
-              dropdownWidth={220}
-              disabled={disabled}
-              dropdownId="selectDefaultCountry"
-              value={stripSimpleQuotesFromString(defaultCountry)}
-              onChange={(newCountry) =>
-                onChange({
-                  ...value,
-                  addressCountry: applySimpleQuotesToString(newCountry),
-                })
-              }
-              options={countries}
-              selectSizeVariant="small"
-              withSearchInput={true}
-            />
-          </SettingsOptionCardContentSelect>
-        );
-      }}
-    />
+    <>
+      <Controller
+        name="defaultValue"
+        defaultValue={initialDefaultValue}
+        control={control}
+        render={({ field: { onChange, value } }) => {
+          const defaultCountry = value?.addressCountry || '';
+          return (
+            <SettingsOptionCardContentSelect
+              Icon={IconMap}
+              title={t`Default Country`}
+              description={t`The default country for new addresses`}
+            >
+              <Select<string>
+                dropdownWidth={220}
+                disabled={disabled}
+                dropdownId="selectDefaultCountry"
+                value={stripSimpleQuotesFromString(defaultCountry)}
+                onChange={(newCountry) =>
+                  onChange({
+                    ...value,
+                    addressCountry: applySimpleQuotesToString(newCountry),
+                  })
+                }
+                options={countries}
+                selectSizeVariant="small"
+                withSearchInput={true}
+              />
+            </SettingsOptionCardContentSelect>
+          );
+        }}
+      />
+      <SettingsCardSeparator />
+      <Controller
+        name="settings.subFields"
+        defaultValue={initialDisplaySubFields}
+        control={control}
+        render={({ field: { onChange, value } }) => {
+          const values = value ?? [];
+          return (
+            <SettingsOptionCardContentSelect
+              Icon={IconList}
+              title={t`Sub-Fields`}
+              description={t`Decide which Sub-address fields you want to display`}
+            >
+              <MultiSelectAddressFields<string>
+                dropdownId="addressSubFieldsId"
+                options={DEFAULT_SELECTION_ADDRESS_WITH_MESSAGES.map(
+                  (option) => ({
+                    ...option,
+                    label: t(option.label),
+                  }),
+                )}
+                values={values}
+                onChange={onChange}
+                callToActionButton={{
+                  text: t`Reset to default`,
+                  onClick: resetDefaultValueField,
+                  Icon: IconRefresh,
+                }}
+                selectSizeVariant="small"
+              />
+            </SettingsOptionCardContentSelect>
+          );
+        }}
+      />
+    </>
   );
 };

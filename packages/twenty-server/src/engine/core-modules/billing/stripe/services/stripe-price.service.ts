@@ -2,7 +2,7 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 
 import { StripeSDKService } from 'src/engine/core-modules/billing/stripe/stripe-sdk/services/stripe-sdk.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
@@ -24,13 +24,29 @@ export class StripePriceService {
     );
   }
 
+  async getPriceByPriceId(priceId: string) {
+    return await this.stripe.prices.retrieve(priceId, {
+      expand: ['currency_options', 'tiers'],
+    });
+  }
+
+  // Paginates fully: superseded prices stay on the product forever
   async getPricesByProductId(productId: string) {
-    const prices = await this.stripe.prices.list({
+    const prices: Stripe.Price[] = [];
+
+    for await (const price of this.stripe.prices.list({
       product: productId,
       type: 'recurring',
+      limit: 100,
       expand: ['data.currency_options', 'data.tiers'],
-    });
+    })) {
+      prices.push(price);
+    }
 
-    return prices.data;
+    return prices;
+  }
+
+  async createPrice(params: Stripe.PriceCreateParams): Promise<Stripe.Price> {
+    return await this.stripe.prices.create(params);
   }
 }

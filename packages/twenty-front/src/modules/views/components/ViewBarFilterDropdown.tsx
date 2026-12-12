@@ -1,30 +1,24 @@
 import { useResetFilterDropdown } from '@/object-record/object-filter-dropdown/hooks/useResetFilterDropdown';
 import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
-import { VIEW_BAR_FILTER_DROPDOWN_ID } from '@/views/constants/ViewBarFilterDropdownId';
-import { useVectorSearchFilterActions } from '@/views/hooks/useVectorSearchFilterActions';
+import { ObjectFilterDropdownComponentInstanceContext } from '@/object-record/object-filter-dropdown/states/contexts/ObjectFilterDropdownComponentInstanceContext';
+import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
 
-import { OPERAND_DROPDOWN_CLICK_OUTSIDE_ID } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownOperandDropdown';
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
 import { useRemoveRecordFilter } from '@/object-record/record-filter/hooks/useRemoveRecordFilter';
 import { isRecordFilterConsideredEmpty } from '@/object-record/record-filter/utils/isRecordFilterConsideredEmpty';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { ViewBarFilterDropdownContent } from '@/views/components/ViewBarFilterDropdownContent';
 import { isDefined } from 'twenty-shared/utils';
 import { ViewBarFilterButton } from './ViewBarFilterButton';
 
-type ViewBarFilterDropdownProps = {
-  hotkeyScope: HotkeyScope;
-};
-
-export const ViewBarFilterDropdown = ({
-  hotkeyScope,
-}: ViewBarFilterDropdownProps) => {
+export const ViewBarFilterDropdown = () => {
+  const dropdownId = useAvailableComponentInstanceIdOrThrow(
+    ObjectFilterDropdownComponentInstanceContext,
+  );
   const { resetFilterDropdown } = useResetFilterDropdown();
-  const { removeEmptyVectorSearchFilter } = useVectorSearchFilterActions();
   const { removeRecordFilter } = useRemoveRecordFilter();
 
-  const objectFilterDropdownCurrentRecordFilter = useRecoilComponentValueV2(
+  const objectFilterDropdownCurrentRecordFilter = useAtomComponentStateValue(
     objectFilterDropdownCurrentRecordFilterComponentState,
   );
 
@@ -38,25 +32,25 @@ export const ViewBarFilterDropdown = ({
         recordFilterId: objectFilterDropdownCurrentRecordFilter.id,
       });
     }
-
-    removeEmptyVectorSearchFilter();
   };
 
   const handleDropdownClose = () => {
     resetFilterDropdown();
-    removeEmptyVectorSearchFilter();
+  };
+
+  const handleDropdownOpen = () => {
+    resetFilterDropdown();
   };
 
   return (
     <Dropdown
-      dropdownId={VIEW_BAR_FILTER_DROPDOWN_ID}
+      dropdownId={dropdownId}
       onClose={handleDropdownClose}
+      onOpen={handleDropdownOpen}
       clickableComponent={<ViewBarFilterButton />}
       dropdownComponents={<ViewBarFilterDropdownContent />}
-      dropdownHotkeyScope={hotkeyScope}
       dropdownOffset={{ y: 8 }}
       onClickOutside={handleDropdownClickOutside}
-      excludedClickOutsideIds={[OPERAND_DROPDOWN_CLICK_OUTSIDE_ID]}
     />
   );
 };

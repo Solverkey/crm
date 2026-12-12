@@ -1,28 +1,26 @@
 import { recordGroupDefinitionFamilyState } from '@/object-record/record-group/states/recordGroupDefinitionFamilyState';
 import { recordGroupIdsComponentState } from '@/object-record/record-group/states/recordGroupIdsComponentState';
-import { RecordGroupDefinition } from '@/object-record/record-group/types/RecordGroupDefinition';
-
-import { createComponentSelectorV2 } from '@/ui/utilities/state/component-state/utils/createComponentSelectorV2';
+import { type RecordGroupDefinition } from '@/object-record/record-group/types/RecordGroupDefinition';
+import { createAtomComponentSelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentSelector';
 import { ViewComponentInstanceContext } from '@/views/states/contexts/ViewComponentInstanceContext';
 import { isDefined } from 'twenty-shared/utils';
 
 export const recordGroupDefinitionsComponentSelector =
-  createComponentSelectorV2<RecordGroupDefinition[]>({
+  createAtomComponentSelector<RecordGroupDefinition[]>({
     key: 'recordGroupDefinitionsComponentSelector',
     componentInstanceContext: ViewComponentInstanceContext,
     get:
       ({ instanceId }) =>
       ({ get }) => {
-        const recordGroupIds = get(
-          recordGroupIdsComponentState.atomFamily({
-            instanceId,
-          }),
-        );
+        const recordGroupIds = get(recordGroupIdsComponentState, {
+          instanceId,
+        });
 
         return recordGroupIds.reduce<RecordGroupDefinition[]>(
           (acc, recordGroupId) => {
             const recordGroupDefinition = get(
-              recordGroupDefinitionFamilyState(recordGroupId),
+              recordGroupDefinitionFamilyState,
+              recordGroupId,
             );
 
             if (!isDefined(recordGroupDefinition)) {

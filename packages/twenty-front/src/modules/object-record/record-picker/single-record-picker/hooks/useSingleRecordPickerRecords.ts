@@ -1,29 +1,28 @@
+import { useSingleRecordPickerPerformSearch } from '@/object-record/record-picker/single-record-picker/hooks/useSingleRecordPickerPerformSearch';
 import { singleRecordPickerSearchFilterComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSearchFilterComponentState';
 import { singleRecordPickerSelectedIdComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSelectedIdComponentState';
-import { useFilteredSearchRecordQuery } from '@/search/hooks/useFilteredSearchRecordQuery';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 
 export const useSingleRecordPickerRecords = ({
-  objectNameSingular,
+  objectNameSingulars,
   excludedRecordIds = [],
 }: {
-  objectNameSingular: string;
+  objectNameSingulars: string[];
   excludedRecordIds?: string[];
 }) => {
-  const recordPickerSearchFilter = useRecoilComponentValueV2(
+  const singleRecordPickerSearchFilter = useAtomComponentStateValue(
     singleRecordPickerSearchFilterComponentState,
   );
 
-  const selectedRecordId = useRecoilComponentValueV2(
+  const singleRecordPickerSelectedId = useAtomComponentStateValue(
     singleRecordPickerSelectedIdComponentState,
   );
-
-  const records = useFilteredSearchRecordQuery({
-    searchFilter: recordPickerSearchFilter,
-    selectedIds: selectedRecordId ? [selectedRecordId] : [],
+  return useSingleRecordPickerPerformSearch({
+    searchFilter: singleRecordPickerSearchFilter,
+    selectedIds: singleRecordPickerSelectedId
+      ? [singleRecordPickerSelectedId]
+      : [],
     excludedRecordIds: excludedRecordIds,
-    objectNameSingular,
+    objectNameSingulars,
   });
-
-  return { records };
 };

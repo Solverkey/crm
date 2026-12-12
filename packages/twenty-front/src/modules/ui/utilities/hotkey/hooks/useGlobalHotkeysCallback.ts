@@ -1,119 +1,106 @@
+import { useCallback } from 'react';
+
+import { PageFocusId } from '@/types/PageFocusId';
+import { DEBUG_FOCUS_STACK } from '@/ui/utilities/focus/constants/DebugFocusStack';
 import { currentGlobalHotkeysConfigSelector } from '@/ui/utilities/focus/states/currentGlobalHotkeysConfigSelector';
-import { internalHotkeysEnabledScopesState } from '@/ui/utilities/hotkey/states/internal/internalHotkeysEnabledScopesState';
+import { focusStackState } from '@/ui/utilities/focus/states/focusStackState';
+import { isKeyboardEventComposing } from '@/ui/utilities/hotkey/utils/isKeyboardEventComposing';
+import { useStore } from 'jotai';
+import { Key } from 'ts-key-enum';
 import {
-  Hotkey,
-  OptionsOrDependencyArray,
+  type Hotkey,
+  type OptionsOrDependencyArray,
 } from 'react-hotkeys-hook/dist/types';
-import { useRecoilCallback } from 'recoil';
 import { logDebug } from '~/utils/logDebug';
-import { DEBUG_HOTKEY_SCOPE } from '../constants/DebugHotkeyScope';
 
 export const useGlobalHotkeysCallback = (
   dependencies?: OptionsOrDependencyArray,
 ) => {
+  const store = useStore();
+
   const dependencyArray = Array.isArray(dependencies) ? dependencies : [];
 
-  return useRecoilCallback(
-    ({ snapshot }) =>
-      ({
-        callback,
-        containsModifier,
-        hotkeysEvent,
-        keyboardEvent,
-        preventDefault,
-        scope,
-      }: {
-        keyboardEvent: KeyboardEvent;
-        hotkeysEvent: Hotkey;
-        containsModifier: boolean;
-        callback: (keyboardEvent: KeyboardEvent, hotkeysEvent: Hotkey) => void;
-        preventDefault?: boolean;
-        scope: string;
-      }) => {
-        // TODO: Remove this once we've migrated hotkey scopes to the new api
-        const currentHotkeyScopes = snapshot
-          .getLoadable(internalHotkeysEnabledScopesState)
-          .getValue();
+  return useCallback(
+    ({
+      callback,
+      containsModifier,
+      hotkeysEvent,
+      keyboardEvent,
+      preventDefault,
+      enableOnSettingsPage,
+    }: {
+      keyboardEvent: KeyboardEvent;
+      hotkeysEvent: Hotkey;
+      containsModifier: boolean;
+      callback: (keyboardEvent: KeyboardEvent, hotkeysEvent: Hotkey) => void;
+      preventDefault?: boolean;
+      enableOnSettingsPage?: boolean;
+    }) => {
+      const currentGlobalHotkeysConfig = store.get(
+        currentGlobalHotkeysConfigSelector.atom,
+      );
 
-        const currentGlobalHotkeysConfig = snapshot
-          .getLoadable(currentGlobalHotkeysConfigSelector)
-          .getValue();
+      const isEnabledOnSettingsPage =
+        enableOnSettingsPage === true &&
+        store.get(focusStackState.atom).at(-1)?.focusId ===
+          PageFocusId.Settings;
 
-        if (
-          containsModifier &&
-          !currentGlobalHotkeysConfig.enableGlobalHotkeysWithModifiers
-        ) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI can't call hotkey (${
-                hotkeysEvent.keys
-              }) because global hotkeys with modifiers are disabled`,
-              'color: gray; ',
-            );
-          }
-
-          return;
-        }
-
-        if (
-          !containsModifier &&
-          !currentGlobalHotkeysConfig.enableGlobalHotkeysConflictingWithKeyboard
-        ) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI can't call hotkey (${
-                hotkeysEvent.keys
-              }) because global hotkeys conflicting with keyboard are disabled`,
-              'color: gray; ',
-            );
-          }
-          return;
-        }
-
-        // TODO: Remove this once we've migrated hotkey scopes to the new api
-        if (!currentHotkeyScopes.includes(scope)) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI can't call hotkey (${
-                hotkeysEvent.keys
-              }) because I'm in scope [${scope}] and the active scopes are : [${currentHotkeyScopes.join(
-                ', ',
-              )}]`,
-              'color: gray; ',
-            );
-          }
-
-          return;
-        }
-
-        // TODO: Remove this once we've migrated hotkey scopes to the new api
-        if (DEBUG_HOTKEY_SCOPE) {
+      if (
+        containsModifier &&
+        !currentGlobalHotkeysConfig.enableGlobalHotkeysWithModifiers &&
+        !isEnabledOnSettingsPage
+      ) {
+        if (DEBUG_FOCUS_STACK) {
           logDebug(
-            `DEBUG: %cI can call hotkey (${
+            `DEBUG: %cI can't call hotkey (${
               hotkeysEvent.keys
-            }) because I'm in scope [${scope}] and the active scopes are : [${currentHotkeyScopes.join(
-              ', ',
-            )}]`,
-            'color: green;',
+            }) because global hotkeys with modifiers are disabled`,
+            'color: gray; ',
           );
         }
 
-        if (preventDefault === true) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI prevent default for hotkey (${hotkeysEvent.keys})`,
-              'color: gray;',
-            );
-          }
+        return;
+      }
 
-          keyboardEvent.stopPropagation();
-          keyboardEvent.preventDefault();
-          keyboardEvent.stopImmediatePropagation();
+      const isAllowedGlobalEscapeHotkey =
+        currentGlobalHotkeysConfig.enableGlobalEscapeHotkeysConflictingWithKeyboard ===
+          true &&
+        keyboardEvent.key === Key.Escape &&
+        !isKeyboardEventComposing(keyboardEvent);
+
+      if (
+        !containsModifier &&
+        !currentGlobalHotkeysConfig.enableGlobalHotkeysConflictingWithKeyboard &&
+        !isAllowedGlobalEscapeHotkey &&
+        !isEnabledOnSettingsPage
+      ) {
+        if (DEBUG_FOCUS_STACK) {
+          logDebug(
+            `DEBUG: %cI can't call hotkey (${
+              hotkeysEvent.keys
+            }) because global hotkeys conflicting with keyboard are disabled`,
+            'color: gray; ',
+          );
+        }
+        return;
+      }
+
+      if (preventDefault === true) {
+        if (DEBUG_FOCUS_STACK) {
+          logDebug(
+            `DEBUG: %cI prevent global default for hotkey (${hotkeysEvent.keys})`,
+            'color: gray;',
+          );
         }
 
-        return callback(keyboardEvent, hotkeysEvent);
-      },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    dependencyArray,
+        keyboardEvent.stopPropagation();
+        keyboardEvent.preventDefault();
+        keyboardEvent.stopImmediatePropagation();
+      }
+
+      return callback(keyboardEvent, hotkeysEvent);
+    },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [...dependencyArray, store],
   );
 };

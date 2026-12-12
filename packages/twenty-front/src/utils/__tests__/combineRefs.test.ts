@@ -1,5 +1,5 @@
-import { MutableRefObject } from 'react';
-import { combineRefs } from '../combineRefs';
+import { type MutableRefObject } from 'react';
+import { combineRefs } from '~/utils/combineRefs';
 
 describe('combineRefs', () => {
   it('should handle function refs', () => {

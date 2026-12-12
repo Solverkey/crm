@@ -1,27 +1,60 @@
-import { ContextStoreTargetedRecordsRule } from '@/context-store/states/contextStoreTargetedRecordsRuleComponentState';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { RecordGqlOperationFilter } from '@/object-record/graphql/types/RecordGqlOperationFilter';
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { RecordFilterValueDependencies } from '@/object-record/record-filter/types/RecordFilterValueDependencies';
-import { computeRecordGqlOperationFilter } from '@/object-record/record-filter/utils/computeRecordGqlOperationFilter';
+import { type ContextStoreTargetedRecordsRule } from '@/context-store/types/ContextStoreTargetedRecordsRule';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { type RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
 import { makeAndFilterVariables } from '@/object-record/utils/makeAndFilterVariables';
+import {
+  type RecordFilterValueDependencies,
+  type RecordGqlOperationFilter,
+} from 'twenty-shared/types';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import {
+  computeRecordGqlOperationFilter,
+  isEmptyObject,
+  turnAnyFieldFilterIntoRecordGqlFilter,
+} from 'twenty-shared/utils';
 
-export const computeContextStoreFilters = (
-  contextStoreTargetedRecordsRule: ContextStoreTargetedRecordsRule,
-  contextStoreFilters: RecordFilter[],
-  objectMetadataItem: ObjectMetadataItem,
-  filterValueDependencies: RecordFilterValueDependencies,
-) => {
+type ComputeContextStoreFiltersProps = {
+  contextStoreTargetedRecordsRule: ContextStoreTargetedRecordsRule;
+  contextStoreFilters: RecordFilter[];
+  contextStoreFilterGroups: RecordFilterGroup[];
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  fieldMetadataItems: FieldMetadataItem[];
+  filterValueDependencies: RecordFilterValueDependencies;
+  contextStoreAnyFieldFilterValue: string;
+  currentViewPresetFilterAsRecordGqlOperationFilter: RecordGqlOperationFilter;
+};
+
+export const computeContextStoreFilters = ({
+  contextStoreTargetedRecordsRule,
+  contextStoreFilters,
+  contextStoreFilterGroups,
+  objectMetadataItem,
+  fieldMetadataItems,
+  filterValueDependencies,
+  contextStoreAnyFieldFilterValue,
+  currentViewPresetFilterAsRecordGqlOperationFilter,
+}: ComputeContextStoreFiltersProps) => {
   let queryFilter: RecordGqlOperationFilter | undefined;
+
+  const { recordGqlOperationFilter: recordGqlFilterForAnyFieldFilter } =
+    turnAnyFieldFilterIntoRecordGqlFilter({
+      filterValue: contextStoreAnyFieldFilterValue,
+      fields: objectMetadataItem.readableFields,
+    });
 
   if (contextStoreTargetedRecordsRule.mode === 'exclusion') {
     queryFilter = makeAndFilterVariables([
+      recordGqlFilterForAnyFieldFilter,
       computeRecordGqlOperationFilter({
         filterValueDependencies,
-        fields: objectMetadataItem?.fields ?? [],
+        fieldMetadataItems,
         recordFilters: contextStoreFilters,
-        recordFilterGroups: [],
+        recordFilterGroups: contextStoreFilterGroups,
       }),
+      isEmptyObject(currentViewPresetFilterAsRecordGqlOperationFilter)
+        ? undefined
+        : currentViewPresetFilterAsRecordGqlOperationFilter,
       contextStoreTargetedRecordsRule.excludedRecordIds.length > 0
         ? {
             not: {
@@ -34,19 +67,11 @@ export const computeContextStoreFilters = (
     ]);
   }
   if (contextStoreTargetedRecordsRule.mode === 'selection') {
-    queryFilter =
-      contextStoreTargetedRecordsRule.selectedRecordIds.length > 0
-        ? {
-            id: {
-              in: contextStoreTargetedRecordsRule.selectedRecordIds,
-            },
-          }
-        : computeRecordGqlOperationFilter({
-            filterValueDependencies,
-            fields: objectMetadataItem?.fields ?? [],
-            recordFilters: contextStoreFilters,
-            recordFilterGroups: [],
-          });
+    return {
+      id: {
+        in: contextStoreTargetedRecordsRule.selectedRecordIds,
+      },
+    };
   }
 
   return queryFilter;

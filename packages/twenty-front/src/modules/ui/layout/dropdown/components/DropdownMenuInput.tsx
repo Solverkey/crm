@@ -1,29 +1,46 @@
-import { css } from '@emotion/react';
-import styled from '@emotion/styled';
-import { forwardRef, InputHTMLAttributes, ReactNode, useRef } from 'react';
+import { styled } from '@linaria/react';
+import {
+  forwardRef,
+  useRef,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import 'react-phone-number-input/style.css';
 
-import { useRegisterInputEvents } from '@/object-record/record-field/meta-types/input/hooks/useRegisterInputEvents';
-import { useCombinedRefs } from '~/hooks/useCombinedRefs';
-import { TEXT_INPUT_STYLE } from 'twenty-ui/theme';
+import { useRegisterInputEvents } from '@/ui/input/hooks/useRegisterInputEvents';
+import { isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { combineRefs } from '~/utils/combineRefs';
 
 const StyledInput = styled.input<{
   withRightComponent?: boolean;
   hasError?: boolean;
 }>`
-  ${TEXT_INPUT_STYLE}
-
+  background-color: transparent;
+  border: none;
   box-sizing: border-box;
-  font-weight: ${({ theme }) => theme.font.weight.medium};
-  height: 32px;
-  position: relative;
-  width: 100%;
+  color: ${themeCssVariables.font.color.primary};
+  font-family: ${themeCssVariables.font.family};
+  font-size: inherit;
+  font-weight: ${themeCssVariables.font.weight.medium};
+  font-weight: inherit;
 
-  ${({ withRightComponent }) =>
-    withRightComponent &&
-    css`
-      padding-right: 32px;
-    `}
+  &::placeholder,
+  &::-webkit-input-placeholder {
+    color: ${themeCssVariables.font.color.light};
+    font-family: ${themeCssVariables.font.family};
+    font-weight: ${themeCssVariables.font.weight.medium};
+  }
+
+  height: 32px;
+  outline: none;
+  padding: ${themeCssVariables.spacing[0]} ${themeCssVariables.spacing[2]};
+  padding-left: ${themeCssVariables.spacing[1]};
+  padding-right: ${({ withRightComponent }) =>
+    withRightComponent ? '32px' : '0'};
+  position: relative;
+
+  width: 100%;
 `;
 
 const StyledInputContainer = styled.div`
@@ -33,26 +50,26 @@ const StyledInputContainer = styled.div`
   width: 100%;
 
   &:not(:first-of-type) {
-    padding: ${({ theme }) => theme.spacing(1)};
+    padding: ${themeCssVariables.spacing[1]};
   }
 `;
 
 const StyledRightContainer = styled.div`
   position: absolute;
-  right: ${({ theme }) => theme.spacing(2)};
+  right: ${themeCssVariables.spacing[2]};
   top: 50%;
   transform: translateY(-50%);
 `;
 
 const StyledErrorDiv = styled.div`
-  color: ${({ theme }) => theme.color.red};
-  padding: 0 ${({ theme }) => theme.spacing(2)};
+  color: ${themeCssVariables.color.red};
+  padding: 0 ${themeCssVariables.spacing[2]};
 `;
 
 type HTMLInputProps = InputHTMLAttributes<HTMLInputElement>;
 
 export type DropdownMenuInputProps = HTMLInputProps & {
-  hotkeyScope?: string;
+  instanceId: string;
   onClickOutside?: () => void;
   onEnter?: () => void;
   onEscape?: () => void;
@@ -79,7 +96,8 @@ export const DropdownMenuInput = forwardRef<
       className,
       value,
       placeholder,
-      hotkeyScope = 'dropdown-menu-input',
+      maxLength,
+      instanceId,
       onChange,
       onClickOutside,
       onEnter = () => {},
@@ -94,9 +112,10 @@ export const DropdownMenuInput = forwardRef<
     ref,
   ) => {
     const inputRef = useRef<HTMLInputElement>(null);
-    const combinedRef = useCombinedRefs(ref, inputRef);
+    const combinedRef = combineRefs(ref, inputRef);
 
     useRegisterInputEvents({
+      focusId: instanceId,
       inputRef,
       inputValue: value,
       onEnter,
@@ -104,7 +123,6 @@ export const DropdownMenuInput = forwardRef<
       onClickOutside,
       onTab,
       onShiftTab,
-      hotkeyScope,
     });
 
     return (
@@ -123,12 +141,13 @@ export const DropdownMenuInput = forwardRef<
               autoFocus={autoFocus}
               value={value}
               placeholder={placeholder}
+              maxLength={maxLength}
               onChange={onChange}
               ref={combinedRef}
-              withRightComponent={!!rightComponent}
+              withRightComponent={isDefined(rightComponent)}
             />
           )}
-          {!!rightComponent && (
+          {isDefined(rightComponent) && (
             <StyledRightContainer>{rightComponent}</StyledRightContainer>
           )}
         </StyledInputContainer>

@@ -1,4 +1,10 @@
-import { WorkflowFormFieldType } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormFieldType';
+import { type WorkflowFormFieldType } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormFieldType';
+
+type WorkflowFormActionFieldSettings = {
+  objectName?: string;
+  selectType?: string;
+  selectedFieldId?: string;
+};
 
 export type WorkflowFormActionField = {
   id: string;
@@ -6,6 +12,6 @@ export type WorkflowFormActionField = {
   label: string;
   type: WorkflowFormFieldType;
   placeholder?: string;
-  settings?: Record<string, any>;
+  settings?: WorkflowFormActionFieldSettings;
   value?: any;
 };

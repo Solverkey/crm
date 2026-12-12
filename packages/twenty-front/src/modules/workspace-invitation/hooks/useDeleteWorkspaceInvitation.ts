@@ -1,15 +1,18 @@
-import { useSetRecoilState } from 'recoil';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useMutation } from '@apollo/client/react';
+import { useToast } from 'twenty-ui/components/feedback';
 import {
-  DeleteWorkspaceInvitationMutationVariables,
-  useDeleteWorkspaceInvitationMutation,
-} from '~/generated/graphql';
-import { workspaceInvitationsState } from '../states/workspaceInvitationsStates';
+  type DeleteWorkspaceInvitationMutationVariables,
+  DeleteWorkspaceInvitationDocument,
+  GetWorkspaceInvitationsDocument,
+} from '~/generated-metadata/graphql';
 
 export const useDeleteWorkspaceInvitation = () => {
-  const [deleteWorkspaceInvitationMutation] =
-    useDeleteWorkspaceInvitationMutation();
+  const [deleteWorkspaceInvitationMutation] = useMutation(
+    DeleteWorkspaceInvitationDocument,
+  );
 
-  const setWorkspaceInvitations = useSetRecoilState(workspaceInvitationsState);
+  const { enqueueToast } = useToast();
 
   const deleteWorkspaceInvitation = async ({
     appTokenId,
@@ -18,12 +21,9 @@ export const useDeleteWorkspaceInvitation = () => {
       variables: {
         appTokenId,
       },
-      onCompleted: () => {
-        setWorkspaceInvitations((workspaceInvitations) =>
-          workspaceInvitations.filter(
-            (workspaceInvitation) => workspaceInvitation.id !== appTokenId,
-          ),
-        );
+      refetchQueries: [GetWorkspaceInvitationsDocument],
+      onError: (error) => {
+        enqueueToast(getToastOptionsFromError({ error }));
       },
     });
   };

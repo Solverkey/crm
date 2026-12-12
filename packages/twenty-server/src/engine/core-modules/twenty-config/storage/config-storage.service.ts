@@ -1,19 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { type FindOptionsWhere, IsNull, Repository } from 'typeorm';
 
 import {
-  decryptText,
-  encryptText,
-} from 'src/engine/core-modules/auth/auth.util';
-import {
-  KeyValuePair,
+  KeyValuePairEntity,
   KeyValuePairType,
 } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
+import { isEncryptedString } from 'src/engine/core-modules/secret-encryption/branded-strings/is-encrypted-string.util';
+import { type PlaintextString } from 'src/engine/core-modules/secret-encryption/branded-strings/plaintext-string.type';
+import { SecretEncryptionService } from 'src/engine/core-modules/secret-encryption/secret-encryption.service';
 import { ConfigVariables } from 'src/engine/core-modules/twenty-config/config-variables';
 import { ConfigValueConverterService } from 'src/engine/core-modules/twenty-config/conversion/config-value-converter.service';
-import { EnvironmentConfigDriver } from 'src/engine/core-modules/twenty-config/drivers/environment-config.driver';
 import { ConfigVariableType } from 'src/engine/core-modules/twenty-config/enums/config-variable-type.enum';
 import {
   ConfigVariableException,
@@ -21,22 +19,22 @@ import {
 } from 'src/engine/core-modules/twenty-config/twenty-config.exception';
 import { TypedReflect } from 'src/utils/typed-reflect';
 
-import { ConfigStorageInterface } from './interfaces/config-storage.interface';
+import { type ConfigStorageInterface } from './interfaces/config-storage.interface';
 
 @Injectable()
 export class ConfigStorageService implements ConfigStorageInterface {
   private readonly logger = new Logger(ConfigStorageService.name);
 
   constructor(
-    @InjectRepository(KeyValuePair, 'core')
-    private readonly keyValuePairRepository: Repository<KeyValuePair>,
+    @InjectRepository(KeyValuePairEntity)
+    private readonly keyValuePairRepository: Repository<KeyValuePairEntity>,
     private readonly configValueConverter: ConfigValueConverterService,
-    private readonly environmentConfigDriver: EnvironmentConfigDriver,
+    private readonly secretEncryptionService: SecretEncryptionService,
   ) {}
 
   private getConfigVariableWhereClause(
     key?: string,
-  ): FindOptionsWhere<KeyValuePair> {
+  ): FindOptionsWhere<KeyValuePairEntity> {
     return {
       type: KeyValuePairType.CONFIG_VARIABLE,
       ...(key ? { key } : {}),
@@ -45,53 +43,70 @@ export class ConfigStorageService implements ConfigStorageInterface {
     };
   }
 
-  private getAppSecret(): string {
-    return this.environmentConfigDriver.get('APP_SECRET');
-  }
-
   private getConfigMetadata<T extends keyof ConfigVariables>(key: T) {
     return TypedReflect.getMetadata('config-variables', ConfigVariables)?.[
       key as string
     ];
   }
 
-  private async convertAndSecureValue<T extends keyof ConfigVariables>(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    value: any,
+  private isSensitiveStringValue(
+    value: unknown,
+    key: keyof ConfigVariables,
+  ): value is string {
+    const metadata = this.getConfigMetadata(key);
+
+    return (
+      typeof value === 'string' &&
+      (metadata?.isSensitive ?? false) &&
+      metadata?.type === ConfigVariableType.STRING
+    );
+  }
+
+  private async convertAndDecrypt<T extends keyof ConfigVariables>(
+    dbValue: unknown,
     key: T,
-    isDecrypt = false,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ): Promise<any> {
+  ): Promise<ConfigVariables[T] | undefined> {
     try {
-      const convertedValue = isDecrypt
-        ? this.configValueConverter.convertDbValueToAppValue(value, key)
-        : this.configValueConverter.convertAppValueToDbValue(value, key);
+      const convertedValue = this.configValueConverter.convertDbValueToAppValue(
+        dbValue,
+        key,
+      );
 
-      const metadata = this.getConfigMetadata(key);
-      const isSensitiveString =
-        metadata?.isSensitive &&
-        metadata.type === ConfigVariableType.STRING &&
-        typeof convertedValue === 'string';
-
-      if (!isSensitiveString) {
-        return convertedValue;
+      if (
+        this.isSensitiveStringValue(convertedValue, key) &&
+        isEncryptedString(convertedValue)
+      ) {
+        return this.secretEncryptionService.decryptVersionedOrThrow(
+          convertedValue,
+        ) as unknown as ConfigVariables[T];
       }
 
-      const appSecret = this.getAppSecret();
+      return convertedValue;
+    } catch (error) {
+      throw new ConfigVariableException(
+        `Failed to convert value for key ${key as string}: ${error.message}`,
+        ConfigVariableExceptionCode.VALIDATION_FAILED,
+      );
+    }
+  }
 
-      try {
-        return isDecrypt
-          ? decryptText(convertedValue, appSecret)
-          : encryptText(convertedValue, appSecret);
-      } catch (error) {
-        this.logger.debug(
-          `${isDecrypt ? 'Decryption' : 'Encryption'} failed for key ${
-            key as string
-          }: ${error.message}. Using original value.`,
-        );
+  private async convertAndEncrypt<T extends keyof ConfigVariables>(
+    appValue: ConfigVariables[T],
+    key: T,
+  ): Promise<KeyValuePairEntity['value']> {
+    try {
+      const convertedValue = this.configValueConverter.convertAppValueToDbValue(
+        appValue,
+        key,
+      );
 
-        return convertedValue;
+      if (this.isSensitiveStringValue(convertedValue, key)) {
+        return this.secretEncryptionService.encryptVersioned(
+          convertedValue as PlaintextString,
+        ) as unknown as KeyValuePairEntity['value'];
       }
+
+      return convertedValue as KeyValuePairEntity['value'];
     } catch (error) {
       throw new ConfigVariableException(
         `Failed to convert value for key ${key as string}: ${error.message}`,
@@ -116,7 +131,7 @@ export class ConfigStorageService implements ConfigStorageInterface {
         `Fetching config for ${key as string} in database: ${result?.value}`,
       );
 
-      return await this.convertAndSecureValue(result.value, key, true);
+      return await this.convertAndDecrypt(result.value, key);
     } catch (error) {
       if (error instanceof ConfigVariableException) {
         throw error;
@@ -134,7 +149,7 @@ export class ConfigStorageService implements ConfigStorageInterface {
     value: ConfigVariables[T],
   ): Promise<void> {
     try {
-      const dbValue = await this.convertAndSecureValue(value, key, false);
+      const dbValue = await this.convertAndEncrypt(value, key);
 
       const existingRecord = await this.keyValuePairRepository.findOne({
         where: this.getConfigVariableWhereClause(key as string),
@@ -197,11 +212,7 @@ export class ConfigStorageService implements ConfigStorageInterface {
           const key = configVar.key as keyof ConfigVariables;
 
           try {
-            const value = await this.convertAndSecureValue(
-              configVar.value,
-              key,
-              true,
-            );
+            const value = await this.convertAndDecrypt(configVar.value, key);
 
             if (value !== undefined) {
               result.set(key, value);

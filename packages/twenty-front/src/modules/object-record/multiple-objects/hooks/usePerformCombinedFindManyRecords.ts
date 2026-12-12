@@ -1,59 +1,56 @@
-import { ApolloClient, gql, useApolloClient } from '@apollo/client';
+import { type ApolloClient, gql } from '@apollo/client';
 import { isUndefined } from '@sniptt/guards';
 
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
+import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { mapObjectMetadataToGraphQLQuery } from '@/object-metadata/utils/mapObjectMetadataToGraphQLQuery';
 import { getRecordsFromRecordConnection } from '@/object-record/cache/utils/getRecordsFromRecordConnection';
 import { EMPTY_QUERY } from '@/object-record/constants/EmptyQuery';
-import { RecordGqlOperationSignature } from '@/object-record/graphql/types/RecordGqlOperationSignature';
-import { generateDepthOneRecordGqlFields } from '@/object-record/graphql/utils/generateDepthOneRecordGqlFields';
+import { generateDepthRecordGqlFieldsFromObject } from '@/object-record/graphql/record-gql-fields/utils/generateDepthRecordGqlFieldsFromObject';
+import { type RecordGqlOperationSignature } from 'twenty-shared/types';
 import { useObjectPermissions } from '@/object-record/hooks/useObjectPermissions';
-import { CombinedFindManyRecordsQueryResult } from '@/object-record/multiple-objects/types/CombinedFindManyRecordsQueryResult';
+import { type CombinedFindManyRecordsQueryResult } from '@/object-record/multiple-objects/types/CombinedFindManyRecordsQueryResult';
 import { generateCombinedFindManyRecordsQueryVariables } from '@/object-record/multiple-objects/utils/generateCombinedFindManyRecordsQueryVariables';
 import { getCombinedFindManyRecordsQueryFilteringPart } from '@/object-record/multiple-objects/utils/getCombinedFindManyRecordsQueryFilteringPart';
-import { useRecoilValue } from 'recoil';
 import { capitalize } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 export const usePerformCombinedFindManyRecords = () => {
-  const client = useApolloClient();
-  const objectMetadataItems = useRecoilValue(objectMetadataItemsState);
+  const apolloCoreClient = useApolloCoreClient();
+  const { objectMetadataItems } = useObjectMetadataItems();
 
   const { objectPermissionsByObjectMetadataId } = useObjectPermissions();
 
   const generateCombinedFindManyRecordsQuery = (
     operationSignatures: RecordGqlOperationSignature[],
-    objectMetadataItemsValue: ObjectMetadataItem[],
+    objectMetadataItemsValue: EnrichedObjectMetadataItem[],
   ) => {
     const filterPerMetadataItemArray = operationSignatures
-      .map(
-        ({ objectNameSingular }) =>
+      .map(({ objectNameSingular }) =>
+        doNotTranslate(
           `$filter${capitalize(objectNameSingular)}: ${capitalize(
             objectNameSingular,
           )}FilterInput`,
+        ),
       )
       .join(', ');
 
     const orderByPerMetadataItemArray = operationSignatures
-      .map(
-        ({ objectNameSingular }) =>
+      .map(({ objectNameSingular }) =>
+        doNotTranslate(
           `$orderBy${capitalize(objectNameSingular)}: [${capitalize(
             objectNameSingular,
           )}OrderByInput]`,
+        ),
       )
       .join(', ');
 
     const cursorFilteringPerMetadataItemArray = operationSignatures
-      .map(
-        ({ objectNameSingular }) =>
+      .map(({ objectNameSingular }) =>
+        doNotTranslate(
           `$after${capitalize(objectNameSingular)}: String, $before${capitalize(objectNameSingular)}: String, $first${capitalize(objectNameSingular)}: Int, $last${capitalize(objectNameSingular)}: Int`,
-      )
-      .join(', ');
-
-    const limitPerMetadataItemArray = operationSignatures
-      .map(
-        ({ objectNameSingular }) =>
-          `$limit${capitalize(objectNameSingular)}: Int`,
+        ),
       )
       .join(', ');
 
@@ -67,7 +64,9 @@ export const usePerformCombinedFindManyRecords = () => {
 
         if (isUndefined(objectMetadataItem)) {
           throw new Error(
-            `Object metadata item not found for object name singular: ${operationSignature.objectNameSingular}`,
+            doNotTranslate(
+              `Object metadata item not found for object name singular: ${operationSignature.objectNameSingular}`,
+            ),
           );
         }
 
@@ -79,7 +78,6 @@ export const usePerformCombinedFindManyRecords = () => {
       ${filterPerMetadataItemArray}, 
       ${orderByPerMetadataItemArray}, 
       ${cursorFilteringPerMetadataItemArray}, 
-      ${limitPerMetadataItemArray}
     ) {
       ${queryOperationSignatureWithObjectMetadataItemArray
         .map(
@@ -93,8 +91,10 @@ export const usePerformCombinedFindManyRecords = () => {
               objectMetadataItem,
               recordGqlFields:
                 operationSignature.fields ??
-                generateDepthOneRecordGqlFields({
+                generateDepthRecordGqlFieldsFromObject({
                   objectMetadataItem,
+                  objectMetadataItems,
+                  depth: 1,
                 }),
               objectPermissionsByObjectMetadataId,
             })}
@@ -119,9 +119,9 @@ export const usePerformCombinedFindManyRecords = () => {
     client: customClient,
   }: {
     operationSignatures: RecordGqlOperationSignature[];
-    client?: ApolloClient<object>;
+    client?: ApolloClient;
   }) => {
-    const apolloClient = customClient || client;
+    const apolloClient = customClient || apolloCoreClient;
 
     const findManyQuery = generateCombinedFindManyRecordsQuery(
       operationSignatures,
@@ -132,7 +132,7 @@ export const usePerformCombinedFindManyRecords = () => {
       operationSignatures,
     });
 
-    const { data, loading } =
+    const { data } =
       await apolloClient.query<CombinedFindManyRecordsQueryResult>({
         query: findManyQuery ?? EMPTY_QUERY,
         variables: queryVariables,
@@ -149,7 +149,6 @@ export const usePerformCombinedFindManyRecords = () => {
 
     return {
       result: resultWithoutConnection,
-      loading,
     };
   };
 

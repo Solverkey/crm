@@ -1,47 +1,54 @@
-import styled from '@emotion/styled';
-import { isNonEmptyString } from '@sniptt/guards';
-import { DateTime } from 'luxon';
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { useRecoilCallback, useRecoilValue } from 'recoil';
-
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
-import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
+import { SETTINGS_DEVELOPERS_PAGE } from '@/settings/developers/constants/SettingsDevelopersPage';
+import { SettingsSkeletonLoader } from '@/settings/components/SettingsSkeletonLoader';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
 import { ApiKeyInput } from '@/settings/developers/components/ApiKeyInput';
 import { ApiKeyNameInput } from '@/settings/developers/components/ApiKeyNameInput';
+import { SettingsDevelopersRoleSelector } from '@/settings/developers/components/SettingsDevelopersRoleSelector';
 import { apiKeyTokenFamilyState } from '@/settings/developers/states/apiKeyTokenFamilyState';
-import { ApiKey } from '@/settings/developers/types/api-key/ApiKey';
 import { computeNewExpirationDate } from '@/settings/developers/utils/computeNewExpirationDate';
 import { formatExpiration } from '@/settings/developers/utils/formatExpiration';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { ConfirmationModal } from '@/ui/layout/modal/components/ConfirmationModal';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useMutation, useQuery } from '@apollo/client/react';
+import { styled } from '@linaria/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { H2Title, IconRepeat, IconTrash } from 'twenty-ui/display';
-import { Button } from 'twenty-ui/input';
-import { Section } from 'twenty-ui/layout';
-import { useGenerateApiKeyTokenMutation } from '~/generated/graphql';
+import { isNonEmptyString } from '@sniptt/guards';
+import { useStore } from 'jotai';
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { useToast } from 'twenty-ui/components/feedback';
+import { Section } from 'twenty-ui/components/layout';
+import { IconRepeat, IconTrash } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
+import { themeCssVariables } from 'twenty-ui/theme';
+import {
+  AssignRoleToApiKeyDocument,
+  CreateApiKeyDocument,
+  GenerateApiKeyTokenDocument,
+  GetApiKeyDocument,
+  GetApiKeyRolesDocument,
+  RevokeApiKeyDocument,
+} from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import { SETTINGS_DEVELOPERS_TABS } from '@/settings/developers/constants/SettingsDevelopersTabs';
 
 const StyledInfo = styled.span`
-  color: ${({ theme }) => theme.font.color.light};
-  font-size: ${({ theme }) => theme.font.size.sm};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
+  color: ${themeCssVariables.font.color.light};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.regular};
 `;
 
 const StyledInputContainer = styled.div`
   align-items: center;
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
   width: 100%;
 `;
 
@@ -50,56 +57,108 @@ const REGENERATE_API_KEY_MODAL_ID = 'regenerate-api-key-modal';
 
 export const SettingsDevelopersApiKeyDetail = () => {
   const { t } = useLingui();
-  const { enqueueSnackBar } = useSnackBar();
-  const { openModal } = useModal();
+  const { enqueueToast } = useToast();
+  const { openDialog } = useDialog();
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigateSettings();
   const { apiKeyId = '' } = useParams();
 
-  const apiKeyToken = useRecoilValue(apiKeyTokenFamilyState(apiKeyId));
+  const jotaiStore = useStore();
 
-  const setApiKeyTokenCallback = useRecoilCallback(
-    ({ set }) =>
-      (apiKeyId: string, token: string) => {
-        set(apiKeyTokenFamilyState(apiKeyId), token);
-      },
-    [],
+  const apiKeyToken = useAtomFamilyStateValue(apiKeyTokenFamilyState, apiKeyId);
+
+  const setApiKeyTokenCallback = useCallback(
+    (apiKeyId: string, token: string) => {
+      jotaiStore.set(apiKeyTokenFamilyState.atomFamily(apiKeyId), token);
+    },
+    [jotaiStore],
   );
 
-  const [generateOneApiKeyToken] = useGenerateApiKeyTokenMutation();
-  const { createOneRecord: createOneApiKey } = useCreateOneRecord<ApiKey>({
-    objectNameSingular: CoreObjectNameSingular.ApiKey,
-  });
-  const { updateOneRecord: updateApiKey } = useUpdateOneRecord<ApiKey>({
-    objectNameSingular: CoreObjectNameSingular.ApiKey,
-  });
+  const [generateOneApiKeyToken] = useMutation(GenerateApiKeyTokenDocument);
+  const [createApiKey] = useMutation(CreateApiKeyDocument);
+  const [revokeApiKey] = useMutation(RevokeApiKeyDocument);
+  const [assignRoleToApiKey] = useMutation(AssignRoleToApiKeyDocument);
 
-  const [apiKeyName, setApiKeyName] = useState('');
-
-  const { record: apiKeyData, loading } = useFindOneRecord({
-    objectNameSingular: CoreObjectNameSingular.ApiKey,
-    objectRecordId: apiKeyId,
-    onCompleted: (record) => {
-      setApiKeyName(record.name);
+  const { data: apiKeyData, loading: apiKeyLoading } = useQuery(
+    GetApiKeyDocument,
+    {
+      variables: {
+        input: {
+          id: apiKeyId,
+        },
+      },
     },
-  });
+  );
+
+  useEffect(() => {
+    if (isDefined(apiKeyData?.apiKey)) {
+      setApiKeyName(apiKeyData.apiKey.name);
+      if (isDefined(apiKeyData.apiKey.role)) {
+        setSelectedRoleId(apiKeyData.apiKey.role.id);
+      }
+    }
+  }, [apiKeyData]);
+
+  const { data: rolesData, loading: rolesLoading } = useQuery(
+    GetApiKeyRolesDocument,
+  );
+
+  const roles = rolesData?.getApiKeyRoles ?? [];
+
+  const apiKey = apiKeyData?.apiKey;
+  const [apiKeyName, setApiKeyName] = useState('');
+  const [selectedRoleId, setSelectedRoleId] = useState<string | undefined>(
+    undefined,
+  );
+
+  const handleRoleChange = async (roleId: string) => {
+    if (!apiKey?.id || !isNonEmptyString(roleId)) {
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await assignRoleToApiKey({
+        variables: {
+          apiKeyId: apiKey.id,
+          roleId,
+        },
+      });
+      enqueueToast({
+        status: 'success',
+        children: t`Role updated successfully`,
+      });
+      setSelectedRoleId(roleId);
+    } catch {
+      enqueueToast({ status: 'error', children: t`Error updating role` });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const deleteIntegration = async (redirect = true) => {
     setIsLoading(true);
 
     try {
-      await updateApiKey?.({
-        idToUpdate: apiKeyId,
-        updateOneRecordInput: { revokedAt: DateTime.now().toString() },
+      await revokeApiKey({
+        variables: {
+          input: {
+            id: apiKeyId,
+          },
+        },
       });
       if (redirect) {
-        navigate(SettingsPath.APIs);
+        navigate(
+          SettingsPath.Developers,
+          undefined,
+          undefined,
+          undefined,
+          SETTINGS_DEVELOPERS_TABS.TABS_IDS.API,
+        );
       }
-    } catch (err) {
-      enqueueSnackBar(t`Error deleting api key: ${err}`, {
-        variant: SnackBarVariant.Error,
-      });
+    } catch {
+      enqueueToast({ status: 'error', children: t`Error deleting api key.` });
     } finally {
       setIsLoading(false);
     }
@@ -109,10 +168,33 @@ export const SettingsDevelopersApiKeyDetail = () => {
     name: string,
     newExpiresAt: string | null,
   ) => {
-    const newApiKey = await createOneApiKey?.({
-      name: name,
-      expiresAt: newExpiresAt ?? '',
+    const roleIdToUse = selectedRoleId;
+
+    if (!roleIdToUse) {
+      enqueueToast({
+        status: 'error',
+        children: t`A role must be selected for the API key`,
+      });
+      return;
+    }
+
+    if (!isDefined(roleIdToUse)) {
+      throw new Error(
+        doNotTranslate('Role not selected - this should never happen'),
+      );
+    }
+
+    const { data: newApiKeyData } = await createApiKey({
+      variables: {
+        input: {
+          name: name,
+          expiresAt: newExpiresAt ?? '',
+          roleId: roleIdToUse,
+        },
+      },
     });
+
+    const newApiKey = newApiKeyData?.createApiKey;
 
     if (!newApiKey) {
       return;
@@ -133,24 +215,32 @@ export const SettingsDevelopersApiKeyDetail = () => {
   const regenerateApiKey = async () => {
     setIsLoading(true);
     try {
-      if (isNonEmptyString(apiKeyData?.name)) {
+      if (isDefined(apiKey)) {
+        if (!isNonEmptyString(apiKeyName)) {
+          enqueueToast({
+            status: 'error',
+            children: t`API key name cannot be empty`,
+          });
+          return;
+        }
         const newExpiresAt = computeNewExpirationDate(
-          apiKeyData?.expiresAt,
-          apiKeyData?.createdAt,
+          apiKey.expiresAt,
+          apiKey.createdAt,
         );
-        const apiKey = await createIntegration(apiKeyData?.name, newExpiresAt);
+        const newApiKey = await createIntegration(apiKeyName, newExpiresAt);
         await deleteIntegration(false);
 
-        if (isNonEmptyString(apiKey?.token)) {
-          setApiKeyTokenCallback(apiKey.id, apiKey.token);
+        if (isNonEmptyString(newApiKey?.token)) {
+          setApiKeyTokenCallback(newApiKey.id, newApiKey.token);
           navigate(SettingsPath.ApiKeyDetail, {
-            apiKeyId: apiKey.id,
+            apiKeyId: newApiKey.id,
           });
         }
       }
-    } catch (err) {
-      enqueueSnackBar(t`Error regenerating api key: ${err}`, {
-        variant: SnackBarVariant.Error,
+    } catch {
+      enqueueToast({
+        status: 'error',
+        children: t`Error regenerating api key.`,
       });
     } finally {
       setIsLoading(false);
@@ -159,28 +249,37 @@ export const SettingsDevelopersApiKeyDetail = () => {
 
   const confirmationValue = t`yes`;
 
+  if (apiKeyLoading || rolesLoading) {
+    return <SettingsSkeletonLoader />;
+  }
+
   return (
     <>
-      {apiKeyData?.name && (
-        <SubMenuTopBarContainer
-          title={apiKeyData?.name}
+      {isDefined(apiKey) && (
+        <SettingsPageLayout
+          title={apiKey.name || t`Unnamed API Key`}
           links={[
             {
               children: t`Workspace`,
-              href: getSettingsPath(SettingsPath.Workspace),
+              href: getSettingsPath(SettingsPath.General),
             },
             {
-              children: t`APIs`,
-              href: getSettingsPath(SettingsPath.APIs),
+              children: t(SETTINGS_DEVELOPERS_PAGE.label),
+              href: getSettingsPath(
+                SettingsPath.Developers,
+                undefined,
+                undefined,
+                SETTINGS_DEVELOPERS_TABS.TABS_IDS.API,
+              ),
             },
-            { children: t`${apiKeyName}` },
+            { children: apiKey.name || t`Unnamed API Key` },
           ]}
         >
           <SettingsPageContainer>
-            <Section>
+            <Section.Root>
               {apiKeyToken ? (
                 <>
-                  <H2Title
+                  <Section.Header
                     title={t`API Key`}
                     description={t`Copy this key as it will not be visible again`}
                   />
@@ -188,72 +287,77 @@ export const SettingsDevelopersApiKeyDetail = () => {
                 </>
               ) : (
                 <>
-                  <H2Title
+                  <Section.Header
                     title={t`API Key`}
                     description={t`Regenerate an API key`}
                   />
                   <StyledInputContainer>
                     <Button
-                      title={t`Regenerate Key`}
-                      Icon={IconRepeat}
-                      onClick={() => openModal(REGENERATE_API_KEY_MODAL_ID)}
-                    />
+                      startIcon={<IconRepeat />}
+                      onClick={() => openDialog(REGENERATE_API_KEY_MODAL_ID)}
+                    >{t`Regenerate Key`}</Button>
                     <StyledInfo>
-                      {formatExpiration(
-                        apiKeyData?.expiresAt || '',
-                        true,
-                        false,
-                      )}
+                      {formatExpiration(apiKey?.expiresAt || '', true, false)}
                     </StyledInfo>
                   </StyledInputContainer>
                 </>
               )}
-            </Section>
-            <Section>
-              <H2Title title={t`Name`} description={t`Name of your API key`} />
+            </Section.Root>
+            <Section.Root>
+              <Section.Header
+                title={t`Name`}
+                description={t`Name of your API key`}
+              />
               <ApiKeyNameInput
                 apiKeyName={apiKeyName}
-                apiKeyId={apiKeyData?.id}
-                disabled={loading}
+                apiKeyId={apiKey?.id}
+                disabled={isLoading}
                 onNameUpdate={setApiKeyName}
               />
-            </Section>
-            <Section>
-              <H2Title
+            </Section.Root>
+            <Section.Root>
+              <Section.Header
+                title={t`Role`}
+                description={t`What this API can do: Select a user role to define its permissions.`}
+              />
+              <SettingsDevelopersRoleSelector
+                value={selectedRoleId}
+                onChange={handleRoleChange}
+                roles={roles}
+              />
+            </Section.Root>
+            <Section.Root>
+              <Section.Header
                 title={t`Expiration`}
                 description={t`When the key will be disabled`}
               />
-              <TextInput
+              <SettingsTextInput
+                instanceId={`api-key-expiration-${apiKey?.id}`}
                 placeholder={t`E.g. backoffice integration`}
-                value={formatExpiration(
-                  apiKeyData?.expiresAt || '',
-                  true,
-                  false,
-                )}
+                value={formatExpiration(apiKey?.expiresAt || '', true, false)}
                 disabled
                 fullWidth
               />
-            </Section>
-            <Section>
-              <H2Title
+            </Section.Root>
+            <Section.Root>
+              <Section.Header
                 title={t`Danger zone`}
                 description={t`Delete this integration`}
               />
               <Button
-                accent="danger"
-                variant="secondary"
-                title={t`Delete`}
-                Icon={IconTrash}
-                onClick={() => openModal(DELETE_API_KEY_MODAL_ID)}
-              />
-            </Section>
+                startIcon={<IconTrash />}
+                onClick={() => openDialog(DELETE_API_KEY_MODAL_ID)}
+                variant="outline"
+                color="danger"
+              >{t`Delete`}</Button>
+            </Section.Root>
           </SettingsPageContainer>
-        </SubMenuTopBarContainer>
+        </SettingsPageLayout>
       )}
-      <ConfirmationModal
+      <ConfirmationDialog
         confirmationPlaceholder={confirmationValue}
         confirmationValue={confirmationValue}
-        modalId={DELETE_API_KEY_MODAL_ID}
+        dialogId={DELETE_API_KEY_MODAL_ID}
         title={t`Delete API key`}
         subtitle={
           <Trans>
@@ -266,10 +370,10 @@ export const SettingsDevelopersApiKeyDetail = () => {
         confirmButtonText={t`Delete`}
         loading={isLoading}
       />
-      <ConfirmationModal
+      <ConfirmationDialog
         confirmationPlaceholder={confirmationValue}
         confirmationValue={confirmationValue}
-        modalId={REGENERATE_API_KEY_MODAL_ID}
+        dialogId={REGENERATE_API_KEY_MODAL_ID}
         title={t`Regenerate an API key`}
         subtitle={
           <Trans>

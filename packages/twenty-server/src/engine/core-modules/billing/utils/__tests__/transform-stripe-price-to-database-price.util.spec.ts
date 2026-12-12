@@ -1,38 +1,42 @@
 /* @license Enterprise */
 
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 
 import { BillingPriceBillingScheme } from 'src/engine/core-modules/billing/enums/billing-price-billing-scheme.enum';
 import { BillingPriceTaxBehavior } from 'src/engine/core-modules/billing/enums/billing-price-tax-behavior.enum';
-import { BillingPriceTiersMode } from 'src/engine/core-modules/billing/enums/billing-price-tiers-mode.enum';
 import { BillingPriceType } from 'src/engine/core-modules/billing/enums/billing-price-type.enum';
 import { SubscriptionInterval } from 'src/engine/core-modules/billing/enums/billing-subscription-interval.enum';
 import { BillingUsageType } from 'src/engine/core-modules/billing/enums/billing-usage-type.enum';
 import { transformStripePriceToDatabasePrice } from 'src/engine/core-modules/billing/utils/transform-stripe-price-to-database-price.util';
 describe('transformStripePriceToDatabasePrice', () => {
-  const createMockPrice = (overrides = {}): Stripe.Price =>
-    ({
-      id: 'price_123',
-      active: true,
-      product: 'prod_123',
-      currency: 'usd',
-      nickname: null,
-      tax_behavior: null,
-      type: 'recurring',
-      billing_scheme: 'per_unit',
-      unit_amount_decimal: '1000',
-      unit_amount: 1000,
-      transform_quantity: null,
-      recurring: {
-        usage_type: 'licensed',
-        interval: 'month',
-        meter: null,
-      },
-      currency_options: null,
-      tiers: null,
-      tiers_mode: null,
-      ...overrides,
-    }) as unknown as Stripe.Price;
+  const createMockPrice = (overrides = {}): Stripe.Price => ({
+    id: 'price_123',
+    object: 'price',
+    created: 0,
+    livemode: false,
+    lookup_key: null,
+    metadata: {},
+    custom_unit_amount: null,
+    tiers_mode: null,
+    active: true,
+    product: 'prod_123',
+    currency: 'usd',
+    nickname: null,
+    tax_behavior: null,
+    type: 'recurring',
+    billing_scheme: 'per_unit',
+    unit_amount_decimal: '1000',
+    unit_amount: 1000,
+    transform_quantity: null,
+    recurring: {
+      usage_type: 'licensed',
+      interval: 'month',
+      interval_count: 1,
+      meter: null,
+      trial_period_days: null,
+    },
+    ...overrides,
+  });
 
   it('should transform basic price data correctly', () => {
     const mockPrice = createMockPrice();
@@ -42,7 +46,6 @@ describe('transformStripePriceToDatabasePrice', () => {
       stripePriceId: 'price_123',
       active: true,
       stripeProductId: 'prod_123',
-      stripeMeterId: null,
       currency: 'USD',
       nickname: undefined,
       taxBehavior: undefined,
@@ -53,15 +56,33 @@ describe('transformStripePriceToDatabasePrice', () => {
       transformQuantity: undefined,
       usageType: BillingUsageType.LICENSED,
       interval: SubscriptionInterval.Month,
+      metadata: {},
       currencyOptions: undefined,
       tiers: undefined,
-      tiersMode: undefined,
       recurring: {
         usage_type: 'licensed',
         interval: 'month',
+        interval_count: 1,
         meter: null,
+        trial_period_days: null,
       },
     });
+  });
+
+  it('keeps a zero unit amount rather than dropping it', () => {
+    const result = transformStripePriceToDatabasePrice(
+      createMockPrice({ unit_amount: 0, unit_amount_decimal: '0' }),
+    );
+
+    expect(result.unitAmount).toBe(0);
+  });
+
+  it('leaves unitAmount undefined when Stripe reports none', () => {
+    const result = transformStripePriceToDatabasePrice(
+      createMockPrice({ unit_amount: null }),
+    );
+
+    expect(result.unitAmount).toBeUndefined();
   });
 
   describe('tax behavior transformations', () => {
@@ -114,7 +135,7 @@ describe('transformStripePriceToDatabasePrice', () => {
   });
 
   describe('recurring price configurations', () => {
-    it('should handle metered pricing with meter ID', () => {
+    it('should handle metered pricing', () => {
       const mockPrice = createMockPrice({
         recurring: {
           usage_type: 'metered',
@@ -124,14 +145,11 @@ describe('transformStripePriceToDatabasePrice', () => {
       });
       const result = transformStripePriceToDatabasePrice(mockPrice);
 
-      expect(result.stripeMeterId).toBe('meter_123');
       expect(result.usageType).toBe(BillingUsageType.METERED);
     });
 
     it.each([
       ['month', SubscriptionInterval.Month],
-      ['day', SubscriptionInterval.Day],
-      ['week', SubscriptionInterval.Week],
       ['year', SubscriptionInterval.Year],
     ])('should transform interval %s correctly', (stripeInterval, expected) => {
       const mockPrice = createMockPrice({
@@ -145,31 +163,6 @@ describe('transformStripePriceToDatabasePrice', () => {
 
       expect(result.interval).toBe(expected);
     });
-  });
-
-  describe('tiered pricing configurations', () => {
-    const mockTiers = [
-      { up_to: 10, unit_amount: 1000 },
-      { up_to: 20, unit_amount: 800 },
-    ];
-
-    it.each([
-      ['graduated', BillingPriceTiersMode.GRADUATED],
-      ['volume', BillingPriceTiersMode.VOLUME],
-    ])(
-      'should transform tiers mode %s correctly',
-      (stripeTiersMode, expected) => {
-        const mockPrice = createMockPrice({
-          billing_scheme: 'tiered',
-          tiers: mockTiers,
-          tiers_mode: stripeTiersMode as Stripe.Price.TiersMode,
-        });
-        const result = transformStripePriceToDatabasePrice(mockPrice);
-
-        expect(result.tiersMode).toBe(expected);
-        expect(result.tiers).toEqual(mockTiers);
-      },
-    );
   });
 
   describe('optional fields handling', () => {

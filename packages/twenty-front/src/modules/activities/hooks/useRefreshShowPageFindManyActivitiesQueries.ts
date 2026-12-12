@@ -1,19 +1,16 @@
-import { useRecoilValue } from 'recoil';
-
 import { usePrepareFindManyActivitiesQuery } from '@/activities/hooks/usePrepareFindManyActivitiesQuery';
-import { objectShowPageTargetableObjectState } from '@/activities/timeline-activities/states/objectShowPageTargetableObjectIdState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { objectShowPageTargetableObjectState } from '@/activities/timeline-activities/states/objectShowPageTargetableObjectState';
+import { type StandardObjectNameSingular } from 'twenty-shared/types';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { isDefined } from 'twenty-shared/utils';
 
-// This hook should only be executed if the normalized cache is up-to-date
-// It will take a targetableObject and prepare the queries for the activities
-// based on the activityTargets of the targetableObject
+// Only run this once the normalized cache is up-to-date.
 export const useRefreshShowPageFindManyActivitiesQueries = ({
   activityObjectNameSingular,
 }: {
-  activityObjectNameSingular: CoreObjectNameSingular;
+  activityObjectNameSingular: StandardObjectNameSingular;
 }) => {
-  const objectShowPageTargetableObject = useRecoilValue(
+  const objectShowPageTargetableObject = useAtomStateValue(
     objectShowPageTargetableObjectState,
   );
 

@@ -1,16 +1,15 @@
-// hook-registry.service.ts
 import { Injectable } from '@nestjs/common';
-import { Module } from '@nestjs/core/injector/module';
+import { type Module } from '@nestjs/core/injector/module';
 
 import { isDefined } from 'twenty-shared/utils';
 
 import {
-  WorkspacePostQueryHookInstance,
-  WorkspacePreQueryHookInstance,
+  type WorkspacePostQueryHookInstance,
+  type WorkspacePreQueryHookInstance,
 } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/interfaces/workspace-query-hook.interface';
-import { WorkspaceResolverBuilderMethodNames } from 'src/engine/api/graphql/workspace-resolver-builder/interfaces/workspace-resolvers-builder.interface';
+import { type WorkspaceResolverBuilderMethodNames } from 'src/engine/api/graphql/workspace-resolver-builder/interfaces/workspace-resolvers-builder.interface';
 
-import { WorkspaceQueryHookKey } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/decorators/workspace-query-hook.decorator';
+import { type WorkspaceQueryHookKey } from 'src/engine/api/graphql/workspace-query-runner/workspace-query-hook/decorators/workspace-query-hook.decorator';
 
 interface WorkspaceQueryHookData<T> {
   instance: T;
@@ -53,7 +52,6 @@ export class WorkspaceQueryHookStorage {
       throw new Error(`Can't split workspace query hook key: ${key}`);
     }
 
-    // Retrieve wildcard pre-hook instances
     const wildcardPrehooksInstance = this.preHookInstances.get(
       `*.${methodName}`,
     );
@@ -89,7 +87,6 @@ export class WorkspaceQueryHookStorage {
       throw new Error(`Can't split workspace query hook key: ${key}`);
     }
 
-    // Retrieve wildcard post-hook instances
     const wildcardPosthooksInstance = this.postHookInstances.get(
       `*.${methodName}`,
     );
@@ -98,6 +95,8 @@ export class WorkspaceQueryHookStorage {
       wildcardInstances = wildcardPosthooksInstance;
     }
 
-    return [...wildcardInstances, ...(this.postHookInstances.get(key) ?? [])];
+    const specificInstances = this.postHookInstances.get(key) ?? [];
+
+    return [...wildcardInstances, ...specificInstances];
   }
 }

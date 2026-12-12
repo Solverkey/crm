@@ -1,29 +1,30 @@
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
-import { FormRawJsonFieldInput } from '@/object-record/record-field/form-types/components/FormRawJsonFieldInput';
-import { getFunctionOutputSchema } from '@/serverless-functions/utils/getFunctionOutputSchema';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
+import { FormRawJsonFieldInput } from '@/object-record/record-field/ui/form-types/components/FormRawJsonFieldInput';
 import { Select } from '@/ui/input/components/Select';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { workflowVisualizerWorkflowIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowIdComponentState';
-import { WorkflowWebhookTrigger } from '@/workflow/types/Workflow';
+import { type WorkflowWebhookTrigger } from '@/workflow/types/Workflow';
+import { parseAndValidateVariableFriendlyStringifiedJson } from '~/utils/parseAndValidateVariableFriendlyStringifiedJson';
 import { WorkflowStepBody } from '@/workflow/workflow-steps/components/WorkflowStepBody';
-import { WorkflowStepHeader } from '@/workflow/workflow-steps/components/WorkflowStepHeader';
+import { WorkflowStepFooter } from '@/workflow/workflow-steps/components/WorkflowStepFooter';
 import { WEBHOOK_TRIGGER_AUTHENTICATION_OPTIONS } from '@/workflow/workflow-trigger/constants/WebhookTriggerAuthenticationOptions';
 import { WEBHOOK_TRIGGER_HTTP_METHOD_OPTIONS } from '@/workflow/workflow-trigger/constants/WebhookTriggerHttpMethodOptions';
-import { getTriggerHeaderType } from '@/workflow/workflow-trigger/utils/getTriggerHeaderType';
-import { getTriggerIcon } from '@/workflow/workflow-trigger/utils/getTriggerIcon';
-import { getTriggerDefaultLabel } from '@/workflow/workflow-trigger/utils/getTriggerLabel';
 import { getWebhookTriggerDefaultSettings } from '@/workflow/workflow-trigger/utils/getWebhookTriggerDefaultSettings';
-import { useTheme } from '@emotion/react';
-import { useLingui } from '@lingui/react/macro';
+import { isNonEmptyString } from '@sniptt/guards';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useState } from 'react';
-import { useRecoilValue } from 'recoil';
 import { isDefined } from 'twenty-shared/utils';
-import { IconCopy, useIcons } from 'twenty-ui/display';
+import { getOutputSchemaFromValue } from 'twenty-shared/logic-function';
+import { TRIGGER_STEP_ID } from 'twenty-shared/workflow';
+import { useLingui } from '@lingui/react/macro';
+import { IconCopy } from 'twenty-ui/icon';
+
 import { useDebouncedCallback } from 'use-debounce';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
+import { useCopyToClipboard } from '~/hooks/useCopyToClipboard';
+import { useTheme } from 'twenty-ui/theme';
 
 type WorkflowEditTriggerWebhookFormProps = {
   trigger: WorkflowWebhookTrigger;
@@ -49,38 +50,27 @@ export const WorkflowEditTriggerWebhookForm = ({
   trigger,
   triggerOptions,
 }: WorkflowEditTriggerWebhookFormProps) => {
-  const { enqueueSnackBar } = useSnackBar();
-  const theme = useTheme();
   const { t } = useLingui();
+  const theme = useTheme();
+  const { copyToClipboard } = useCopyToClipboard();
   const [errorMessages, setErrorMessages] = useState<FormErrorMessages>({});
   const [errorMessagesVisible, setErrorMessagesVisible] = useState(false);
-  const { getIcon } = useIcons();
-  const workflowVisualizerWorkflowId = useRecoilComponentValueV2(
+  const workflowVisualizerWorkflowId = useAtomComponentStateValue(
     workflowVisualizerWorkflowIdComponentState,
   );
-  const currentWorkspace = useRecoilValue(currentWorkspaceState);
+  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
 
   const onBlur = () => {
     setErrorMessagesVisible(true);
   };
 
-  const headerTitle = trigger.name ?? getTriggerDefaultLabel(trigger);
-
-  const headerIcon = getTriggerIcon(trigger);
-  const headerType = getTriggerHeaderType(trigger);
-
   const webhookUrl = `${REACT_APP_SERVER_BASE_URL}/webhooks/workflows/${currentWorkspace?.id}/${workflowVisualizerWorkflowId}`;
   const displayWebhookUrl = webhookUrl.replace(/^(https?:\/\/)?(www\.)?/, '');
 
-  const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(webhookUrl);
-    enqueueSnackBar(t`Copied to clipboard!`, {
-      variant: SnackBarVariant.Success,
-      icon: <IconCopy size={theme.icon.size.md} />,
-    });
-  };
-
-  const copyToClipboardDebounced = useDebouncedCallback(copyToClipboard, 200);
+  const copyToClipboardDebounced = useDebouncedCallback(
+    () => copyToClipboard(webhookUrl),
+    200,
+  );
 
   if (!isDefined(currentWorkspace)) {
     return <></>;
@@ -88,26 +78,9 @@ export const WorkflowEditTriggerWebhookForm = ({
 
   return (
     <>
-      <WorkflowStepHeader
-        onTitleChange={(newName: string) => {
-          if (triggerOptions.readonly === true) {
-            return;
-          }
-
-          triggerOptions.onTriggerUpdate({
-            ...trigger,
-            name: newName,
-          });
-        }}
-        Icon={getIcon(headerIcon)}
-        iconColor={theme.font.color.tertiary}
-        initialTitle={headerTitle}
-        headerType={headerType}
-        disabled={triggerOptions.readonly}
-      />
       <WorkflowStepBody>
-        <TextInputV2
-          label="Live URL"
+        <TextInput
+          label={t`Live URL`}
           value={displayWebhookUrl}
           RightIcon={() => (
             <IconCopy
@@ -120,13 +93,13 @@ export const WorkflowEditTriggerWebhookForm = ({
         />
         <Select
           dropdownId="workflow-edit-webhook-trigger-http-method"
-          label="HTTP method"
+          label={t`HTTP method`}
           fullWidth
           disabled={triggerOptions.readonly}
           value={trigger.settings.httpMethod}
           options={WEBHOOK_TRIGGER_HTTP_METHOD_OPTIONS}
           onChange={(newTriggerType) => {
-            if (triggerOptions.readonly === true) {
+            if (triggerOptions.readonly) {
               return;
             }
 
@@ -138,38 +111,39 @@ export const WorkflowEditTriggerWebhookForm = ({
               { computeOutputSchema: false },
             );
           }}
+          dropdownSideOffset={4}
+          dropdownWidth={GenericDropdownContentWidth.ExtraLarge}
         />
         {trigger.settings.httpMethod === 'POST' && (
           <FormRawJsonFieldInput
-            label="Expected Body"
-            placeholder="Enter a JSON object"
+            label={t`Expected Body`}
+            placeholder={t`Enter a JSON object`}
             error={
               errorMessagesVisible ? errorMessages.expectedBody : undefined
             }
             onBlur={onBlur}
             readonly={triggerOptions.readonly}
-            defaultValue={JSON.stringify(trigger.settings.expectedBody)}
+            defaultValue={JSON.stringify(
+              trigger.settings.expectedBody,
+              null,
+              2,
+            )}
             onChange={(newExpectedBody) => {
-              if (triggerOptions.readonly === true) {
+              if (triggerOptions.readonly) {
                 return;
               }
 
-              let formattedExpectedBody = {};
-              try {
-                formattedExpectedBody = JSON.parse(
-                  newExpectedBody || '{}',
-                  (key, value) => {
-                    if (isDefined(key) && key.includes(' ')) {
-                      throw new Error(t`JSON keys cannot contain spaces`);
-                    }
-                    return value;
-                  },
+              const parsingResult =
+                parseAndValidateVariableFriendlyStringifiedJson(
+                  isNonEmptyString(newExpectedBody) ? newExpectedBody : '{}',
                 );
-              } catch (e) {
+
+              if (!parsingResult.isValid) {
                 setErrorMessages((prev) => ({
                   ...prev,
-                  expectedBody: String(e),
+                  expectedBody: parsingResult.error,
                 }));
+
                 return;
               }
 
@@ -178,18 +152,18 @@ export const WorkflowEditTriggerWebhookForm = ({
                 expectedBody: undefined,
               }));
 
-              const outputSchema = getFunctionOutputSchema(
-                formattedExpectedBody,
-              );
+              const outputSchema = getOutputSchemaFromValue(parsingResult.data);
 
               triggerOptions.onTriggerUpdate(
                 {
                   ...trigger,
                   settings: {
                     ...trigger.settings,
-                    expectedBody: formattedExpectedBody,
+                    httpMethod: 'POST',
+                    expectedBody: parsingResult.data,
+                    expectedOutputSchema: parsingResult.data,
                     outputSchema,
-                  } as WorkflowWebhookTrigger['settings'],
+                  } satisfies WorkflowWebhookTrigger['settings'],
                 },
                 { computeOutputSchema: false },
               );
@@ -198,13 +172,18 @@ export const WorkflowEditTriggerWebhookForm = ({
         )}
         <Select
           dropdownId="workflow-edit-webhook-trigger-auth"
-          label="Auth"
+          label={t`Auth`}
           fullWidth
           disabled
           value={trigger.settings.authentication}
-          options={WEBHOOK_TRIGGER_AUTHENTICATION_OPTIONS}
+          options={WEBHOOK_TRIGGER_AUTHENTICATION_OPTIONS.map(
+            (authenticationOption) => ({
+              ...authenticationOption,
+              label: t(authenticationOption.label),
+            }),
+          )}
           onChange={(newAuthenticationType) => {
-            if (triggerOptions.readonly === true) {
+            if (triggerOptions.readonly) {
               return;
             }
 
@@ -218,6 +197,9 @@ export const WorkflowEditTriggerWebhookForm = ({
           }}
         />
       </WorkflowStepBody>
+      {!triggerOptions.readonly && (
+        <WorkflowStepFooter stepId={TRIGGER_STEP_ID} />
+      )}
     </>
   );
 };

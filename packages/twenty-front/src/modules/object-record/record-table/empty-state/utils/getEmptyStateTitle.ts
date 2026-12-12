@@ -1,15 +1,11 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { t } from '@lingui/core/macro';
 
 export const getEmptyStateTitle = (
   objectNameSingular: string,
   objectLabel: string,
 ) => {
-  if (objectNameSingular === CoreObjectNameSingular.WorkflowVersion) {
-    return t`No workflow versions yet`;
-  }
-
-  if (objectNameSingular === CoreObjectNameSingular.WorkflowRun) {
+  if (objectNameSingular === StandardObjectNameSingular.WorkflowRun) {
     return t`No workflow runs yet`;
   }
 

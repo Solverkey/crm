@@ -1,51 +1,28 @@
-import { Meta, StoryObj } from '@storybook/react';
-import { expect, userEvent, within } from '@storybook/test';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { ComponentWithRecoilScopeDecorator } from '~/testing/decorators/ComponentWithRecoilScopeDecorator';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
-import { SnackBarDecorator } from '~/testing/decorators/SnackBarDecorator';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
 import { graphqlMocks } from '~/testing/graphqlMocks';
-import { allMockPersonRecords } from '~/testing/mock-data/people';
-import { sleep } from '~/utils/sleep';
 
 import { SingleRecordPicker } from '@/object-record/record-picker/single-record-picker/components/SingleRecordPicker';
-import { SingleRecordPickerRecord } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerRecord';
+import { IconUserCircle } from 'twenty-ui/icon';
 import { ComponentDecorator } from 'twenty-ui/testing';
-import { IconUserCircle } from 'twenty-ui/display';
-
-const records = allMockPersonRecords.map<SingleRecordPickerRecord>(
-  (person) => ({
-    id: person.id,
-    name: person.name.firstName + ' ' + person.name.lastName,
-    avatarUrl: 'https://picsum.photos/200',
-    avatarType: 'rounded',
-    record: { ...person, __typename: 'Person' },
-  }),
-);
 
 const meta: Meta<typeof SingleRecordPicker> = {
   title: 'UI/RecordPicker/SingleRecordPicker',
   component: SingleRecordPicker,
   decorators: [
     ComponentDecorator,
-    ComponentWithRecoilScopeDecorator,
     ObjectMetadataItemsDecorator,
-    SnackBarDecorator,
+    ToastDecorator,
   ],
   args: {
-    objectNameSingular: CoreObjectNameSingular.WorkspaceMember,
+    objectNameSingulars: [StandardObjectNameSingular.WorkspaceMember],
     componentInstanceId: 'single-record-picker',
   },
-  argTypes: {
-    selectedRecord: {
-      options: records.map(({ name }) => name),
-      mapping: records.reduce(
-        (result, entity) => ({ ...result, [entity.name]: entity }),
-        {},
-      ),
-    },
-  },
+  argTypes: {},
   parameters: {
     msw: graphqlMocks,
   },
@@ -56,9 +33,7 @@ type Story = StoryObj<typeof SingleRecordPicker>;
 
 export const Default: Story = {};
 
-export const WithSelectedRecord: Story = {
-  args: { selectedRecord: records[2] },
-};
+export const WithSelectedRecord: Story = {};
 
 export const WithEmptyOption: Story = {
   args: {
@@ -73,7 +48,6 @@ export const WithSearchFilter: Story = {
     const searchInput = await canvas.findByRole('textbox');
 
     await step('Enter search text', async () => {
-      await sleep(50);
       await userEvent.type(searchInput, 'a');
       await expect(searchInput).toHaveValue('a');
     });

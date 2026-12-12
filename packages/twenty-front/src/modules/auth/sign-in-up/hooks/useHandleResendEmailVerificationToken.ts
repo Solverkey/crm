@@ -1,24 +1,29 @@
 import { useCallback } from 'react';
 
+import { affiliatePartnerNameState } from '@/auth/states/affiliatePartnerNameState';
 import { useOrigin } from '@/domain-manager/hooks/useOrigin';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useMutation } from '@apollo/client/react';
 import { t } from '@lingui/core/macro';
-import { useResendEmailVerificationTokenMutation } from '~/generated/graphql';
+import { useToast } from 'twenty-ui/components/feedback';
+import { ResendEmailVerificationTokenDocument } from '~/generated-metadata/graphql';
 
 export const useHandleResendEmailVerificationToken = () => {
-  const { enqueueSnackBar } = useSnackBar();
-  const [resendEmailVerificationToken, { loading }] =
-    useResendEmailVerificationTokenMutation();
+  const { enqueueToast } = useToast();
+  const [resendEmailVerificationToken, { loading }] = useMutation(
+    ResendEmailVerificationTokenDocument,
+  );
   const { origin } = useOrigin();
+  const affiliatePartnerName = useAtomStateValue(
+    affiliatePartnerNameState,
+  )?.partner;
 
   const handleResendEmailVerificationToken = useCallback(
     (email: string | null) => {
       return async () => {
         if (!email) {
-          enqueueSnackBar(t`Invalid email`, {
-            variant: SnackBarVariant.Error,
-          });
+          enqueueToast({ status: 'error', children: t`Invalid email` });
           return;
         }
 
@@ -27,26 +32,24 @@ export const useHandleResendEmailVerificationToken = () => {
             variables: {
               email,
               origin,
+              affiliatePartnerName,
             },
           });
 
           if (data?.resendEmailVerificationToken?.success === true) {
-            enqueueSnackBar(t`Email verification link resent!`, {
-              variant: SnackBarVariant.Success,
+            enqueueToast({
+              status: 'success',
+              children: t`Email verification link resent!`,
             });
           } else {
-            enqueueSnackBar(t`There was an issue`, {
-              variant: SnackBarVariant.Error,
-            });
+            enqueueToast({ status: 'error', children: t`An error occurred.` });
           }
         } catch (error) {
-          enqueueSnackBar((error as Error).message, {
-            variant: SnackBarVariant.Error,
-          });
+          enqueueToast(getToastOptionsFromError({ error }));
         }
       };
     },
-    [enqueueSnackBar, resendEmailVerificationToken, origin],
+    [enqueueToast, resendEmailVerificationToken, origin, affiliatePartnerName],
   );
 
   return { handleResendEmailVerificationToken, loading };

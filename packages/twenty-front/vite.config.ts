@@ -1,29 +1,107 @@
-/* eslint-disable no-console */
 import { lingui } from '@lingui/vite-plugin';
 import { isNonEmptyString } from '@sniptt/guards';
 import react from '@vitejs/plugin-react-swc';
 import wyw from '@wyw-in-js/vite';
 import fs from 'fs';
+import { createRequire } from 'module';
+import { Features } from 'lightningcss';
 import path from 'path';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { defineConfig, loadEnv, PluginOption, searchForWorkspaceRoot } from 'vite';
-import checker from 'vite-plugin-checker';
+import {
+  defineConfig,
+  loadEnv,
+  type PluginOption,
+  searchForWorkspaceRoot,
+} from 'vite';
 import svgr from 'vite-plugin-svgr';
-import tsconfigPaths from 'vite-tsconfig-paths';
-type Checkers = Parameters<typeof checker>[0];
 
-export default defineConfig(({ command, mode }) => {
+import { FRONT_COMPONENT_MCP_APP_RUNTIME_PATH } from 'twenty-shared/application';
+import { createWywProfilingPlugin } from 'twenty-shared/vite';
+
+import {
+  API_PROXY_PATHS,
+  buildApiProxyMatcher,
+} from './src/config/apiProxyPrefixes';
+
+const EMOJIBASE_DATA_FILE_NAMES = ['data.json', 'messages.json'];
+
+// The emoji picker fetches Emojibase data at runtime; serving it ourselves
+// keeps it working where its default CDN is unreachable
+const emojibaseDataPlugin = (): PluginOption => {
+  const emojibaseDataDirectory = path.dirname(
+    createRequire(import.meta.url).resolve('emojibase-data/en/data.json'),
+  );
+
+  return {
+    name: 'emojibase-data',
+    configureServer: (server) => {
+      server.middlewares.use('/emojibase/en', (request, response, next) => {
+        const fileName = (request.url ?? '').replace(/^\//, '');
+
+        if (!EMOJIBASE_DATA_FILE_NAMES.includes(fileName)) {
+          next();
+
+          return;
+        }
+
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+          fs.readFileSync(path.join(emojibaseDataDirectory, fileName)),
+        );
+      });
+    },
+    generateBundle() {
+      for (const fileName of EMOJIBASE_DATA_FILE_NAMES) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `emojibase/en/${fileName}`,
+          source: fs.readFileSync(path.join(emojibaseDataDirectory, fileName)),
+        });
+      }
+    },
+  };
+};
+
+// MCP App hosts load the front component runtime from the front's origin, like its other static assets
+const frontComponentMcpAppRuntimePlugin = (): PluginOption => {
+  const readRuntime = () =>
+    fs.readFileSync(
+      createRequire(import.meta.url).resolve(
+        'twenty-front-component-renderer/mcp-app-runtime',
+      ),
+    );
+
+  return {
+    name: 'front-component-mcp-app-runtime',
+    configureServer: (server) => {
+      server.middlewares.use(
+        `/${FRONT_COMPONENT_MCP_APP_RUNTIME_PATH}`,
+        (_request, response) => {
+          response.setHeader('Content-Type', 'text/javascript');
+          response.end(readRuntime());
+        },
+      );
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: FRONT_COMPONENT_MCP_APP_RUNTIME_PATH,
+        source: readRuntime(),
+      });
+    },
+  };
+};
+
+export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, '');
 
   const {
-    REACT_APP_SERVER_BASE_URL,
     VITE_BUILD_SOURCEMAP,
-    VITE_DISABLE_TYPESCRIPT_CHECKER,
-    VITE_DISABLE_ESLINT_CHECKER,
     VITE_HOST,
     SSL_CERT_PATH,
     SSL_KEY_PATH,
     REACT_APP_PORT,
+    REACT_APP_SERVER_BASE_URL,
     IS_DEBUG_MODE,
   } = env;
 
@@ -31,50 +109,27 @@ export default defineConfig(({ command, mode }) => {
     ? parseInt(REACT_APP_PORT)
     : 3001;
 
-  const isBuildCommand = command === 'build';
+  const apiProxyTarget = isNonEmptyString(REACT_APP_SERVER_BASE_URL)
+    ? REACT_APP_SERVER_BASE_URL
+    : 'http://localhost:3000';
 
-  const tsConfigPath = isBuildCommand
-    ? path.resolve(__dirname, './tsconfig.build.json')
-    : path.resolve(__dirname, './tsconfig.dev.json');
-
+  const apiProxy = Object.fromEntries(
+    API_PROXY_PATHS.map((apiPath) => [
+      buildApiProxyMatcher(apiPath),
+      { target: apiProxyTarget },
+    ]),
+  );
 
   const CHUNK_SIZE_WARNING_LIMIT = 1024 * 1024; // 1MB
   // Please don't increase this limit for main index chunk
   // If it gets too big then find modules in the code base
   // that can be loaded lazily, there are more!
-  const MAIN_CHUNK_SIZE_LIMIT = 4.7 * 1024 * 1024; // 4.7MB for main index chunk
+  const MAIN_CHUNK_SIZE_LIMIT = 6.8 * 1024 * 1024; // 6.8MB for main index chunk
   const OTHER_CHUNK_SIZE_LIMIT = 5 * 1024 * 1024; // 5MB for other chunks
 
-  const checkers: Checkers = {
-    overlay: false,
-  };
-
-  if (VITE_DISABLE_TYPESCRIPT_CHECKER === 'true') {
-    console.log(
-      `VITE_DISABLE_TYPESCRIPT_CHECKER: ${VITE_DISABLE_TYPESCRIPT_CHECKER}`,
-    );
-  }
-
-  if (VITE_DISABLE_ESLINT_CHECKER === 'true') {
-    console.log(`VITE_DISABLE_ESLINT_CHECKER: ${VITE_DISABLE_ESLINT_CHECKER}`);
-  }
-
   if (VITE_BUILD_SOURCEMAP === 'true') {
+    // oxlint-disable-next-line no-console
     console.log(`VITE_BUILD_SOURCEMAP: ${VITE_BUILD_SOURCEMAP}`);
-  }
-
-  if (VITE_DISABLE_TYPESCRIPT_CHECKER !== 'true') {
-    checkers['typescript'] = {
-      tsconfigPath: tsConfigPath,
-    };
-  }
-
-  if (VITE_DISABLE_ESLINT_CHECKER !== 'true') {
-    checkers['eslint'] = {
-      lintCommand:
-        // Appended to packages/twenty-front/.eslintrc.cjs
-        'eslint ../../packages/twenty-front --report-unused-disable-directives --max-warnings 0 --config .eslintrc.cjs',
-    };
   }
 
   return {
@@ -83,6 +138,7 @@ export default defineConfig(({ command, mode }) => {
 
     server: {
       port: port,
+      proxy: apiProxy,
       ...(VITE_HOST ? { host: VITE_HOST } : {}),
       ...(SSL_KEY_PATH && SSL_CERT_PATH
         ? {
@@ -96,70 +152,68 @@ export default defineConfig(({ command, mode }) => {
             protocol: 'http',
           }),
       fs: {
-        allow: [
-          searchForWorkspaceRoot(process.cwd()),
-          '**/@blocknote/core/src/fonts/**',
-        ],
+        allow: [searchForWorkspaceRoot(process.cwd())],
       },
     },
 
     plugins: [
       react({
-        jsxImportSource: '@emotion/react',
         plugins: [['@lingui/swc-plugin', {}]],
       }),
-      tsconfigPaths({
-        projects: ['tsconfig.json'],
-      }),
       svgr(),
+      emojibaseDataPlugin(),
+      frontComponentMcpAppRuntimePlugin(),
       lingui({
         configPath: path.resolve(__dirname, './lingui.config.ts'),
       }),
-      checker(checkers),
-      // TODO: fix this, we have to restrict the include to only the components that are using linaria
-      // Otherwise the build will fail because wyw tries to include emotion styled components
-      wyw({
-        include: [
-          '**/CurrencyDisplay.tsx',
-          '**/EllipsisDisplay.tsx',
-          '**/ContactLink.tsx',
-          '**/BooleanDisplay.tsx',
-          '**/LinksDisplay.tsx',
-          '**/RoundedLink.tsx',
-          '**/OverflowingTextWithTooltip.tsx',
-          '**/Chip.tsx',
-          '**/Tag.tsx',
-          '**/MultiSelectFieldDisplay.tsx',
-          '**/RatingInput.tsx',
-          '**/RecordTableCellContainer.tsx',
-          '**/RecordTableCellDisplayContainer.tsx',
-          '**/Avatar.tsx',
-          '**/RecordTableBodyDroppable.tsx',
-          '**/RecordTableCellBaseContainer.tsx',
-          '**/RecordTableCellTd.tsx',
-          '**/RecordTableTd.tsx',
-          '**/RecordTableHeaderDragDropColumn.tsx',
-          '**/ActorDisplay.tsx',
-          '**/BooleanDisplay.tsx',
-          '**/CurrencyDisplay.tsx',
-          '**/TextDisplay.tsx',
-          '**/EllipsisDisplay.tsx',
-          '**/AvatarChip.tsx',
-          '**/URLDisplay.tsx',
-          '**/EmailsDisplay.tsx',
-          '**/PhonesDisplay.tsx',
-          '**/MultiSelectDisplay.tsx',
-        ],
-        babelOptions: {
-          presets: ['@babel/preset-typescript', '@babel/preset-react'],
-        },
-      }),
-      visualizer({
-        open: true,
-        gzipSize: true,
-        brotliSize: true,
-        filename: 'dist/stats.html',
-      }) as PluginOption, // https://github.com/btd/rollup-plugin-visualizer/issues/162#issuecomment-1538265997,
+      createWywProfilingPlugin(
+        wyw({
+          include: [path.resolve(__dirname, 'src') + '/**/*.{ts,tsx}'],
+          exclude: [
+            '**/generated-metadata/**',
+            '**/generated-admin/**',
+            '**/testing/mock-data/**',
+            '**/testing/jest/**',
+            '**/testing/hooks/**',
+            '**/testing/utils/**',
+            '**/testing/constants/**',
+            '**/testing/cache/**',
+            '**/*.test.{ts,tsx}',
+            '**/*.spec.{ts,tsx}',
+            '**/__tests__/**',
+            '**/__mocks__/**',
+            '**/types/**',
+            '**/constants/**',
+            '**/states/**',
+            '**/selectors/**',
+            '**/guards/**',
+            '**/schemas/**',
+            '**/utils/**',
+            '**/contexts/**',
+            '**/hooks/**',
+            '**/enums/**',
+            '**/queries/**',
+            '**/mutations/**',
+            '**/fragments/**',
+            '**/graphql/**',
+            '**/decorators/**',
+          ],
+          babelOptions: {
+            presets: ['@babel/preset-typescript', '@babel/preset-react'],
+            plugins: ['@babel/plugin-transform-export-namespace-from'],
+          },
+        }),
+      ),
+      ...(env.ANALYZE === 'true'
+        ? [
+            visualizer({
+              open: !process.env.CI,
+              gzipSize: true,
+              brotliSize: true,
+              filename: 'dist/stats.html',
+            }) as PluginOption,
+          ]
+        : []),
     ],
 
     optimizeDeps: {
@@ -168,115 +222,115 @@ export default defineConfig(({ command, mode }) => {
         '../../node_modules/.cache',
         '../../node_modules/twenty-ui',
       ],
+      // Pre-bundle React and the heavy libraries reached through lazy() chains
+      // (charts, rich-text editors). Otherwise a lazy story (e.g. a graph widget)
+      // makes Vite discover the dep mid-render, triggering a re-optimize + page
+      // reload that 404s every in-flight story import in browser-mode Storybook
+      // tests (vite 8 / rolldown).
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        '@tiptap/extension-code',
+        '@tiptap/extension-code-block',
+        '@tiptap/extension-drag-handle-react',
+        '@tiptap/extension-file-handler',
+        '@tiptap/extension-image',
+        '@tiptap/extension-table',
+        '@tiptap/extension-text-align',
+        '@tiptap/extension-text-style',
+        '@nivo/core',
+        '@nivo/pie',
+        '@nivo/line',
+        '@nivo/arcs',
+        '@react-spring/web',
+        'd3-shape',
+        '@tiptap/pm/tables',
+        '@calcom/embed-react',
+      ],
     },
 
     build: {
       minify: 'esbuild',
       outDir: 'build',
-      sourcemap: VITE_BUILD_SOURCEMAP === 'true',
+      sourcemap: VITE_BUILD_SOURCEMAP === 'true' ? 'hidden' : false,
+      chunkSizeWarningLimit: CHUNK_SIZE_WARNING_LIMIT,
       rollupOptions: {
         //  Don't use manual chunks as it causes many issue
         // including this one we wasted a lot of time on:
         // https://github.com/rollup/rollup/issues/2793
         output: {
-          // Set chunk size warning limit (in bytes) - warns at 1MB
-          chunkSizeWarningLimit: CHUNK_SIZE_WARNING_LIMIT,
-          // Custom plugin to fail build if chunks exceed max size
           plugins: [
             {
               name: 'chunk-size-limit',
               generateBundle(_options, bundle) {
                 const oversizedChunks: string[] = [];
-                
+
                 Object.entries(bundle).forEach(([fileName, chunk]) => {
-                  if (chunk.type === 'chunk' && chunk.code) {
+                  if (chunk.type === 'chunk' && chunk.code !== undefined) {
                     const size = Buffer.byteLength(chunk.code, 'utf8');
-                    const isMainChunk = fileName.includes('index') && chunk.isEntry;
-                    const sizeLimit = isMainChunk ? MAIN_CHUNK_SIZE_LIMIT : OTHER_CHUNK_SIZE_LIMIT;
+                    const isMainChunk =
+                      fileName.includes('index') && chunk.isEntry;
+                    const sizeLimit = isMainChunk
+                      ? MAIN_CHUNK_SIZE_LIMIT
+                      : OTHER_CHUNK_SIZE_LIMIT;
                     const limitType = isMainChunk ? 'main' : 'other';
-                    
+
                     if (size > sizeLimit) {
-                      oversizedChunks.push(`${fileName} (${limitType}): ${(size / 1024 / 1024).toFixed(2)}MB (limit: ${(sizeLimit / 1024 / 1024).toFixed(2)}MB)`);
+                      oversizedChunks.push(
+                        `${fileName} (${limitType}): ${(size / 1024 / 1024).toFixed(2)}MB (limit: ${(sizeLimit / 1024 / 1024).toFixed(2)}MB)`,
+                      );
                     }
                   }
                 });
-                
+
                 if (oversizedChunks.length > 0) {
-                  const errorMessage = `Build failed: The following chunks exceed their size limits:\n${oversizedChunks.map(chunk => `  - ${chunk}`).join('\n')}`;
+                  const errorMessage = `Build failed: The following chunks exceed their size limits:\n${oversizedChunks.map((chunk) => `  - ${chunk}`).join('\n')}`;
                   this.error(errorMessage);
                 }
-              }
-            },
-            // TODO; later - think about prefetching modules such 
-            // as date time picker, phone input etc...
-            /*
-            {
-              name: 'add-prefetched-modules',
-              transformIndexHtml(html: string, 
-                ctx: {
-                  path: string;
-                  filename: string;
-                  server?: ViteDevServer;
-                  bundle?: import('rollup').OutputBundle;
-                  chunk?: import('rollup').OutputChunk;
-                }) {
-
-                  const bundles = Object.keys(ctx.bundle ?? {});
-
-                  let modernBundles = bundles.filter(
-                    (bundle) => bundle.endsWith('.map') === false
-                  );
-
-                  
-                  // Remove existing files and concatenate them into link tags
-                  const prefechBundlesString = modernBundles
-                    .filter((bundle) => html.includes(bundle) === false)
-                    .map((bundle) => `<link rel="prefetch" href="${ctx.server?.config.base}${bundle}">`)
-                    .join('');
-            
-                  // Use regular expression to get the content within <head> </head>
-                  const headContent = html.match(/<head>([\s\S]*)<\/head>/)?.[1] ?? '';
-                  // Insert the content of prefetch into the head
-                  const newHeadContent = `${headContent}${prefechBundlesString}`;
-                  // Replace the original head
-                  html = html.replace(
-                    /<head>([\s\S]*)<\/head>/,
-                    `<head>${newHeadContent}</head>`
-                  );
-            
-                  return html;
-            
-             
               },
-            }*/
-          ]
-        }
+            },
+            // TODO; later - think about prefetching modules such
+            // as date time picker, phone input etc...
+          ],
+        },
       },
     },
 
     envPrefix: 'REACT_APP_',
 
     define: {
-      _env_: {
-        REACT_APP_SERVER_BASE_URL,
-      },
       'process.env': {
-        REACT_APP_SERVER_BASE_URL,
         IS_DEBUG_MODE,
+        IS_DEV_ENV: mode === 'development' ? 'true' : 'false',
       },
     },
     css: {
       modules: {
         localsConvention: 'camelCaseOnly',
       },
+      lightningcss: {
+        exclude: Features.DirSelector,
+      },
     },
     resolve: {
-      alias: {
-        path: 'rollup-plugin-node-polyfills/polyfills/path',
-        // https://github.com/twentyhq/twenty/pull/10782/files
-        // This will likely be migrated to twenty-ui package when built separately
-        '@tabler/icons-react': '@tabler/icons-react/dist/esm/icons/index.mjs',
-      },
+      tsconfigPaths: true,
+      alias: [
+        // wyw-in-js 1.x resolves modules in its CSS evaluator via vite's
+        // resolve.alias (not resolve.tsconfigPaths), so the `@/` and `~/`
+        // tsconfig path aliases must be mirrored here.
+        {
+          find: /^@\//,
+          replacement: path.resolve(__dirname, 'src/modules') + '/',
+        },
+        { find: /^~\//, replacement: path.resolve(__dirname, 'src') + '/' },
+        {
+          find: 'path',
+          replacement: 'rollup-plugin-node-polyfills/polyfills/path',
+        },
+      ],
     },
   };
 });

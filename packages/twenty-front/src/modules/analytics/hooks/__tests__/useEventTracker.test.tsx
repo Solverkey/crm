@@ -1,14 +1,14 @@
 import { gql } from '@apollo/client';
-import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { expect } from '@storybook/test';
+import { type MockedResponse } from '@apollo/client/testing';
+import { MockedProvider } from '@apollo/client/testing/react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ReactNode } from 'react';
-import { RecoilRoot } from 'recoil';
+import { type ReactNode } from 'react';
+import {
+  ANALYTICS_COOKIE_NAME,
+  useEventTracker,
+} from '@/analytics/hooks/useEventTracker';
+import { AnalyticsType } from '~/generated-metadata/graphql';
 
-import { ANALYTICS_COOKIE_NAME, useEventTracker } from '../useEventTracker';
-import { AnalyticsType } from '~/generated/graphql';
-
-// Mock document.cookie
 Object.defineProperty(document, 'cookie', {
   writable: true,
   value: `${ANALYTICS_COOKIE_NAME}=exampleId`,
@@ -94,11 +94,7 @@ const mocks: MockedResponse[] = [
 ];
 
 const Wrapper = ({ children }: { children: ReactNode }) => (
-  <RecoilRoot>
-    <MockedProvider mocks={mocks} addTypename={false}>
-      {children}
-    </MockedProvider>
-  </RecoilRoot>
+  <MockedProvider mocks={mocks}>{children}</MockedProvider>
 );
 
 describe('useEventTracker', () => {

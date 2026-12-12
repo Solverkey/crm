@@ -2,7 +2,7 @@ import prettier from '@prettier/sync';
 import * as fs from 'fs';
 import { globSync } from 'glob';
 import path from 'path';
-import { Options } from 'prettier';
+import { type Options } from 'prettier';
 import slash from 'slash';
 import ts from 'typescript';
 
@@ -72,10 +72,10 @@ const getSubDirectoryPaths = (directoryPath: string): string[] => {
   }).sort((a, b) => a.localeCompare(b));
 };
 
-const partitionFileExportsByType = (declarations: DeclarationOccurence[]) => {
+const partitionFileExportsByType = (declarations: DeclarationOccurrence[]) => {
   return declarations.reduce<{
-    typeAndInterfaceDeclarations: DeclarationOccurence[];
-    otherDeclarations: DeclarationOccurence[];
+    typeAndInterfaceDeclarations: DeclarationOccurrence[];
+    otherDeclarations: DeclarationOccurrence[];
   }>(
     (acc, { kind, name }) => {
       if (kind === 'type' || kind === 'interface') {
@@ -117,7 +117,7 @@ const generateModuleIndexFiles = (exportByBarrel: ExportByBarrel[]) => {
             ),
           );
           const mapDeclarationNameAndJoin = (
-            declarations: DeclarationOccurence[],
+            declarations: DeclarationOccurrence[],
           ) => declarations.map(({ name }) => name).join(', ');
 
           const typeExport =
@@ -151,7 +151,10 @@ type WriteInJsonFileArgs = {
 };
 const updateJsonFile = ({ content, file }: WriteInJsonFileArgs) => {
   const updatedJsonFile = JSON.stringify(content);
-  const formattedContent = prettierFormat(updatedJsonFile, 'json-stringify');
+  const formattedContent = prettier.format(updatedJsonFile, {
+    ...prettierConfiguration,
+    filepath: file,
+  });
   fs.writeFileSync(file, formattedContent, 'utf-8');
 };
 
@@ -187,20 +190,58 @@ const updateNxProjectConfigurationBuildOutputs = (outputs: JsonUpdate) => {
   });
 };
 
-const computePackageJsonFilesAndPreconstructConfig = (
+type ExportOccurrence = {
+  types: string;
+  import: { development: string; default: string };
+  require: string;
+};
+
+const computeExportOccurrence = (entryPath: string): ExportOccurrence => ({
+  types: `./dist/${entryPath}.d.ts`,
+  import: {
+    development: `./dist/dev/${entryPath}.mjs`,
+    default: `./dist/${entryPath}.mjs`,
+  },
+  require: `./dist/${entryPath}.cjs`,
+});
+type ExportsConfig = Record<string, ExportOccurrence | string>;
+
+const generateModulePackageExports = (moduleDirectories: string[]) => {
+  return moduleDirectories.reduce<ExportsConfig>((acc, moduleDirectory) => {
+    const moduleName = getLastPathFolder(moduleDirectory);
+    if (moduleName === undefined) {
+      throw new Error(
+        `Should never occur, moduleName is undefined ${moduleDirectory}`,
+      );
+    }
+
+    return {
+      ...acc,
+      [`./${moduleName}`]: computeExportOccurrence(`${moduleName}/index`),
+    };
+  }, {});
+};
+
+const computePackageJsonFilesAndExportsConfig = (
   moduleDirectories: string[],
 ) => {
   const entrypoints = moduleDirectories.map(getLastPathFolder);
+  const exports = {
+    '.': computeExportOccurrence('index'),
+    ...generateModulePackageExports(moduleDirectories),
+  } satisfies ExportsConfig;
+
+  const typesVersionsEntries = entrypoints.reduce<Record<string, string[]>>(
+    (acc, moduleName) => ({
+      ...acc,
+      [`${moduleName}`]: [`dist/${moduleName}/index.d.ts`],
+    }),
+    {},
+  );
 
   return {
-    preconstruct: {
-      // TODO refactor to merge in existing configuration
-      tsconfig: 'tsconfig.lib.json',
-      entrypoints: [
-        './index.ts',
-        ...entrypoints.map((module) => `./${module}/index.ts`),
-      ],
-    },
+    exports,
+    typesVersions: { '*': typesVersionsEntries },
     files: ['dist', ...entrypoints],
   };
 };
@@ -231,15 +272,20 @@ const EXCLUDED_DIRECTORIES = [
   '**/__stories__/**',
   '**/internal/**',
 ] as const;
-function getTypeScriptFiles(
+const EXCLUDED_FILES = ['**/get-function-input-schema.ts'] as const;
+const getTypeScriptFiles = (
   directoryPath: string,
   includeIndex: boolean = false,
-): string[] {
+): string[] => {
   const pattern = slash(path.join(directoryPath, '**', '*.{ts,tsx}'));
   const files = globSync(pattern, {
     cwd: SRC_PATH,
     nodir: true,
-    ignore: [...EXCLUDED_EXTENSIONS, ...EXCLUDED_DIRECTORIES],
+    ignore: [
+      ...EXCLUDED_EXTENSIONS,
+      ...EXCLUDED_DIRECTORIES,
+      ...EXCLUDED_FILES,
+    ],
   });
 
   return files.filter(
@@ -247,7 +293,7 @@ function getTypeScriptFiles(
       !file.endsWith('.d.ts') &&
       (includeIndex ? true : !file.endsWith('index.ts')),
   );
-}
+};
 
 const getKind = (
   node: ts.VariableStatement,
@@ -265,10 +311,10 @@ const getKind = (
   return 'var';
 };
 
-function extractExportsFromSourceFile(sourceFile: ts.SourceFile) {
-  const exports: DeclarationOccurence[] = [];
+const extractExportsFromSourceFile = (sourceFile: ts.SourceFile) => {
+  const exports: DeclarationOccurrence[] = [];
 
-  function visit(node: ts.Node) {
+  const visit = (node: ts.Node): void => {
     if (!ts.canHaveModifiers(node)) {
       return ts.forEachChild(node, visit);
     }
@@ -277,7 +323,7 @@ function extractExportsFromSourceFile(sourceFile: ts.SourceFile) {
       (mod) => mod.kind === ts.SyntaxKind.ExportKeyword,
     );
 
-    if (!isExport) {
+    if (!isExport && !ts.isExportDeclaration(node)) {
       return ts.forEachChild(node, visit);
     }
 
@@ -312,11 +358,26 @@ function extractExportsFromSourceFile(sourceFile: ts.SourceFile) {
 
       case ts.isVariableStatement(node):
         node.declarationList.declarations.forEach((decl) => {
+          const kind = getKind(node);
+
           if (ts.isIdentifier(decl.name)) {
-            const kind = getKind(node);
             exports.push({
               kind,
               name: decl.name.text,
+            });
+          } else if (ts.isObjectBindingPattern(decl.name)) {
+            decl.name.elements.forEach((element) => {
+              if (
+                !ts.isBindingElement(element) ||
+                !ts.isIdentifier(element.name)
+              ) {
+                return;
+              }
+
+              exports.push({
+                kind,
+                name: element.name.text,
+              });
             });
           }
         });
@@ -328,13 +389,36 @@ function extractExportsFromSourceFile(sourceFile: ts.SourceFile) {
           name: node.name.text,
         });
         break;
+      case ts.isExportDeclaration(node):
+        if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+          node.exportClause.elements.forEach((element) => {
+            const exportName = element.name.text;
+
+            // Check both the declaration and the individual specifier for type-only exports
+            const isTypeExport =
+              node.isTypeOnly || ts.isTypeOnlyExportDeclaration(node);
+            if (isTypeExport) {
+              exports.push({
+                kind: 'type',
+                name: exportName,
+              });
+              return;
+            }
+
+            exports.push({
+              kind: 'const',
+              name: exportName,
+            });
+          });
+        }
+        break;
     }
     return ts.forEachChild(node, visit);
-  }
+  };
 
   visit(sourceFile);
   return exports;
-}
+};
 
 type ExportKind =
   | 'type'
@@ -345,13 +429,13 @@ type ExportKind =
   | 'let'
   | 'var'
   | 'class';
-type DeclarationOccurence = { kind: ExportKind; name: string };
+type DeclarationOccurrence = { kind: ExportKind; name: string };
 type FileExports = Array<{
   file: string;
-  exports: DeclarationOccurence[];
+  exports: DeclarationOccurrence[];
 }>;
 
-function findAllExports(directoryPath: string): FileExports {
+const findAllExports = (directoryPath: string): FileExports => {
   const results: FileExports = [];
 
   const files = getTypeScriptFiles(directoryPath);
@@ -374,7 +458,7 @@ function findAllExports(directoryPath: string): FileExports {
   }
 
   return results;
-}
+};
 
 type ExportByBarrel = {
   barrel: {
@@ -407,13 +491,13 @@ const main = () => {
   const moduleDirectories = getSubDirectoryPaths(SRC_PATH);
   const exportsByBarrel = retrieveExportsByBarrel(moduleDirectories);
   const moduleIndexFiles = generateModuleIndexFiles(exportsByBarrel);
-  const packageJsonPreconstructConfigAndFiles =
-    computePackageJsonFilesAndPreconstructConfig(moduleDirectories);
+  const packageJsonConfig =
+    computePackageJsonFilesAndExportsConfig(moduleDirectories);
   const nxBuildOutputsPath =
     computeProjectNxBuildOutputsPath(moduleDirectories);
 
   updateNxProjectConfigurationBuildOutputs(nxBuildOutputsPath);
-  writeInPackageJson(packageJsonPreconstructConfigAndFiles);
+  writeInPackageJson(packageJsonConfig);
   moduleIndexFiles.forEach(createTypeScriptFile);
 };
 main();

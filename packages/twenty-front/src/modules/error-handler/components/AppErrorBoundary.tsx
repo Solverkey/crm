@@ -1,6 +1,8 @@
 import { AppErrorBoundaryEffect } from '@/error-handler/components/internal/AppErrorBoundaryEffect';
-import { ErrorInfo, ReactNode } from 'react';
-import { ErrorBoundary, FallbackProps } from 'react-error-boundary';
+import { handleAppError } from '@/error-handler/utils/handleAppError';
+import { type ReactNode } from 'react';
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary';
+import { reloadWindow } from '~/utils/reloadWindow';
 
 type AppErrorBoundaryProps = {
   children: ReactNode;
@@ -13,21 +15,8 @@ export const AppErrorBoundary = ({
   FallbackComponent,
   resetOnLocationChange = true,
 }: AppErrorBoundaryProps) => {
-  const handleError = async (error: Error, info: ErrorInfo) => {
-    try {
-      const { captureException } = await import('@sentry/react');
-      captureException(error, (scope) => {
-        scope.setExtras({ info });
-        return scope;
-      });
-    } catch (sentryError) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to capture exception with Sentry:', sentryError);
-    }
-  };
-
   const handleReset = () => {
-    window.location.reload();
+    reloadWindow();
   };
 
   return (
@@ -43,7 +32,7 @@ export const AppErrorBoundary = ({
           />
         </>
       )}
-      onError={handleError}
+      onError={(error, errorInfo) => handleAppError({ error, errorInfo })}
       onReset={handleReset}
     >
       {children}

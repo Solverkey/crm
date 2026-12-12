@@ -1,89 +1,75 @@
-import { internalHotkeysEnabledScopesState } from '@/ui/utilities/hotkey/states/internal/internalHotkeysEnabledScopesState';
+import { useCallback } from 'react';
+
+import { DEBUG_FOCUS_STACK } from '@/ui/utilities/focus/constants/DebugFocusStack';
+import { currentFocusIdSelector } from '@/ui/utilities/focus/states/currentFocusIdSelector';
+import { useStore } from 'jotai';
 import {
-  Hotkey,
-  OptionsOrDependencyArray,
+  type Hotkey,
+  type OptionsOrDependencyArray,
 } from 'react-hotkeys-hook/dist/types';
-import { useRecoilCallback } from 'recoil';
 import { logDebug } from '~/utils/logDebug';
-import { currentFocusIdSelector } from '../../focus/states/currentFocusIdSelector';
-import { DEBUG_HOTKEY_SCOPE } from '../constants/DebugHotkeyScope';
 
 export const useHotkeysOnFocusedElementCallback = (
   dependencies?: OptionsOrDependencyArray,
 ) => {
+  const store = useStore();
+
   const dependencyArray = Array.isArray(dependencies) ? dependencies : [];
 
-  return useRecoilCallback(
-    ({ snapshot }) =>
-      ({
-        callback,
-        hotkeysEvent,
-        keyboardEvent,
-        focusId,
-        scope,
-        preventDefault,
-      }: {
-        keyboardEvent: KeyboardEvent;
-        hotkeysEvent: Hotkey;
-        callback: (keyboardEvent: KeyboardEvent, hotkeysEvent: Hotkey) => void;
-        focusId: string;
-        scope: string;
-        preventDefault?: boolean;
-      }) => {
-        const currentFocusId = snapshot
-          .getLoadable(currentFocusIdSelector)
-          .getValue();
+  return useCallback(
+    ({
+      callback,
+      hotkeysEvent,
+      keyboardEvent,
+      focusId,
+      preventDefault,
+    }: {
+      keyboardEvent: KeyboardEvent;
+      hotkeysEvent: Hotkey;
+      callback: (keyboardEvent: KeyboardEvent, hotkeysEvent: Hotkey) => void;
+      focusId: string;
+      preventDefault?: boolean;
+    }) => {
+      const currentFocusId = store.get(currentFocusIdSelector.atom);
 
-        // TODO: Remove this once we've migrated hotkey scopes to the new api
-        const currentHotkeyScopes = snapshot
-          .getLoadable(internalHotkeysEnabledScopesState)
-          .getValue();
-
-        if (
-          currentFocusId !== focusId ||
-          !currentHotkeyScopes.includes(scope)
-        ) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI can't call hotkey (${
-                hotkeysEvent.keys
-              }) because I'm in scope [${scope}] and the active scopes are : [${currentHotkeyScopes.join(
-                ', ',
-              )}] and the current focus identifier is [${focusId}]`,
-              'color: gray; ',
-            );
-          }
-
-          return;
-        }
-
-        if (DEBUG_HOTKEY_SCOPE) {
+      if (currentFocusId !== focusId) {
+        if (DEBUG_FOCUS_STACK) {
           logDebug(
-            `DEBUG: %cI can call hotkey (${
+            `DEBUG: %cI can't call hotkey (${
               hotkeysEvent.keys
-            }) because I'm in scope [${scope}] and the active scopes are : [${currentHotkeyScopes.join(
-              ', ',
-            )}], and the current focus identifier is [${focusId}]`,
-            'color: green;',
+            }) because I'm in [${focusId}] and the current focus identifier is [${currentFocusId}]`,
+            'color: gray; ',
           );
         }
 
-        if (preventDefault === true) {
-          if (DEBUG_HOTKEY_SCOPE) {
-            logDebug(
-              `DEBUG: %cI prevent default for hotkey (${hotkeysEvent.keys})`,
-              'color: gray;',
-            );
-          }
+        return;
+      }
 
-          keyboardEvent.stopPropagation();
-          keyboardEvent.preventDefault();
-          keyboardEvent.stopImmediatePropagation();
+      if (DEBUG_FOCUS_STACK) {
+        logDebug(
+          `DEBUG: %cI can call hotkey (${
+            hotkeysEvent.keys
+          }) because I'm in [${focusId}] and the current focus identifier is [${currentFocusId}]`,
+          'color: green;',
+        );
+      }
+
+      if (preventDefault === true) {
+        if (DEBUG_FOCUS_STACK) {
+          logDebug(
+            `DEBUG: %cI prevent default for hotkey (${hotkeysEvent.keys})`,
+            'color: gray;',
+          );
         }
 
-        return callback(keyboardEvent, hotkeysEvent);
-      },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    dependencyArray,
+        keyboardEvent.stopPropagation();
+        keyboardEvent.preventDefault();
+        keyboardEvent.stopImmediatePropagation();
+      }
+
+      return callback(keyboardEvent, hotkeysEvent);
+    },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [...dependencyArray, store],
   );
 };

@@ -1,10 +1,10 @@
 import { MultipleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/multiple-record-picker/states/contexts/MultipleRecordPickerComponentInstanceContext';
 import { multipleRecordPickerPickableMorphItemsComponentState } from '@/object-record/record-picker/multiple-record-picker/states/multipleRecordPickerPickableMorphItemsComponentState';
-import { RecordPickerPickableMorphItem } from '@/object-record/record-picker/types/RecordPickerPickableMorphItem';
-import { createComponentFamilySelectorV2 } from '@/ui/utilities/state/component-state/utils/createComponentFamilySelectorV2';
+import { type RecordPickerPickableMorphItem } from '@/object-record/record-picker/types/RecordPickerPickableMorphItem';
+import { createAtomComponentFamilySelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentFamilySelector';
 
 export const multipleRecordPickerSinglePickableMorphItemComponentFamilySelector =
-  createComponentFamilySelectorV2<
+  createAtomComponentFamilySelector<
     RecordPickerPickableMorphItem | undefined,
     string
   >({
@@ -14,9 +14,8 @@ export const multipleRecordPickerSinglePickableMorphItemComponentFamilySelector 
       ({ instanceId, familyKey: recordId }) =>
       ({ get }) => {
         const pickableMorphItems = get(
-          multipleRecordPickerPickableMorphItemsComponentState.atomFamily({
-            instanceId,
-          }),
+          multipleRecordPickerPickableMorphItemsComponentState,
+          { instanceId },
         );
 
         const pickableMorphItem = pickableMorphItems.find(

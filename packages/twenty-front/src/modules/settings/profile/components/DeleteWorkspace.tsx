@@ -1,46 +1,46 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useRecoilValue } from 'recoil';
 
 import { useAuth } from '@/auth/hooks/useAuth';
 import { currentUserState } from '@/auth/states/currentUserState';
-import { ConfirmationModal } from '@/ui/layout/modal/components/ConfirmationModal';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-import { H2Title, IconTrash } from 'twenty-ui/display';
-import { Button } from 'twenty-ui/input';
-import { useDeleteCurrentWorkspaceMutation } from '~/generated/graphql';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useRedirectToDefaultDomain } from '@/domain-manager/hooks/useRedirectToDefaultDomain';
+import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { IconTrash } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
+import { useMutation } from '@apollo/client/react';
+import { AppPath } from 'twenty-shared/types';
+import { DeleteCurrentWorkspaceDocument } from '~/generated-metadata/graphql';
 
 const DELETE_WORKSPACE_MODAL_ID = 'delete-workspace-modal';
 
 export const DeleteWorkspace = () => {
-  const [deleteCurrentWorkspace] = useDeleteCurrentWorkspaceMutation();
-  const currentUser = useRecoilValue(currentUserState);
+  const [deleteCurrentWorkspace] = useMutation(DeleteCurrentWorkspaceDocument);
+  const currentUser = useAtomStateValue(currentUserState);
   const userEmail = currentUser?.email;
   const { t } = useLingui();
-  const { openModal } = useModal();
+  const { openDialog } = useDialog();
 
   const { signOut } = useAuth();
+  const { redirectToDefaultDomain } = useRedirectToDefaultDomain();
 
   const deleteWorkspace = async () => {
     await deleteCurrentWorkspace();
     await signOut();
+    redirectToDefaultDomain({ pathname: AppPath.SignInUp });
   };
 
   return (
     <>
-      <H2Title
-        title={t`Danger zone`}
-        description={t`Delete your whole workspace`}
-      />
       <Button
-        accent="danger"
-        variant="secondary"
-        title={t`Delete workspace`}
-        Icon={IconTrash}
-        onClick={() => openModal(DELETE_WORKSPACE_MODAL_ID)}
-      />
+        startIcon={<IconTrash />}
+        onClick={() => openDialog(DELETE_WORKSPACE_MODAL_ID)}
+        variant="outline"
+        color="danger"
+      >{t`Delete workspace`}</Button>
 
-      <ConfirmationModal
-        modalId={DELETE_WORKSPACE_MODAL_ID}
+      <ConfirmationDialog
+        dialogId={DELETE_WORKSPACE_MODAL_ID}
         confirmationPlaceholder={userEmail}
         confirmationValue={userEmail}
         title={t`Workspace Deletion`}

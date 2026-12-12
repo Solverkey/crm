@@ -1,27 +1,30 @@
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 
 import { recordTableCellEditModePositionComponentState } from '@/object-record/record-table/states/recordTableCellEditModePositionComponentState';
-import { useGoBackToPreviousDropdownFocusId } from '@/ui/layout/dropdown/hooks/useGoBackToPreviousDropdownFocusId';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
+import { useRemoveLastFocusItemFromFocusStackByComponentType } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackByComponentType';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 
 export const useCloseCurrentTableCellInEditMode = (recordTableId?: string) => {
-  const currentTableCellInEditModePositionState =
-    useRecoilComponentCallbackStateV2(
-      recordTableCellEditModePositionComponentState,
-      recordTableId,
-    );
-
-  const { goBackToPreviousDropdownFocusId } =
-    useGoBackToPreviousDropdownFocusId();
-
-  return useRecoilCallback(
-    ({ set }) => {
-      return async () => {
-        set(currentTableCellInEditModePositionState, null);
-
-        goBackToPreviousDropdownFocusId();
-      };
-    },
-    [currentTableCellInEditModePositionState, goBackToPreviousDropdownFocusId],
+  const store = useStore();
+  const currentTableCellInEditModePosition = useAtomComponentStateCallbackState(
+    recordTableCellEditModePositionComponentState,
+    recordTableId,
   );
+
+  const { removeLastFocusItemFromFocusStackByComponentType } =
+    useRemoveLastFocusItemFromFocusStackByComponentType();
+
+  return useCallback(() => {
+    store.set(currentTableCellInEditModePosition, null);
+
+    removeLastFocusItemFromFocusStackByComponentType({
+      componentType: FocusComponentType.OPENED_FIELD_INPUT,
+    });
+  }, [
+    store,
+    currentTableCellInEditModePosition,
+    removeLastFocusItemFromFocusStackByComponentType,
+  ]);
 };

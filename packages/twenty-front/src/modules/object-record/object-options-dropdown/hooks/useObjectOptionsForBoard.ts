@@ -1,21 +1,26 @@
-import { OnDragEndResponder } from '@hello-pangea/dnd';
 import { useCallback, useMemo } from 'react';
-import { useRecoilState } from 'recoil';
 
-import { useColumnDefinitionsFromFieldMetadata } from '@/object-metadata/hooks/useColumnDefinitionsFromFieldMetadata';
+import { useColumnDefinitionsFromObjectMetadata } from '@/object-metadata/hooks/useColumnDefinitionsFromObjectMetadata';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { isRecordBoardCompactModeActiveComponentState } from '@/object-record/record-board/states/isRecordBoardCompactModeActiveComponentState';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
+import { useReorderVisibleRecordFields } from '@/object-record/record-field/hooks/useReorderVisibleRecordFields';
+import { useUpdateRecordField } from '@/object-record/record-field/hooks/useUpdateRecordField';
+import { useUpsertRecordField } from '@/object-record/record-field/hooks/useUpsertRecordField';
+import { currentRecordFieldsComponentState } from '@/object-record/record-field/states/currentRecordFieldsComponentState';
+import { findCanonicalRecordField } from '@/object-record/record-field/utils/findCanonicalRecordField';
+import { type RecordField } from '@/object-record/record-field/types/RecordField';
+import { type FieldMetadata } from '@/object-record/record-field/ui/types/FieldMetadata';
 import { recordIndexFieldDefinitionsState } from '@/object-record/record-index/states/recordIndexFieldDefinitionsState';
-import { ColumnDefinition } from '@/object-record/record-table/types/ColumnDefinition';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
+import { type ColumnDefinition } from '@/object-record/record-table/types/ColumnDefinition';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { useSaveCurrentViewFields } from '@/views/hooks/useSaveCurrentViewFields';
-import { useUpdateCurrentView } from '@/views/hooks/useUpdateCurrentView';
-import { GraphQLView } from '@/views/types/GraphQLView';
-import { mapBoardFieldDefinitionsToViewFields } from '@/views/utils/mapBoardFieldDefinitionsToViewFields';
+import { mapRecordFieldToViewField } from '@/views/utils/mapRecordFieldToViewField';
+import { produce } from 'immer';
+import { findByProperty, isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { v4 } from 'uuid';
 import { mapArrayToObject } from '~/utils/array/mapArrayToObject';
-import { moveArrayItem } from '~/utils/array/moveArrayItem';
-import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
+import { sortByProperty } from '~/utils/array/sortByProperty';
 
 type useObjectOptionsForBoardParams = {
   objectNameSingular: string;
@@ -28,23 +33,16 @@ export const useObjectOptionsForBoard = ({
   recordBoardId,
 }: useObjectOptionsForBoardParams) => {
   const [recordIndexFieldDefinitions, setRecordIndexFieldDefinitions] =
-    useRecoilState(recordIndexFieldDefinitionsState);
+    useAtomComponentState(recordIndexFieldDefinitionsState, recordBoardId);
 
   const { saveViewFields } = useSaveCurrentViewFields();
-  const { updateCurrentView } = useUpdateCurrentView();
-
-  const [isCompactModeActive, setIsCompactModeActive] =
-    useRecoilComponentStateV2(
-      isRecordBoardCompactModeActiveComponentState,
-      recordBoardId,
-    );
 
   const { objectMetadataItem } = useObjectMetadataItem({
     objectNameSingular,
   });
 
   const { columnDefinitions } =
-    useColumnDefinitionsFromFieldMetadata(objectMetadataItem);
+    useColumnDefinitionsFromObjectMetadata(objectMetadataItem);
 
   const availableColumnDefinitions = useMemo(
     () =>
@@ -72,6 +70,9 @@ export const useObjectOptionsForBoard = ({
     [recordIndexFieldDefinitions],
   );
 
+  const { reorderVisibleRecordFields } =
+    useReorderVisibleRecordFields(recordBoardId);
+
   const hiddenBoardFields = useMemo(
     () =>
       availableColumnDefinitions
@@ -85,111 +86,170 @@ export const useObjectOptionsForBoard = ({
             recordIndexFieldDefinitionsByKey[fieldMetadataId];
 
           return {
-            ...(existingBoardField || availableColumnDefinition),
+            ...(existingBoardField ?? availableColumnDefinition),
             isVisible: false,
           };
         }),
     [availableColumnDefinitions, recordIndexFieldDefinitionsByKey],
   );
 
-  const handleReorderBoardFields: OnDragEndResponder = useCallback(
-    (result) => {
-      if (!result.destination) {
-        return;
-      }
-
-      const reorderedVisibleBoardFields = moveArrayItem(visibleBoardFields, {
-        fromIndex: result.source.index - 1,
-        toIndex: result.destination.index - 1,
+  const handleReorderBoardFields = useCallback(
+    ({
+      recordFieldToMove,
+      targetRecordField,
+    }: {
+      recordFieldToMove: Pick<RecordField, 'id'>;
+      targetRecordField: Pick<RecordField, 'id'>;
+    }) => {
+      const updatedRecordField = reorderVisibleRecordFields({
+        recordFieldToMove,
+        targetRecordField,
       });
 
-      if (isDeeplyEqual(visibleBoardFields, reorderedVisibleBoardFields))
-        return;
+      saveViewFields([mapRecordFieldToViewField(updatedRecordField)]);
 
-      const updatedFields = [...reorderedVisibleBoardFields].map(
-        (field, index) => ({ ...field, position: index }),
+      const modifiedRecordIndexFieldDefinitions = produce(
+        recordIndexFieldDefinitions,
+        (draftRecordIndexFieldDefinitions) => {
+          const indexToModify = draftRecordIndexFieldDefinitions.findIndex(
+            (recordIndexFieldDefinitionToModify) =>
+              recordIndexFieldDefinitionToModify.fieldMetadataId ===
+              updatedRecordField.fieldMetadataItemId,
+          );
+
+          draftRecordIndexFieldDefinitions[indexToModify].position =
+            updatedRecordField.position;
+        },
       );
 
-      setRecordIndexFieldDefinitions(updatedFields);
-      saveViewFields(mapBoardFieldDefinitionsToViewFields(updatedFields));
-    },
-    [saveViewFields, setRecordIndexFieldDefinitions, visibleBoardFields],
-  );
-
-  // Todo : this seems over complex and should at least be extracted to an util with unit test.
-  // Let's refactor this as we introduce the new viewBar
-  const handleBoardFieldVisibilityChange = useCallback(
-    async (
-      updatedFieldDefinition: Omit<
-        ColumnDefinition<FieldMetadata>,
-        'size' | 'position'
-      >,
-    ) => {
-      const isNewViewField = !(
-        updatedFieldDefinition.fieldMetadataId in
-        recordIndexFieldDefinitionsByKey
-      );
-
-      let updatedFieldsDefinitions: ColumnDefinition<FieldMetadata>[];
-
-      if (isNewViewField) {
-        const correspondingFieldDefinition = availableColumnDefinitions.find(
-          (availableColumnDefinition) =>
-            availableColumnDefinition.fieldMetadataId ===
-            updatedFieldDefinition.fieldMetadataId,
-        );
-
-        if (!correspondingFieldDefinition) return;
-
-        const lastVisibleBoardField =
-          visibleBoardFields[visibleBoardFields.length - 1];
-
-        updatedFieldsDefinitions = [
-          ...recordIndexFieldDefinitions,
-          {
-            ...correspondingFieldDefinition,
-            position: (lastVisibleBoardField?.position || 0) + 1,
-            isVisible: true,
-          },
-        ];
-      } else {
-        updatedFieldsDefinitions = recordIndexFieldDefinitions.map(
-          (existingFieldDefinition) =>
-            existingFieldDefinition.fieldMetadataId ===
-            updatedFieldDefinition.fieldMetadataId
-              ? {
-                  ...existingFieldDefinition,
-                  isVisible: !existingFieldDefinition.isVisible,
-                }
-              : existingFieldDefinition,
-        );
-      }
-
-      setRecordIndexFieldDefinitions(updatedFieldsDefinitions);
-
-      saveViewFields(
-        mapBoardFieldDefinitionsToViewFields(updatedFieldsDefinitions),
-      );
+      // TODO: remove after refactor
+      setRecordIndexFieldDefinitions(modifiedRecordIndexFieldDefinitions);
     },
     [
-      recordIndexFieldDefinitionsByKey,
-      setRecordIndexFieldDefinitions,
       saveViewFields,
-      availableColumnDefinitions,
-      visibleBoardFields,
+      setRecordIndexFieldDefinitions,
       recordIndexFieldDefinitions,
+      reorderVisibleRecordFields,
     ],
   );
 
-  const setAndPersistIsCompactModeActive = useCallback(
-    (isCompactModeActive: boolean, view: GraphQLView | undefined) => {
-      if (!view) return;
-      setIsCompactModeActive(isCompactModeActive);
-      updateCurrentView({
-        isCompact: isCompactModeActive,
-      });
+  const currentRecordFields = useAtomComponentStateValue(
+    currentRecordFieldsComponentState,
+    recordBoardId,
+  );
+
+  const { updateRecordField } = useUpdateRecordField(recordBoardId);
+  const { upsertRecordField } = useUpsertRecordField(recordBoardId);
+
+  // TODO: overly complex; extract to a unit-tested util.
+  const handleBoardFieldVisibilityChange = useCallback(
+    async (
+      updatedFieldDefinition: Pick<
+        ColumnDefinition<FieldMetadata>,
+        'fieldMetadataId' | 'isVisible'
+      > & { recordFieldId?: string },
+    ) => {
+      const lastPosition = currentRecordFields.toSorted(
+        sortByProperty('position', 'desc'),
+      )[0].position;
+
+      const shouldShowFieldMetadataItem =
+        updatedFieldDefinition.isVisible ?? false;
+      const corresponingRecordField = isDefined(
+        updatedFieldDefinition.recordFieldId,
+      )
+        ? currentRecordFields.find(
+            (recordFieldToFind) =>
+              recordFieldToFind.id === updatedFieldDefinition.recordFieldId,
+          )
+        : findCanonicalRecordField({
+            recordFields: currentRecordFields,
+            fieldMetadataItemId: updatedFieldDefinition.fieldMetadataId,
+          });
+
+      const noExistingRecordField = !isDefined(corresponingRecordField);
+
+      if (noExistingRecordField) {
+        const recordFieldToUpsert: RecordField = {
+          id: v4(),
+          fieldMetadataItemId: updatedFieldDefinition.fieldMetadataId,
+          size: 100,
+          isVisible: shouldShowFieldMetadataItem,
+          position: lastPosition + 1,
+        };
+
+        upsertRecordField(recordFieldToUpsert);
+
+        saveViewFields([mapRecordFieldToViewField(recordFieldToUpsert)]);
+
+        const correspondingAvailableColumnDefinition =
+          availableColumnDefinitions.find(
+            findByProperty(
+              'fieldMetadataId',
+              updatedFieldDefinition.fieldMetadataId,
+            ),
+          );
+
+        const modifiedRecordIndexFieldDefinitions = produce(
+          recordIndexFieldDefinitions,
+          (draftRecordIndexFieldDefinitions) => {
+            if (!isDefined(correspondingAvailableColumnDefinition)) {
+              throw new Error(
+                doNotTranslate(
+                  `correspondingAvailableColumnDefinition is not defined this should not happen.`,
+                ),
+              );
+            }
+
+            draftRecordIndexFieldDefinitions.push({
+              ...correspondingAvailableColumnDefinition,
+              fieldMetadataId: updatedFieldDefinition.fieldMetadataId,
+              isVisible: shouldShowFieldMetadataItem,
+            });
+          },
+        );
+
+        // TODO: remove after refactor
+        setRecordIndexFieldDefinitions(modifiedRecordIndexFieldDefinitions);
+      } else {
+        updateRecordField(corresponingRecordField.id, {
+          isVisible: shouldShowFieldMetadataItem,
+        });
+
+        const updatedRecordField: RecordField = {
+          ...corresponingRecordField,
+          isVisible: shouldShowFieldMetadataItem,
+        };
+
+        saveViewFields([mapRecordFieldToViewField(updatedRecordField)]);
+
+        const modifiedRecordIndexFieldDefinitions = produce(
+          recordIndexFieldDefinitions,
+          (draftRecordIndexFieldDefinitions) => {
+            const indexToModify = draftRecordIndexFieldDefinitions.findIndex(
+              (recordIndexFieldDefinitionToModify) =>
+                recordIndexFieldDefinitionToModify.fieldMetadataId ===
+                updatedRecordField.fieldMetadataItemId,
+            );
+
+            draftRecordIndexFieldDefinitions[indexToModify].isVisible =
+              shouldShowFieldMetadataItem;
+          },
+        );
+
+        // TODO: remove after refactor
+        setRecordIndexFieldDefinitions(modifiedRecordIndexFieldDefinitions);
+      }
     },
-    [setIsCompactModeActive, updateCurrentView],
+    [
+      currentRecordFields,
+      updateRecordField,
+      upsertRecordField,
+      setRecordIndexFieldDefinitions,
+      saveViewFields,
+      recordIndexFieldDefinitions,
+      availableColumnDefinitions,
+    ],
   );
 
   return {
@@ -197,7 +257,5 @@ export const useObjectOptionsForBoard = ({
     handleBoardFieldVisibilityChange,
     visibleBoardFields,
     hiddenBoardFields,
-    isCompactModeActive,
-    setAndPersistIsCompactModeActive,
   };
 };

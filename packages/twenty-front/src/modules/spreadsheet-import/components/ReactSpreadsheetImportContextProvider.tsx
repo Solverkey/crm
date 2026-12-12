@@ -1,21 +1,23 @@
 import { createContext } from 'react';
-
-import { SpreadsheetImportDialogOptions } from '@/spreadsheet-import/types';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
+import { type SpreadsheetImportDialogOptions } from '@/spreadsheet-import/types';
+import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 export const RsiContext = createContext({} as any);
 
-type ReactSpreadsheetImportContextProviderProps<T extends string> = {
+type ReactSpreadsheetImportContextProviderProps = {
   children: React.ReactNode;
-  values: SpreadsheetImportDialogOptions<T>;
+  values: SpreadsheetImportDialogOptions;
 };
 
-export const ReactSpreadsheetImportContextProvider = <T extends string>({
+export const ReactSpreadsheetImportContextProvider = ({
   children,
   values,
-}: ReactSpreadsheetImportContextProviderProps<T>) => {
-  if (isUndefinedOrNull(values.fields)) {
-    throw new Error('Fields must be provided to spreadsheet-import');
+}: ReactSpreadsheetImportContextProviderProps) => {
+  if (!isDefined(values.spreadsheetImportFields)) {
+    throw new Error(
+      doNotTranslate('Fields must be provided to spreadsheet-import'),
+    );
   }
 
   return <RsiContext.Provider value={values}>{children}</RsiContext.Provider>;

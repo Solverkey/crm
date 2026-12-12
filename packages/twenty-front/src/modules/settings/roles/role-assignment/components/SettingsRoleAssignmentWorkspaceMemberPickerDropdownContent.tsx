@@ -1,16 +1,17 @@
-import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersStates';
-import { CurrentWorkspaceMember } from '@/auth/states/currentWorkspaceMemberState';
-import { t } from '@lingui/core/macro';
-import { useRecoilValue } from 'recoil';
+import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersState';
+import { type PartialWorkspaceMember } from '@/settings/roles/types/RoleWithPartialMembers';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { isDefined } from 'twenty-shared/utils';
-import { MenuItem, MenuItemAvatar } from 'twenty-ui/navigation';
-import { SearchRecord } from '~/generated-metadata/graphql';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { Avatar } from 'twenty-ui/primitives/data-display';
+import { type SearchRecord } from '~/generated/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsRoleAssignmentWorkspaceMemberPickerDropdownContentProps = {
   loading: boolean;
   searchFilter: string;
   filteredWorkspaceMembers: SearchRecord[];
-  onSelect: (workspaceMember: CurrentWorkspaceMember) => void;
+  onSelect: (workspaceMember: PartialWorkspaceMember) => void;
 };
 
 export const SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent = ({
@@ -19,14 +20,17 @@ export const SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent = ({
   filteredWorkspaceMembers,
   onSelect,
 }: SettingsRoleAssignmentWorkspaceMemberPickerDropdownContentProps) => {
-  const currentWorkspaceMembers = useRecoilValue(currentWorkspaceMembersState);
+  const { t } = useLingui();
+  const currentWorkspaceMembers = useAtomStateValue(
+    currentWorkspaceMembersState,
+  );
 
   if (loading) {
     return null;
   }
 
   if (!filteredWorkspaceMembers.length && searchFilter.length > 0) {
-    return <MenuItem disabled text={t`No Results`} />;
+    return <Dropdown.Empty>{t`No Results`}</Dropdown.Empty>;
   }
 
   const enrichedWorkspaceMembers = filteredWorkspaceMembers
@@ -39,20 +43,28 @@ export const SettingsRoleAssignmentWorkspaceMemberPickerDropdownContent = ({
 
   return (
     <>
-      {enrichedWorkspaceMembers.map((workspaceMember) => (
-        <MenuItemAvatar
-          key={workspaceMember.id}
-          onClick={() => onSelect(workspaceMember)}
-          avatar={{
-            type: 'rounded',
-            size: 'md',
-            placeholder: workspaceMember?.name.firstName ?? '',
-            placeholderColorSeed: workspaceMember?.id,
-            avatarUrl: workspaceMember?.avatarUrl,
-          }}
-          text={workspaceMember?.name.firstName ?? ''}
-        />
-      ))}
+      {enrichedWorkspaceMembers.map((workspaceMember) => {
+        const workspaceMemberFullName = `${workspaceMember?.name.firstName ?? ''} ${workspaceMember?.name.lastName ?? ''}`;
+
+        return (
+          <Dropdown.ActionItem
+            key={workspaceMember.id}
+            onClick={() => onSelect(workspaceMember)}
+            startIcon={
+              <Avatar
+                shape="circle"
+                size="md"
+                name={workspaceMemberFullName}
+                colorSeed={workspaceMember.id}
+                src={workspaceMember.avatarUrl}
+              />
+            }
+            description={workspaceMember.userEmail}
+          >
+            {workspaceMemberFullName}
+          </Dropdown.ActionItem>
+        );
+      })}
     </>
   );
 };

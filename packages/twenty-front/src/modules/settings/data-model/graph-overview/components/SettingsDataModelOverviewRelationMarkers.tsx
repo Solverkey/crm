@@ -1,7 +1,7 @@
-import { useTheme } from '@emotion/react';
-
+import { useTheme } from 'twenty-ui/theme';
 export const SettingsDataModelOverviewRelationMarkers = () => {
   const theme = useTheme();
+
   return (
     <svg style={{ position: 'absolute', top: 0, left: 0 }}>
       <defs>

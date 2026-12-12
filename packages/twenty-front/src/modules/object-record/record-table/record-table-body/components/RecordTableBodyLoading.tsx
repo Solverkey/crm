@@ -1,53 +1,59 @@
 import { RecordTableRowContextProvider } from '@/object-record/record-table/contexts/RecordTableRowContext';
 import { RecordTableRowDraggableContextProvider } from '@/object-record/record-table/contexts/RecordTableRowDraggableContext';
+import { RecordTableBody } from '@/object-record/record-table/record-table-body/components/RecordTableBody';
 import { RecordTableCellCheckbox } from '@/object-record/record-table/record-table-cell/components/RecordTableCellCheckbox';
-import { RecordTableCellGrip } from '@/object-record/record-table/record-table-cell/components/RecordTableCellGrip';
-import { RecordTableCellLoading } from '@/object-record/record-table/record-table-cell/components/RecordTableCellLoading';
+import { RecordTableCellDragAndDrop } from '@/object-record/record-table/record-table-cell/components/RecordTableCellDragAndDrop';
+import { useIsRecordTableCheckboxColumnHidden } from '@/object-record/record-table/hooks/useIsRecordTableCheckboxColumnHidden';
+import { isRecordTableDragColumnHiddenComponentState } from '@/object-record/record-table/states/isRecordTableDragColumnHiddenComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { RecordTableFieldsCellsLoading } from '@/object-record/record-table/record-table-row/components/RecordTableFieldsCellsLoading';
+import { RecordTableLastEmptyCell } from '@/object-record/record-table/record-table-cell/components/RecordTableLastEmptyCell';
+import { RecordTablePlusButtonCellPlaceholder } from '@/object-record/record-table/record-table-cell/components/RecordTablePlusButtonCellPlaceholder';
 import { RecordTableTr } from '@/object-record/record-table/record-table-row/components/RecordTableTr';
-import { visibleTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/visibleTableColumnsComponentSelector';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
 
 export const RecordTableBodyLoading = () => {
-  const visibleTableColumns = useRecoilComponentValueV2(
-    visibleTableColumnsComponentSelector,
+  const isRecordTableDragColumnHidden = useAtomComponentStateValue(
+    isRecordTableDragColumnHiddenComponentState,
   );
 
+  const isRecordTableCheckboxColumnHidden =
+    useIsRecordTableCheckboxColumnHidden();
+
   return (
-    <tbody>
-      {Array.from({ length: 8 }).map((_, rowIndex) => (
+    <RecordTableBody>
+      {Array.from({ length: 80 }).map((_, rowIndex) => (
         <RecordTableRowContextProvider
           key={rowIndex}
           value={{
             pathToShowPage: '',
             objectNameSingular: '',
             recordId: `${rowIndex}`,
-            rowIndex,
             isSelected: false,
-            inView: true,
+            restrictedFieldNames: [],
           }}
         >
           <RecordTableRowDraggableContextProvider
             value={{
-              dragHandleProps: {} as any,
               isDragging: false,
             }}
           >
             <RecordTableTr
               recordId={`${rowIndex}`}
-              focusIndex={0}
               isDragging={false}
               data-testid={`row-id-${rowIndex}`}
               data-selectable-id={`row-id-${rowIndex}`}
             >
-              <RecordTableCellGrip />
-              <RecordTableCellCheckbox />
-              {visibleTableColumns.map((column) => (
-                <RecordTableCellLoading key={column.fieldMetadataId} />
-              ))}
+              {!isRecordTableDragColumnHidden && <RecordTableCellDragAndDrop />}
+              {!isRecordTableCheckboxColumnHidden && (
+                <RecordTableCellCheckbox />
+              )}
+              <RecordTableFieldsCellsLoading />
+              <RecordTablePlusButtonCellPlaceholder />
+              <RecordTableLastEmptyCell />
             </RecordTableTr>
           </RecordTableRowDraggableContextProvider>
         </RecordTableRowContextProvider>
       ))}
-    </tbody>
+    </RecordTableBody>
   );
 };

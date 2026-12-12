@@ -1,13 +1,16 @@
-import { useContextStoreObjectMetadataItemOrThrow } from '@/context-store/hooks/useContextStoreObjectMetadataItemOrThrow';
-import { getBasePathToShowPage } from '@/object-metadata/utils/getBasePathToShowPage';
 import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
-import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
-import { RecordTableRowContextProvider } from '@/object-record/record-table/contexts/RecordTableRowContext';
-import { RecordTableCellFieldContextWrapper } from '@/object-record/record-table/record-table-cell/components/RecordTableCellFieldContextWrapper';
-import { visibleTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/visibleTableColumnsComponentSelector';
-import { TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import ReactDOM from 'react-dom';
+import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
+import { RecordTableCellPortalAnchorEffect } from '@/object-record/record-table/record-table-cell/components/RecordTableCellPortalAnchorEffect';
+import { RecordTableCellPortalContexts } from '@/object-record/record-table/record-table-cell/components/RecordTableCellPortalContexts';
+import { type TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
+import { getRecordTableCellId } from '@/object-record/record-table/utils/getRecordTableCellId';
+import { recordTableColumnIndexesRenderedOutsideRangeComponentSelector } from '@/object-record/record-table/virtualization/states/recordTableColumnIndexesRenderedOutsideRangeComponentSelector';
+import { isRecordTableColumnRendered } from '@/object-record/record-table/virtualization/utils/isRecordTableColumnRendered';
+import { recordTableRenderedColumnRangeComponentState } from '@/object-record/record-table/virtualization/states/recordTableRenderedColumnRangeComponentState';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isDefined } from 'twenty-shared/utils';
 
 export const RecordTableCellPortalWrapper = ({
@@ -17,50 +20,77 @@ export const RecordTableCellPortalWrapper = ({
   position: TableCellPosition;
   children: React.ReactNode;
 }) => {
-  const anchorElement = document.body.querySelector<HTMLAnchorElement>(
-    `#record-table-cell-${position.column}-${position.row}`,
-  );
+  const { recordTableId } = useRecordTableContextOrThrow();
 
-  const allRecordIds = useRecoilComponentValueV2(
+  const allRecordIds = useAtomComponentSelectorValue(
     recordIndexAllRecordIdsComponentSelector,
   );
 
-  const { objectMetadataItem } = useContextStoreObjectMetadataItemOrThrow();
-
-  const visibleTableColumns = useRecoilComponentValueV2(
-    visibleTableColumnsComponentSelector,
+  const recordTableRenderedColumnRange = useAtomComponentStateValue(
+    recordTableRenderedColumnRangeComponentState,
   );
 
-  const recordId = allRecordIds.at(position.row);
-  if (!isDefined(anchorElement) || !isDefined(recordId)) {
+  const recordTableColumnIndexesRenderedOutsideRange =
+    useAtomComponentSelectorValue(
+      recordTableColumnIndexesRenderedOutsideRangeComponentSelector,
+    );
+
+  const isColumnRendered = isRecordTableColumnRendered({
+    columnIndex: position.column,
+    renderedColumnRange: recordTableRenderedColumnRange,
+    columnIndexesRenderedOutsideRange:
+      recordTableColumnIndexesRenderedOutsideRange,
+  });
+
+  const recordId = allRecordIds[position.row];
+
+  const tableCellId =
+    isColumnRendered && isDefined(recordId)
+      ? getRecordTableCellId({
+          recordTableId,
+          columnIndex: position.column,
+          recordId,
+        })
+      : null;
+
+  const [anchorElementMountedLater, setAnchorElementMountedLater] = useState<{
+    tableCellId: string;
+    element: HTMLElement;
+  } | null>(null);
+
+  if (!isDefined(tableCellId)) {
     return null;
   }
 
-  return ReactDOM.createPortal(
-    <RecordTableRowContextProvider
-      value={{
-        recordId,
-        rowIndex: position.row,
-        isSelected: false,
-        inView: true,
-        pathToShowPage:
-          getBasePathToShowPage({
-            objectNameSingular: objectMetadataItem.nameSingular,
-          }) + recordId,
-        objectNameSingular: objectMetadataItem.nameSingular,
-      }}
-    >
-      <RecordTableCellContext.Provider
-        value={{
-          columnDefinition: visibleTableColumns[position.column],
-          cellPosition: position,
-        }}
-      >
-        <RecordTableCellFieldContextWrapper>
+  const isAnchorElementMountedLaterValid =
+    anchorElementMountedLater?.tableCellId === tableCellId &&
+    anchorElementMountedLater.element.isConnected;
+
+  const tableCellAnchorElement =
+    document.getElementById(tableCellId) ??
+    (isAnchorElementMountedLaterValid
+      ? anchorElementMountedLater.element
+      : null);
+
+  if (!isDefined(tableCellAnchorElement)) {
+    return (
+      <RecordTableCellPortalAnchorEffect
+        tableCellId={tableCellId}
+        onAnchorElementMounted={(element) =>
+          setAnchorElementMountedLater({ tableCellId, element })
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      {createPortal(
+        <RecordTableCellPortalContexts position={position}>
           {children}
-        </RecordTableCellFieldContextWrapper>
-      </RecordTableCellContext.Provider>
-    </RecordTableRowContextProvider>,
-    anchorElement,
+        </RecordTableCellPortalContexts>,
+        tableCellAnchorElement,
+      )}
+    </>
   );
 };

@@ -1,58 +1,40 @@
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 
-import { isNavigationSectionOpenComponentState } from '@/ui/navigation/navigation-drawer/states/isNavigationSectionOpenComponentState';
-import { extractComponentState } from '@/ui/utilities/state/component-state/utils/extractComponentState';
+import { isNavigationSectionOpenFamilyState } from '@/ui/navigation/navigation-drawer/states/isNavigationSectionOpenFamilyState';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
 
-export const useNavigationSection = (scopeId: string) => {
-  const closeNavigationSection = useRecoilCallback(
-    ({ set }) =>
-      () => {
-        set(
-          isNavigationSectionOpenComponentState({
-            scopeId,
-          }),
-          false,
-        );
-      },
-    [scopeId],
+export const useNavigationSection = (navigationSectionId: string) => {
+  const store = useStore();
+  const isNavigationSectionOpen = useAtomFamilyStateValue(
+    isNavigationSectionOpenFamilyState,
+    navigationSectionId,
   );
 
-  const openNavigationSection = useRecoilCallback(
-    ({ set }) =>
-      () => {
-        set(
-          isNavigationSectionOpenComponentState({
-            scopeId,
-          }),
-          true,
-        );
-      },
-    [scopeId],
-  );
+  const closeNavigationSection = useCallback(() => {
+    store.set(
+      isNavigationSectionOpenFamilyState.atomFamily(navigationSectionId),
+      false,
+    );
+  }, [store, navigationSectionId]);
 
-  const toggleNavigationSection = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const isNavigationSectionOpen = snapshot
-          .getLoadable(isNavigationSectionOpenComponentState({ scopeId }))
-          .getValue();
+  const openNavigationSection = useCallback(() => {
+    store.set(
+      isNavigationSectionOpenFamilyState.atomFamily(navigationSectionId),
+      true,
+    );
+  }, [store, navigationSectionId]);
 
-        if (isNavigationSectionOpen) {
-          closeNavigationSection();
-        } else {
-          openNavigationSection();
-        }
-      },
-    [closeNavigationSection, openNavigationSection, scopeId],
-  );
-
-  const isNavigationSectionOpenState = extractComponentState(
-    isNavigationSectionOpenComponentState,
-    scopeId,
-  );
+  const toggleNavigationSection = useCallback(() => {
+    if (isNavigationSectionOpen) {
+      closeNavigationSection();
+    } else {
+      openNavigationSection();
+    }
+  }, [isNavigationSectionOpen, closeNavigationSection, openNavigationSection]);
 
   return {
-    isNavigationSectionOpenState,
+    isNavigationSectionOpen,
     closeNavigationSection,
     openNavigationSection,
     toggleNavigationSection,

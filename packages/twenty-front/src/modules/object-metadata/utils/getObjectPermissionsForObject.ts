@@ -1,28 +1,11 @@
-import { ObjectPermissions } from '@/object-record/cache/types/ObjectPermissions';
-import { isDefined } from 'twenty-shared/utils';
-import { ObjectPermission } from '~/generated-metadata/graphql';
+import { type ObjectPermissionsByObjectMetadataId } from '@/object-metadata/types/ObjectPermissionsByObjectMetadataId';
+import { getDefaultObjectPermissions } from '@/object-metadata/utils/getDefaultObjectPermissions';
+import { type ObjectRecordsPermissions } from 'twenty-shared/types';
 
+// An object missing from the role's permissions (e.g. created after they were loaded) gets the defaults
 export const getObjectPermissionsForObject = (
-  objectPermissionsByObjectMetadataId: Record<string, ObjectPermission>,
+  objectPermissionsByObjectMetadataId: ObjectPermissionsByObjectMetadataId,
   objectMetadataId: string,
-): ObjectPermissions => {
-  const objectPermissions =
-    objectPermissionsByObjectMetadataId[objectMetadataId];
-
-  if (!isDefined(objectPermissions)) {
-    return {
-      canReadObjectRecords: true,
-      canUpdateObjectRecords: true,
-      canSoftDeleteObjectRecords: true,
-      canDestroyObjectRecords: true,
-    };
-  }
-
-  return {
-    canReadObjectRecords: objectPermissions.canReadObjectRecords ?? true,
-    canUpdateObjectRecords: objectPermissions.canUpdateObjectRecords ?? true,
-    canSoftDeleteObjectRecords:
-      objectPermissions.canSoftDeleteObjectRecords ?? true,
-    canDestroyObjectRecords: objectPermissions.canDestroyObjectRecords ?? true,
-  };
-};
+): ObjectRecordsPermissions =>
+  objectPermissionsByObjectMetadataId[objectMetadataId] ??
+  getDefaultObjectPermissions();

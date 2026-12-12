@@ -1,5 +1,6 @@
-import { ObjectRecordDiff } from 'src/engine/core-modules/event-emitter/types/object-record-diff';
-import { PersonWorkspaceEntity } from 'src/modules/person/standard-objects/person.workspace-entity';
+import { type ObjectRecordDiff } from 'twenty-shared/database-events';
+
+import { type PersonWorkspaceEntity } from 'src/modules/person/standard-objects/person.workspace-entity';
 
 export const computeChangedAdditionalEmails = (
   diff: Partial<ObjectRecordDiff<PersonWorkspaceEntity>>,

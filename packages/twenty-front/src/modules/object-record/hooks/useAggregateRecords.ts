@@ -1,14 +1,18 @@
-import { useQuery } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
 
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { RecordGqlFieldsAggregate } from '@/object-record/graphql/types/RecordGqlFieldsAggregate';
-import { RecordGqlOperationFilter } from '@/object-record/graphql/types/RecordGqlOperationFilter';
-import { RecordGqlOperationFindManyResult } from '@/object-record/graphql/types/RecordGqlOperationFindManyResult';
+import { type RecordGqlFieldsAggregate } from '@/object-record/graphql/types/RecordGqlFieldsAggregate';
+import { type RecordGqlOperationFindManyResult } from '@/object-record/graphql/types/RecordGqlOperationFindManyResult';
 import { useAggregateRecordsQuery } from '@/object-record/hooks/useAggregateRecordsQuery';
 import { useObjectPermissionsForObject } from '@/object-record/hooks/useObjectPermissionsForObject';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
 import isEmpty from 'lodash.isempty';
-import { isDefined } from 'twenty-shared/utils';
+import { type RecordGqlOperationFilter } from 'twenty-shared/types';
+import {
+  canAccessThroughAllRecordsOrRlsPermission,
+  isDefined,
+} from 'twenty-shared/utils';
 
 export type AggregateRecordsData = {
   [fieldName: string]: {
@@ -31,6 +35,8 @@ export const useAggregateRecords = <T extends AggregateRecordsData>({
     objectNameSingular,
   });
 
+  const apolloCoreClient = useApolloCoreClient();
+
   const { aggregateQuery, gqlFieldToFieldMap } = useAggregateRecordsQuery({
     objectNameSingular,
     recordGqlFieldsAggregate,
@@ -40,17 +46,19 @@ export const useAggregateRecords = <T extends AggregateRecordsData>({
     objectMetadataItem.id,
   );
 
-  const hasReadPermission = objectPermissions.canReadObjectRecords;
+  const hasReadPermission = canAccessThroughAllRecordsOrRlsPermission({
+    objectRecordsPermissions: objectPermissions,
+    operationType: 'read',
+  });
 
-  const { data, loading, error } = useQuery<RecordGqlOperationFindManyResult>(
-    aggregateQuery,
-    {
-      skip: skip || !objectMetadataItem || !hasReadPermission,
+  const { data, loading, error, refetch } =
+    useQuery<RecordGqlOperationFindManyResult>(aggregateQuery, {
+      skip: skip || !isDefined(objectMetadataItem) || !hasReadPermission,
       variables: {
         filter,
       },
-    },
-  );
+      client: apolloCoreClient,
+    });
 
   const formattedData: AggregateRecordsData = {};
 
@@ -73,5 +81,6 @@ export const useAggregateRecords = <T extends AggregateRecordsData>({
     data: formattedData as T,
     loading,
     error,
+    refetch,
   };
 };

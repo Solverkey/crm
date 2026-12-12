@@ -1,20 +1,19 @@
-import styled from '@emotion/styled';
-import { RefObject, useCallback, useState } from 'react';
+import { styled } from '@linaria/react';
+import { type RefObject, useCallback, useState } from 'react';
 
+import { useDragSelect } from '@/ui/utilities/drag-select/hooks/useDragSelect';
 import { useDragSelectWithAutoScroll } from '@/ui/utilities/drag-select/hooks/useDragSelectWithAutoScroll';
 import { useTrackPointer } from '@/ui/utilities/pointer-event/hooks/useTrackPointer';
 import { isDefined } from 'twenty-shared/utils';
 import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
-import { useDragSelect } from '../hooks/useDragSelect';
-import { SelectionBox } from '../types/SelectionBox';
-import { isValidSelectionStart } from '../utils/selectionBoxValidation';
+import { type SelectionBox } from '@/ui/utilities/drag-select/types/SelectionBox';
+import { isValidSelectionStart } from '@/ui/utilities/drag-select/utils/selectionBoxValidation';
 
 type DragSelectProps = {
-  selectableItemsContainerRef: RefObject<HTMLElement>;
+  selectableItemsContainerRef: RefObject<HTMLElement | null>;
   onDragSelectionChange: (id: string, selected: boolean) => void;
   onDragSelectionStart?: (event: MouseEvent | TouchEvent) => void;
   onDragSelectionEnd?: (event: MouseEvent | TouchEvent) => void;
-  scrollWrapperComponentInstanceId?: string;
   selectionBoundaryClass?: string;
 };
 
@@ -23,16 +22,18 @@ type Position = {
   y: number;
 };
 
+import { themeCssVariables } from 'twenty-ui/theme';
+
 const StyledDragSelection = styled.div<SelectionBox>`
-  position: absolute;
-  z-index: 99;
-  opacity: 0.2;
-  border: 1px solid ${({ theme }) => theme.color.blue10};
-  background: ${({ theme }) => theme.color.blue30};
-  top: ${({ top }) => top}px;
-  left: ${({ left }) => left}px;
-  width: ${({ width }) => width}px;
+  background: ${themeCssVariables.accent.accent7};
+  border: 1px solid ${themeCssVariables.accent.accent3};
   height: ${({ height }) => height}px;
+  left: ${({ left }) => left}px;
+  opacity: 0.2;
+  position: absolute;
+  top: ${({ top }) => top}px;
+  width: ${({ width }) => width}px;
+  z-index: 99;
 `;
 
 export const DragSelect = ({
@@ -40,7 +41,6 @@ export const DragSelect = ({
   onDragSelectionChange,
   onDragSelectionStart,
   onDragSelectionEnd,
-  scrollWrapperComponentInstanceId,
   selectionBoundaryClass,
 }: DragSelectProps) => {
   const { isDragSelectionStartEnabled } = useDragSelect();
@@ -57,9 +57,7 @@ export const DragSelect = ({
     [],
   );
 
-  const { handleAutoScroll } = useDragSelectWithAutoScroll({
-    scrollWrapperComponentInstanceId,
-  });
+  const { handleAutoScroll } = useDragSelectWithAutoScroll();
 
   const [startPoint, setStartPoint] = useState<Position | null>(null);
   const [endPoint, setEndPoint] = useState<Position | null>(null);
@@ -124,6 +122,9 @@ export const DragSelect = ({
         newEndPoint.x = relativeX;
         newEndPoint.y = relativeY;
 
+        let currentSelectionBox = selectionBox;
+        let isCurrentlySelecting = isSelecting;
+
         if (!isDeeplyEqual(newEndPoint, endPoint)) {
           setEndPoint(newEndPoint);
 
@@ -134,22 +135,23 @@ export const DragSelect = ({
             height: Math.abs(newEndPoint.y - startPoint.y),
           };
 
-          if (isValidSelectionStart(newSelectionBox)) {
-            if (!isSelecting) {
-              setIsSelecting(true);
-              onDragSelectionStart?.(event);
-            }
+          if (!isSelecting && isValidSelectionStart(newSelectionBox)) {
+            setIsSelecting(true);
+            onDragSelectionStart?.(event);
+            isCurrentlySelecting = true;
+          }
+
+          if (isCurrentlySelecting) {
             setSelectionBox(newSelectionBox);
-          } else if (isSelecting) {
-            setSelectionBox(newSelectionBox);
+            currentSelectionBox = newSelectionBox;
           }
         }
 
-        if (isSelecting && isDefined(selectionBox)) {
+        if (isCurrentlySelecting) {
           const scrollAwareBox = {
-            ...selectionBox,
-            top: selectionBox.top + window.scrollY,
-            left: selectionBox.left + window.scrollX,
+            ...currentSelectionBox,
+            top: currentSelectionBox.top + window.scrollY,
+            left: currentSelectionBox.left + window.scrollX,
           };
 
           Array.from(

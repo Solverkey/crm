@@ -1,197 +1,358 @@
 import { Injectable } from '@nestjs/common';
 
-import { Any } from 'typeorm';
+import { isNonEmptyString } from '@sniptt/guards';
+import { ConnectedAccountProvider } from 'twenty-shared/types';
+import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
+import { assertUnreachable } from 'twenty-shared/utils';
+import { Any, In, Not } from 'typeorm';
 
-import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
-import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
-import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
-import { FieldActorSource } from 'src/engine/metadata-modules/field-metadata/composite-types/actor.composite-type';
-import { WorkspaceEntityManager } from 'src/engine/twenty-orm/entity-manager/workspace-entity-manager';
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { injectIdsInCalendarEvents } from 'src/modules/calendar/calendar-event-import-manager/utils/inject-ids-in-calendar-events.util';
+import { CalendarChannelEntity } from 'src/engine/metadata-modules/calendar-channel/entities/calendar-channel.entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { type WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace-repository';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { type CalendarEventSharingChannel } from 'src/modules/calendar/calendar-event-import-manager/types/calendar-event-sharing-channel.type';
+import { buildCalendarEventSaveOperations } from 'src/modules/calendar/calendar-event-import-manager/utils/build-calendar-event-save-operations.util';
+import { getCalendarChannelHandles } from 'src/modules/calendar/calendar-event-import-manager/utils/get-calendar-channel-handles.util';
+import { resolveCalendarEventSharing } from 'src/modules/calendar/calendar-event-import-manager/utils/resolve-calendar-event-sharing.util';
 import { CalendarEventParticipantService } from 'src/modules/calendar/calendar-event-participant-manager/services/calendar-event-participant.service';
-import { CalendarChannelEventAssociationWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-channel-event-association.workspace-entity';
-import { CalendarChannelWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-channel.workspace-entity';
-import { CalendarEventWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-event.workspace-entity';
-import { CalendarEventWithParticipants } from 'src/modules/calendar/common/types/calendar-event';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
-import {
-  CreateCompanyAndContactJob,
-  CreateCompanyAndContactJobData,
-} from 'src/modules/contact-creation-manager/jobs/create-company-and-contact.job';
+import { buildCalendarEventParticipantSaveOperations } from 'src/modules/calendar/calendar-event-participant-manager/utils/build-calendar-event-participant-save-operations.util';
+import { type CalendarChannelEventAssociationWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-channel-event-association.workspace-entity';
+import { type CalendarEventWorkspaceEntity } from 'src/modules/calendar/common/standard-objects/calendar-event.workspace-entity';
+import { type FetchedCalendarEvent } from 'src/modules/calendar/common/types/fetched-calendar-event.type';
+import { computeChannelAssociationSource } from 'src/modules/connected-account/utils/compute-channel-association-source.util';
 
 @Injectable()
 export class CalendarSaveEventsService {
   constructor(
-    private readonly twentyORMManager: TwentyORMManager,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
     private readonly calendarEventParticipantService: CalendarEventParticipantService,
-    @InjectMessageQueue(MessageQueue.contactCreationQueue)
-    private readonly messageQueueService: MessageQueueService,
+    @InjectWorkspaceScopedRepository(CalendarChannelEntity)
+    private readonly calendarChannelRepository: WorkspaceScopedRepository<CalendarChannelEntity>,
+    private readonly workspaceCacheService: WorkspaceCacheService,
   ) {}
 
   public async saveCalendarEventsAndEnqueueContactCreationJob(
-    filteredEvents: CalendarEventWithParticipants[],
-    calendarChannel: CalendarChannelWorkspaceEntity,
-    connectedAccount: ConnectedAccountWorkspaceEntity,
+    fetchedCalendarEvents: FetchedCalendarEvent[],
+    calendarChannel: CalendarChannelEntity,
+    connectedAccount: ConnectedAccountEntity,
     workspaceId: string,
-  ): Promise<void> {
-    const calendarEventRepository =
-      await this.twentyORMManager.getRepository<CalendarEventWorkspaceEntity>(
-        'calendarEvent',
-      );
+  ): Promise<{ calendarEventIds: string[] }> {
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    const existingCalendarEvents = await calendarEventRepository.find({
-      where: {
-        iCalUID: Any(filteredEvents.map((event) => event.iCalUID as string)),
-      },
+    const { flatFieldMetadataMaps, flatWorkspaceMemberMaps } =
+      await this.workspaceCacheService.getOrRecompute(workspaceId, [
+        'flatFieldMetadataMaps',
+        'flatWorkspaceMemberMaps',
+      ]);
+
+    const associationSource = computeChannelAssociationSource({
+      accountOwnerFieldUniversalIdentifier:
+        STANDARD_OBJECTS.calendarChannelEventAssociation.fields.accountOwner
+          .universalIdentifier,
+      channel: calendarChannel,
+      flatFieldMetadataMaps,
+      flatWorkspaceMemberMaps,
+      userWorkspaceId: connectedAccount.userWorkspaceId,
     });
 
-    const iCalUIDCalendarEventIdMap = new Map(
-      existingCalendarEvents.map((calendarEvent) => [
-        calendarEvent.iCalUID,
-        calendarEvent.id,
-      ]),
-    );
+    const channelHandles = getCalendarChannelHandles({
+      calendarChannel,
+      connectedAccount,
+    });
 
-    const calendarEventsWithIds = injectIdsInCalendarEvents(
-      filteredEvents,
-      iCalUIDCalendarEventIdMap,
-    );
+    const {
+      savedParticipantIds,
+      participantsOfLinkedEvents,
+      calendarEventIds,
+    } = await this.workspaceOrmManager.executeInWorkspaceContext(
+      async () => {
+        const calendarChannelEventAssociationRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<CalendarChannelEventAssociationWorkspaceEntity>(
+            'calendarChannelEventAssociation',
+          );
 
-    // TODO: When we will be able to add unicity contraint on iCalUID, we will do a INSERT ON CONFLICT DO UPDATE
+        const calendarEventRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<CalendarEventWorkspaceEntity>(
+            'calendarEvent',
+          );
 
-    const existingEventsICalUIDs = existingCalendarEvents.map(
-      (calendarEvent) => calendarEvent.iCalUID,
-    );
+        const existingAssociations =
+          await calendarChannelEventAssociationRepository.find({
+            where: {
+              eventExternalId: Any(
+                fetchedCalendarEvents.map((event) => event.id),
+              ),
+              calendarChannelId: calendarChannel.id,
+            },
+          });
 
-    const eventsToSave = calendarEventsWithIds.filter(
-      (calendarEvent) =>
-        !existingEventsICalUIDs.includes(calendarEvent.iCalUID),
-    );
+        const existingEventExternalIds = new Set(
+          existingAssociations
+            .map(({ eventExternalId }) => eventExternalId)
+            .filter(isNonEmptyString),
+        );
 
-    const eventsToUpdate = calendarEventsWithIds.filter((calendarEvent) =>
-      existingEventsICalUIDs.includes(calendarEvent.iCalUID),
-    );
+        const otherAssociationsOfExistingEvents =
+          existingAssociations.length > 0
+            ? await calendarChannelEventAssociationRepository.find({
+                where: {
+                  calendarEventId: Any(
+                    existingAssociations.map(
+                      ({ calendarEventId }) => calendarEventId,
+                    ),
+                  ),
+                  calendarChannelId: Not(calendarChannel.id),
+                },
+              })
+            : [];
 
-    const calendarChannelEventAssociationRepository =
-      await this.twentyORMManager.getRepository<CalendarChannelEventAssociationWorkspaceEntity>(
-        'calendarChannelEventAssociation',
-      );
+        const linkCandidateAssociations =
+          await this.findLinkCandidateAssociations({
+            calendarChannelEventAssociationRepository,
+            provider: connectedAccount.provider,
+            calendarChannelId: calendarChannel.id,
+            fetchedCalendarEvents: fetchedCalendarEvents.filter(
+              ({ id }) => !existingEventExternalIds.has(id),
+            ),
+          });
 
-    const existingCalendarChannelEventAssociations =
-      await calendarChannelEventAssociationRepository.find({
-        where: {
-          eventExternalId: Any(
-            calendarEventsWithIds.map((calendarEvent) => calendarEvent.id),
+        const otherAssociations = [
+          ...otherAssociationsOfExistingEvents,
+          ...linkCandidateAssociations,
+        ];
+
+        const otherCalendarChannels: CalendarEventSharingChannel[] =
+          otherAssociations.length > 0
+            ? await this.calendarChannelRepository.find(workspaceId, {
+                where: {
+                  id: In([
+                    ...new Set(
+                      otherAssociations.map(
+                        ({ calendarChannelId }) => calendarChannelId,
+                      ),
+                    ),
+                  ]),
+                  connectedAccount: { provider: connectedAccount.provider },
+                },
+                relations: { connectedAccount: true },
+                select: {
+                  id: true,
+                  handle: true,
+                  syncStatus: true,
+                  isSyncEnabled: true,
+                  connectedAccount: { id: true, handleAliases: true },
+                },
+              })
+            : [];
+
+        const otherCalendarChannelIds = new Set(
+          otherCalendarChannels.map(({ id }) => id),
+        );
+
+        const sharedAssociations = otherAssociations.filter(
+          ({ calendarChannelId }) =>
+            otherCalendarChannelIds.has(calendarChannelId),
+        );
+
+        const candidateCalendarEventIds = [
+          ...new Set(
+            [...existingAssociations, ...sharedAssociations].map(
+              ({ calendarEventId }) => calendarEventId,
+            ),
           ),
-          calendarChannel: {
-            id: calendarChannel.id,
+        ];
+
+        const candidateCalendarEvents =
+          candidateCalendarEventIds.length > 0
+            ? await calendarEventRepository.find({
+                where: { id: Any(candidateCalendarEventIds) },
+              })
+            : [];
+
+        const {
+          calendarEventIdToLinkByEventExternalId,
+          otherChannelIdsByCalendarEventId,
+        } = resolveCalendarEventSharing({
+          provider: connectedAccount.provider,
+          fetchedCalendarEvents,
+          existingEventExternalIds,
+          sharedAssociations,
+          iCalUidByCalendarEventId: new Map(
+            candidateCalendarEvents.map(({ id, iCalUid }) => [id, iCalUid]),
+          ),
+        });
+
+        const storedCalendarEventIds = [
+          ...existingAssociations.map(
+            (association) => association.calendarEventId,
+          ),
+          ...calendarEventIdToLinkByEventExternalId.values(),
+        ];
+
+        const {
+          saveOperations,
+          existingCalendarEventIds,
+          channelRoleByCalendarEventId,
+          participantsOfNewEvents,
+          participantsOfExistingEvents,
+          participantsOfLinkedEvents,
+        } = buildCalendarEventSaveOperations({
+          fetchedCalendarEvents,
+          existingAssociations,
+          existingCalendarEvents: candidateCalendarEvents,
+          calendarChannelId: calendarChannel.id,
+          channelHandles,
+          calendarEventIdToLinkByEventExternalId,
+          otherChannelIdsByCalendarEventId,
+          otherCalendarChannels,
+          associationSource,
+        });
+
+        const existingParticipants =
+          await this.calendarEventParticipantService.findCalendarEventParticipantsByCalendarEventIds(
+            { calendarEventIds: storedCalendarEventIds },
+          );
+
+        const participantOperations =
+          buildCalendarEventParticipantSaveOperations({
+            fetchedParticipants: [
+              ...participantsOfNewEvents,
+              ...participantsOfExistingEvents,
+              ...participantsOfLinkedEvents,
+            ],
+            existingParticipants,
+            channelRoleByCalendarEventId,
+            channelHandles,
+          });
+
+        await this.workspaceOrmManager.runInWorkspaceTransaction(
+          async (transactionScope) => {
+            const calendarEventRepository =
+              transactionScope.getRepositoryWithoutPermissionChecks<CalendarEventWorkspaceEntity>(
+                'calendarEvent',
+              );
+
+            const associationRepository =
+              transactionScope.getRepositoryWithoutPermissionChecks<CalendarChannelEventAssociationWorkspaceEntity>(
+                'calendarChannelEventAssociation',
+              );
+
+            if (saveOperations.calendarEventsToInsert.length > 0) {
+              await calendarEventRepository.insert(
+                saveOperations.calendarEventsToInsert,
+              );
+            }
+
+            if (saveOperations.calendarEventsToUpdate.length > 0) {
+              await calendarEventRepository.updateMany(
+                saveOperations.calendarEventsToUpdate,
+              );
+            }
+
+            if (saveOperations.associationsToInsert.length > 0) {
+              await associationRepository.insert(
+                saveOperations.associationsToInsert,
+              );
+            }
+
+            if (saveOperations.associationsToUpdate.length > 0) {
+              await associationRepository.updateMany(
+                saveOperations.associationsToUpdate,
+              );
+            }
+
+            await this.calendarEventParticipantService.writeCalendarEventParticipants(
+              {
+                operations: participantOperations,
+                transactionScope,
+              },
+            );
           },
-        },
-      });
+        );
 
-    const calendarChannelEventAssociationsToSave = calendarEventsWithIds
-      .filter(
-        (calendarEvent) =>
-          !existingCalendarChannelEventAssociations.some(
-            (association) => association.eventExternalId === calendarEvent.id,
+        return {
+          savedParticipantIds: participantOperations.participantsToInsert.map(
+            (participant) => participant.id,
           ),
-      )
-      .map((calendarEvent) => ({
-        calendarEventId: calendarEvent.id,
-        eventExternalId: calendarEvent.externalId,
-        calendarChannelId: calendarChannel.id,
-        recurringEventExternalId: calendarEvent.recurringEventExternalId,
-      }));
-
-    const participantsToSave = eventsToSave.flatMap(
-      (event) => event.participants,
+          participantsOfLinkedEvents,
+          calendarEventIds: [
+            ...saveOperations.associationsToInsert.map(
+              ({ calendarEventId }) => calendarEventId,
+            ),
+            ...existingCalendarEventIds,
+          ],
+        };
+      },
+      authContext,
+      { lite: true },
     );
 
-    const participantsToUpdate = eventsToUpdate.flatMap(
-      (event) => event.participants,
-    );
-
-    const workspaceDataSource = await this.twentyORMManager.getDatasource();
-
-    await workspaceDataSource?.transaction(
-      async (transactionManager: WorkspaceEntityManager) => {
-        await calendarEventRepository.save(
-          eventsToSave.map(
-            (calendarEvent) =>
-              ({
-                id: calendarEvent.id,
-                iCalUID: calendarEvent.iCalUID,
-                title: calendarEvent.title,
-                description: calendarEvent.description,
-                startsAt: calendarEvent.startsAt,
-                endsAt: calendarEvent.endsAt,
-                location: calendarEvent.location,
-                isFullDay: calendarEvent.isFullDay,
-                isCanceled: calendarEvent.isCanceled,
-                conferenceSolution: calendarEvent.conferenceSolution,
-                conferenceLink: {
-                  primaryLinkLabel: calendarEvent.conferenceLinkLabel,
-                  primaryLinkUrl: calendarEvent.conferenceLinkUrl,
-                },
-                externalCreatedAt: calendarEvent.externalCreatedAt,
-                externalUpdatedAt: calendarEvent.externalUpdatedAt,
-              }) satisfies DeepPartial<CalendarEventWorkspaceEntity>,
-          ),
-          {},
-          transactionManager,
-        );
-
-        await calendarEventRepository.save(
-          eventsToUpdate.map(
-            (calendarEvent) =>
-              ({
-                id: calendarEvent.id,
-                iCalUID: calendarEvent.iCalUID,
-                title: calendarEvent.title,
-                description: calendarEvent.description,
-                startsAt: calendarEvent.startsAt,
-                endsAt: calendarEvent.endsAt,
-                location: calendarEvent.location,
-                isFullDay: calendarEvent.isFullDay,
-                isCanceled: calendarEvent.isCanceled,
-                conferenceSolution: calendarEvent.conferenceSolution,
-                conferenceLink: {
-                  primaryLinkLabel: calendarEvent.conferenceLinkLabel,
-                  primaryLinkUrl: calendarEvent.conferenceLinkUrl,
-                },
-                externalCreatedAt: calendarEvent.externalCreatedAt,
-                externalUpdatedAt: calendarEvent.externalUpdatedAt,
-              }) satisfies DeepPartial<CalendarEventWorkspaceEntity>,
-          ),
-          {},
-          transactionManager,
-        );
-
-        await calendarChannelEventAssociationRepository.save(
-          calendarChannelEventAssociationsToSave,
-          {},
-          transactionManager,
-        );
-
-        await this.calendarEventParticipantService.upsertAndDeleteCalendarEventParticipants(
-          participantsToSave,
-          participantsToUpdate,
-          transactionManager,
-        );
+    await this.calendarEventParticipantService.matchParticipantsAndEnqueueContactCreationJob(
+      {
+        savedParticipantIds,
+        participantsOfLinkedEvents,
+        resourceHandles: fetchedCalendarEvents.flatMap(
+          (event) => event.resourceHandles,
+        ),
+        calendarEventIds,
+        calendarChannel,
+        connectedAccount,
+        workspaceId,
       },
     );
 
-    if (calendarChannel.isContactAutoCreationEnabled) {
-      await this.messageQueueService.add<CreateCompanyAndContactJobData>(
-        CreateCompanyAndContactJob.name,
-        {
-          workspaceId,
-          connectedAccount,
-          contactsToCreate: participantsToSave,
-          source: FieldActorSource.CALENDAR,
-        },
-      );
+    return { calendarEventIds };
+  }
+
+  private async findLinkCandidateAssociations({
+    calendarChannelEventAssociationRepository,
+    provider,
+    calendarChannelId,
+    fetchedCalendarEvents,
+  }: {
+    calendarChannelEventAssociationRepository: WorkspaceRepository<CalendarChannelEventAssociationWorkspaceEntity>;
+    provider: ConnectedAccountProvider;
+    calendarChannelId: string;
+    fetchedCalendarEvents: FetchedCalendarEvent[];
+  }): Promise<CalendarChannelEventAssociationWorkspaceEntity[]> {
+    if (fetchedCalendarEvents.length === 0) {
+      return [];
+    }
+
+    switch (provider) {
+      case ConnectedAccountProvider.GOOGLE:
+        return calendarChannelEventAssociationRepository.find({
+          where: {
+            eventExternalId: Any(fetchedCalendarEvents.map(({ id }) => id)),
+            calendarChannelId: Not(calendarChannelId),
+          },
+        });
+      case ConnectedAccountProvider.MICROSOFT: {
+        const iCalUids = fetchedCalendarEvents
+          .map(({ iCalUid }) => iCalUid)
+          .filter(isNonEmptyString);
+
+        return iCalUids.length > 0
+          ? calendarChannelEventAssociationRepository.find({
+              where: {
+                calendarEvent: { iCalUid: Any(iCalUids) },
+                calendarChannelId: Not(calendarChannelId),
+              },
+            })
+          : [];
+      }
+      case ConnectedAccountProvider.IMAP_SMTP_CALDAV:
+      case ConnectedAccountProvider.OIDC:
+      case ConnectedAccountProvider.SAML:
+      case ConnectedAccountProvider.EMAIL_GROUP:
+      case ConnectedAccountProvider.APP:
+        return [];
+      default:
+        return assertUnreachable(provider);
     }
   }
 }

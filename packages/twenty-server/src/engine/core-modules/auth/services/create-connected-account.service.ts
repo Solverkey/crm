@@ -1,35 +1,36 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { ConnectedAccountProvider } from 'twenty-shared/types';
-import { Repository } from 'typeorm';
+import { type ConnectedAccountProvider } from 'twenty-shared/types';
+import { EntityManager, Repository } from 'typeorm';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { WorkspaceEntityManager } from 'src/engine/twenty-orm/entity-manager/workspace-entity-manager';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { PlaintextString } from 'src/engine/core-modules/secret-encryption/branded-strings';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { ConnectedAccountTokenEncryptionService } from 'src/engine/metadata-modules/connected-account/services/connected-account-token-encryption.service';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { type WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 
 export type CreateConnectedAccountInput = {
   workspaceId: string;
   connectedAccountId: string;
   handle: string;
   provider: ConnectedAccountProvider;
-  accessToken: string;
-  refreshToken: string;
+  accessToken: PlaintextString;
+  refreshToken: PlaintextString;
   accountOwnerId: string;
   scopes: string[];
-  manager: WorkspaceEntityManager;
+  transactionManager: EntityManager;
 };
 
 @Injectable()
 export class CreateConnectedAccountService {
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    private readonly connectedAccountTokenEncryptionService: ConnectedAccountTokenEncryptionService,
+    @InjectRepository(UserWorkspaceEntity)
+    private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
   ) {}
 
   async createConnectedAccount(
@@ -44,47 +45,60 @@ export class CreateConnectedAccountService {
       refreshToken,
       accountOwnerId,
       scopes,
-      manager,
     } = input;
 
-    const connectedAccountRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<ConnectedAccountWorkspaceEntity>(
-        workspaceId,
-        'connectedAccount',
-      );
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    const newConnectedAccount = await connectedAccountRepository.save(
-      {
-        id: connectedAccountId,
-        handle,
-        provider,
-        accessToken,
-        refreshToken,
-        accountOwnerId,
-        scopes,
-      },
-      {},
-      manager,
-    );
+    await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepo =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
 
-    const connectedAccountMetadata =
-      await this.objectMetadataRepository.findOneOrFail({
-        where: { nameSingular: 'connectedAccount', workspaceId },
+      const member = await workspaceMemberRepo.findOne({
+        where: { id: accountOwnerId },
       });
 
-    this.workspaceEventEmitter.emitDatabaseBatchEvent({
-      objectMetadataNameSingular: 'connectedAccount',
-      action: DatabaseEventAction.CREATED,
-      events: [
-        {
-          recordId: newConnectedAccount.id,
-          objectMetadata: connectedAccountMetadata,
-          properties: {
-            after: newConnectedAccount,
-          },
-        },
-      ],
-      workspaceId,
-    });
+      if (!member) {
+        throw new Error(
+          `Workspace member not found for accountOwnerId ${accountOwnerId}`,
+        );
+      }
+
+      const userWorkspace = await this.userWorkspaceRepository.findOne({
+        where: { userId: member.userId, workspaceId },
+      });
+
+      if (!userWorkspace) {
+        throw new Error(
+          `User workspace not found for user ${member.userId} in workspace ${workspaceId}`,
+        );
+      }
+
+      const userWorkspaceId = userWorkspace.id;
+
+      // Boundary: tokens entering here were just issued by the external
+      // OAuth provider (Google / Microsoft / app), so we brand them as
+      // plaintext before handing them to the encryption service.
+      const { encryptedAccessToken, encryptedRefreshToken } =
+        this.connectedAccountTokenEncryptionService.encryptTokenPair({
+          accessToken,
+          refreshToken,
+          workspaceId,
+        });
+
+      await input.transactionManager
+        .getRepository(ConnectedAccountEntity)
+        .save({
+          id: connectedAccountId,
+          handle,
+          provider,
+          accessToken: encryptedAccessToken,
+          refreshToken: encryptedRefreshToken,
+          userWorkspaceId,
+          scopes,
+          workspaceId,
+        } as ConnectedAccountEntity);
+    }, authContext);
   }
 }

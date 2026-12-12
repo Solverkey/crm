@@ -1,5 +1,5 @@
-import { gql } from 'apollo-server-core';
-import { ConfigVariableValue } from 'twenty-shared/src/types/ConfigVariableValue';
+import { gql } from 'graphql-tag';
+import { type ConfigVariableValue } from 'twenty-shared/types';
 
 export type UpdateConfigVariableFactoryInput = {
   key: string;

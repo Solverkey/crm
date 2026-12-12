@@ -1,30 +1,36 @@
-import styled from '@emotion/styled';
-
+import { styled } from '@linaria/react';
 import { useSpreadsheetImportInitialStep } from '@/spreadsheet-import/hooks/useSpreadsheetImportInitialStep';
 import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
 
 import { StepBar } from '@/ui/navigation/step-bar/components/StepBar';
 import { useStepBar } from '@/ui/navigation/step-bar/hooks/useStepBar';
 
-import { Modal } from '@/ui/layout/modal/components/Modal';
+import { spreadsheetImportDialogState } from '@/spreadsheet-import/states/spreadsheetImportDialogState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useLingui } from '@lingui/react/macro';
-import { MOBILE_VIEWPORT } from 'twenty-ui/theme';
+import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 import { SpreadsheetImportStepper } from './SpreadsheetImportStepper';
 
-const StyledHeader = styled(Modal.Header)`
-  background-color: ${({ theme }) => theme.background.secondary};
-  border-bottom: 1px solid ${({ theme }) => theme.border.color.medium};
-  padding: 0px ${({ theme }) => theme.spacing(30)};
-  height: 60px;
+const StyledImportHeader = styled.div`
+  align-items: center;
+  background: ${themeCssVariables.background.secondary};
+  border-bottom: 1px solid ${themeCssVariables.border.color.medium};
+  display: flex;
   flex-shrink: 0;
+  height: 60px;
+  padding: 0 ${themeCssVariables.spacing[30]};
+
   @media (max-width: ${MOBILE_VIEWPORT}px) {
-    padding-left: ${({ theme }) => theme.spacing(4)};
-    padding-right: ${({ theme }) => theme.spacing(4)};
+    padding-inline: ${themeCssVariables.spacing[4]};
   }
 `;
 
 export const SpreadsheetImportStepperContainer = () => {
   const { t } = useLingui();
+
+  const spreadsheetImportDialog = useAtomStateValue(
+    spreadsheetImportDialogState,
+  );
 
   const stepTitles = {
     uploadStep: t`Upload File`,
@@ -44,17 +50,19 @@ export const SpreadsheetImportStepperContainer = () => {
 
   return (
     <>
-      <StyledHeader>
-        <StepBar activeStep={activeStep}>
-          {steps.map((key) => (
-            <StepBar.Step
-              activeStep={activeStep}
-              label={stepTitles[key]}
-              key={key}
-            />
-          ))}
-        </StepBar>
-      </StyledHeader>
+      <StyledImportHeader>
+        {spreadsheetImportDialog.isStepBarVisible && (
+          <StepBar activeStep={activeStep}>
+            {steps.map((key) => (
+              <StepBar.Step
+                activeStep={activeStep}
+                label={stepTitles[key]}
+                key={key}
+              />
+            ))}
+          </StepBar>
+        )}
+      </StyledImportHeader>
       <SpreadsheetImportStepper nextStep={nextStep} prevStep={prevStep} />
     </>
   );

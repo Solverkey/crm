@@ -1,8 +1,8 @@
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { createAtomComponentState } from '@/ui/utilities/state/jotai/utils/createAtomComponentState';
 import { WorkflowVisualizerComponentInstanceContext } from '@/workflow/workflow-diagram/states/contexts/WorkflowVisualizerComponentInstanceContext';
 
 export const workflowRunDiagramAutomaticallyOpenedStepsComponentState =
-  createComponentStateV2<string[]>({
+  createAtomComponentState<{ stepId: string; isInSidePanel: boolean }[]>({
     key: 'workflowRunDiagramAutomaticallyOpenedStepsComponentState',
     defaultValue: [],
     componentInstanceContext: WorkflowVisualizerComponentInstanceContext,

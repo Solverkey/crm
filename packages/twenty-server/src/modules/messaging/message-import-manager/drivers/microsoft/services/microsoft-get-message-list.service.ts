@@ -1,216 +1,172 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import {
-  PageCollection,
+  type BatchRequestData,
+  type Client,
   PageIterator,
-  PageIteratorCallback,
+  type PageCollection,
+  type PageIteratorCallback,
 } from '@microsoft/microsoft-graph-client';
-import { v4 } from 'uuid';
+import { isNonEmptyString } from '@sniptt/guards';
 
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
-import { MessageChannelWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-channel.workspace-entity';
-import { MessageFolderWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-folder.workspace-entity';
+import { MessageFolderImportPolicy } from 'twenty-shared/types';
+import { MicrosoftOAuth2ClientProvider } from 'src/modules/connected-account/oauth2-client-manager/drivers/microsoft/microsoft-oauth2-client.provider';
+import { type MessageFolderEntity } from 'src/engine/metadata-modules/message-folder/entities/message-folder.entity';
+import { MicrosoftMessageListFetchErrorHandler } from 'src/modules/messaging/message-import-manager/drivers/microsoft/services/microsoft-message-list-fetch-error-handler.service';
+import { type MicrosoftGraphBatchResponse } from 'src/modules/messaging/message-import-manager/drivers/microsoft/types/microsoft-graph-batch-response.type';
+import { type MicrosoftGraphDeltaListResponseBody } from 'src/modules/messaging/message-import-manager/drivers/microsoft/types/microsoft-graph-delta-list-response-body.type';
+import { toRelativeGraphUrl } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/to-relative-graph-url.util';
+import { getLongestMicrosoftBatchRetryAfter } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/get-longest-microsoft-batch-retry-after.util';
+import { type GetMessageListsArgs } from 'src/modules/messaging/message-import-manager/types/get-message-lists-args.type';
 import {
-  MessageImportDriverException,
-  MessageImportDriverExceptionCode,
-} from 'src/modules/messaging/message-import-manager/drivers/exceptions/message-import-driver.exception';
-import { MicrosoftClientProvider } from 'src/modules/messaging/message-import-manager/drivers/microsoft/providers/microsoft-client.provider';
-import { MicrosoftHandleErrorService } from 'src/modules/messaging/message-import-manager/drivers/microsoft/services/microsoft-handle-error.service';
-import { MessageFolderName } from 'src/modules/messaging/message-import-manager/drivers/microsoft/types/folders';
-import {
-  GetFullMessageListForFoldersResponse,
-  GetFullMessageListResponse,
-  GetPartialMessageListForFoldersResponse,
-  GetPartialMessageListResponse,
-} from 'src/modules/messaging/message-import-manager/services/messaging-get-message-list.service';
+  type GetMessageListsResponse,
+  type GetOneMessageListResponse,
+} from 'src/modules/messaging/message-import-manager/types/get-message-lists-response.type';
+import { isDefined } from 'twenty-shared/utils';
+
 // Microsoft API limit is 999 messages per request on this endpoint
 const MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT = 999;
+const MESSAGE_LIST_PREFER_HEADER = `odata.maxpagesize=${MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT}, IdType="ImmutableId"`;
+const MICROSOFT_GRAPH_BATCH_LIMIT = 20;
+
+type FolderToProcess = Pick<
+  MessageFolderEntity,
+  'id' | 'name' | 'syncCursor' | 'externalId'
+>;
 
 @Injectable()
 export class MicrosoftGetMessageListService {
+  private readonly logger = new Logger(MicrosoftGetMessageListService.name);
   constructor(
-    private readonly microsoftClientProvider: MicrosoftClientProvider,
-    private readonly microsoftHandleErrorService: MicrosoftHandleErrorService,
-    private readonly twentyORMManager: TwentyORMManager,
+    private readonly microsoftOAuth2ClientProvider: MicrosoftOAuth2ClientProvider,
+    private readonly microsoftMessageListFetchErrorHandler: MicrosoftMessageListFetchErrorHandler,
   ) {}
 
-  public async getFullMessageListForFolders(
-    connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'refreshToken' | 'id'
-    >,
-    folders: Pick<MessageFolderWorkspaceEntity, 'id' | 'name'>[],
-  ): Promise<GetFullMessageListForFoldersResponse[]> {
-    const result: GetFullMessageListForFoldersResponse[] = [];
+  public async getMessageLists({
+    messageChannel,
+    connectedAccount,
+    messageFolders,
+  }: GetMessageListsArgs): Promise<GetMessageListsResponse> {
+    const foldersToProcess =
+      messageChannel.messageFolderImportPolicy ===
+      MessageFolderImportPolicy.SELECTED_FOLDERS
+        ? messageFolders.filter((folder) => folder.isSynced)
+        : messageFolders;
 
-    for (const folder of folders) {
-      const response = await this.getFullMessageList(
-        connectedAccount,
-        folder.name as MessageFolderName,
+    if (foldersToProcess.length === 0) {
+      this.logger.warn(
+        `Connected account ${connectedAccount.id}: Message Channel: ${messageChannel.id}: No folders to process`,
       );
 
-      result.push({
-        ...response,
-        folderId: folder.id,
-      });
+      return [];
     }
 
-    return result;
+    const microsoftClient = await this.microsoftOAuth2ClientProvider.getClient(
+      connectedAccount.id,
+    );
+
+    const results: GetMessageListsResponse = [];
+
+    for (
+      let batchStart = 0;
+      batchStart < foldersToProcess.length;
+      batchStart += MICROSOFT_GRAPH_BATCH_LIMIT
+    ) {
+      const foldersBatch = foldersToProcess.slice(
+        batchStart,
+        batchStart + MICROSOFT_GRAPH_BATCH_LIMIT,
+      );
+
+      const batchResults = await this.getMessageListBatch(
+        microsoftClient,
+        foldersBatch,
+      );
+
+      results.push(...batchResults);
+    }
+
+    return results;
   }
 
-  public async getFullMessageList(
-    connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'refreshToken' | 'id'
-    >,
-    folderName: MessageFolderName,
-  ): Promise<GetFullMessageListResponse> {
-    const messageExternalIds: string[] = [];
+  private async getMessageListBatch(
+    microsoftClient: Client,
+    foldersBatch: FolderToProcess[],
+  ): Promise<GetOneMessageListResponse[]> {
+    const folderByRequestId = new Map<string, FolderToProcess>();
 
-    const microsoftClient =
-      await this.microsoftClientProvider.getMicrosoftClient(connectedAccount);
+    const requests: BatchRequestData[] = foldersBatch.map((folder, index) => {
+      const requestId = (index + 1).toString();
 
-    const response: PageCollection = await microsoftClient
-      .api(`/me/mailfolders/${folderName}/messages/delta?$select=id`)
-      .version('beta')
-      .headers({
-        Prefer: `odata.maxpagesize=${MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT}, IdType="ImmutableId"`,
-      })
-      .get()
-      .catch((error) => {
-        this.microsoftHandleErrorService.handleMicrosoftGetMessageListError(
-          error,
-        );
-      });
+      folderByRequestId.set(requestId, folder);
 
-    const callback: PageIteratorCallback = (data) => {
-      messageExternalIds.push(data.id);
-
-      return true;
-    };
-
-    const pageIterator = new PageIterator(microsoftClient, response, callback, {
-      headers: {
-        Prefer: `odata.maxpagesize=${MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT}, IdType="ImmutableId"`,
-      },
+      return {
+        id: requestId,
+        method: 'GET',
+        url: this.buildInitialDeltaUrl(folder),
+        headers: { Prefer: MESSAGE_LIST_PREFER_HEADER },
+      };
     });
 
-    await pageIterator.iterate().catch((error) => {
-      this.microsoftHandleErrorService.handleMicrosoftGetMessageListError(
-        error,
-      );
-    });
-
-    return {
-      messageExternalIds: messageExternalIds,
-      nextSyncCursor: pageIterator.getDeltaLink() || '',
-    };
-  }
-
-  public async getPartialMessageListForFolders(
-    connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'provider' | 'refreshToken' | 'id'
-    >,
-    messageChannel: MessageChannelWorkspaceEntity,
-  ): Promise<GetPartialMessageListForFoldersResponse[]> {
-    const result: GetPartialMessageListForFoldersResponse[] = [];
-
-    if (messageChannel.messageFolders.length === 0) {
-      // permanent solution:
-      // throw new MessageImportDriverException(
-      //   `Message channel ${messageChannel.id} has no message folders`,
-      //   MessageImportDriverExceptionCode.NOT_FOUND,
-      // );
-
-      // temporary solution: TODO: remove this once we have a permanent solution
-      // if no folders exist, most probably a first time sync for microsoft
-      // so we create the folders INBOX and SENTITEMS
-      // and fill the INBOX with the previous sync cursor
-      // and for sentitms, we do the full message list fetch
-      // console.warn(
-      //   `Message channel ${messageChannel.id} has no message folders, most probably a first time`,
-      // );
-
-      const messageFolderRepository =
-        await this.twentyORMManager.getRepository<MessageFolderWorkspaceEntity>(
-          'messageFolder',
+    const batchResponse: MicrosoftGraphBatchResponse<MicrosoftGraphDeltaListResponseBody> =
+      await microsoftClient
+        .api('/$batch')
+        .version('beta')
+        .post({ requests })
+        .catch((error: unknown) =>
+          this.microsoftMessageListFetchErrorHandler.handleError(error),
         );
 
-      const newFolder = await messageFolderRepository.save({
-        id: v4(),
-        messageChannelId: messageChannel.id,
-        name: MessageFolderName.INBOX,
-        syncCursor: messageChannel.syncCursor,
-      });
+    const results: GetOneMessageListResponse[] = [];
+    const retryAfter = getLongestMicrosoftBatchRetryAfter(
+      batchResponse.responses,
+    );
 
-      const response = await this.getPartialMessageList(
-        connectedAccount,
-        messageChannel.syncCursor,
+    for (const response of batchResponse.responses) {
+      const folder = folderByRequestId.get(response.id);
+
+      if (!isDefined(folder)) {
+        throw new Error(
+          `Microsoft batch response references unknown request id ${response.id}`,
+        );
+      }
+
+      if (response.status !== 200) {
+        this.microsoftMessageListFetchErrorHandler.handleError({
+          statusCode: response.status,
+          message: response.body?.error?.message,
+          code: response.body?.error?.code,
+          retryAfter,
+        });
+      }
+
+      results.push(
+        await this.iterateFolderPages(microsoftClient, folder, response.body),
       );
-
-      result.push({
-        ...response,
-        folderId: newFolder.id,
-      });
-
-      // we are ok with not synchronizing the legacy connected microsoft accounts.
-      // so we return an empty array.
-      return result;
     }
 
-    for (const folder of messageChannel.messageFolders) {
-      const response = await this.getPartialMessageList(
-        connectedAccount,
-        folder.syncCursor,
-      );
-
-      result.push({
-        ...response,
-        folderId: folder.id,
-      });
-    }
-
-    return result;
+    return results;
   }
 
-  public async getPartialMessageList(
-    connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'provider' | 'refreshToken' | 'id'
-    >,
-    syncCursor: string,
-  ): Promise<GetPartialMessageListResponse> {
-    // important: otherwise tries to get the full message list
-    if (!syncCursor) {
-      throw new MessageImportDriverException(
-        'Missing SyncCursor',
-        MessageImportDriverExceptionCode.SYNC_CURSOR_ERROR,
-      );
+  private buildInitialDeltaUrl(folder: FolderToProcess): string {
+    if (isNonEmptyString(folder.syncCursor)) {
+      return toRelativeGraphUrl(folder.syncCursor);
     }
 
+    const folderId = folder.externalId || folder.name;
+
+    return `/me/mailfolders/${folderId}/messages/delta?$select=id`;
+  }
+
+  private async iterateFolderPages(
+    microsoftClient: Client,
+    folder: FolderToProcess,
+    firstPage?: MicrosoftGraphDeltaListResponseBody,
+  ): Promise<GetOneMessageListResponse> {
     const messageExternalIds: string[] = [];
     const messageExternalIdsToDelete: string[] = [];
 
-    const microsoftClient =
-      await this.microsoftClientProvider.getMicrosoftClient(connectedAccount);
-
-    const response: PageCollection = await microsoftClient
-      .api(syncCursor)
-      .version('beta')
-      .headers({
-        Prefer: `odata.maxpagesize=${MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT}, IdType="ImmutableId"`,
-      })
-      .get()
-      .catch((error) => {
-        this.microsoftHandleErrorService.handleMicrosoftGetMessageListError(
-          error,
-        );
-      });
-
-    const callback: PageIteratorCallback = (data) => {
-      if (data['@removed']) {
+    const callback: PageIteratorCallback = (data: { id: string }) => {
+      if ('@removed' in data) {
         messageExternalIdsToDelete.push(data.id);
       } else {
         messageExternalIds.push(data.id);
@@ -219,23 +175,29 @@ export class MicrosoftGetMessageListService {
       return true;
     };
 
-    const pageIterator = new PageIterator(microsoftClient, response, callback, {
-      headers: {
-        Prefer: `odata.maxpagesize=${MESSAGING_MICROSOFT_USERS_MESSAGES_LIST_MAX_RESULT}, IdType="ImmutableId"`,
-      },
-    });
+    const pageCollection: PageCollection = {
+      value: firstPage?.value ?? [],
+      '@odata.nextLink': firstPage?.['@odata.nextLink'],
+      '@odata.deltaLink': firstPage?.['@odata.deltaLink'],
+    };
 
-    await pageIterator.iterate().catch((error) => {
-      this.microsoftHandleErrorService.handleMicrosoftGetMessageListError(
-        error,
-      );
+    const pageIterator = new PageIterator(
+      microsoftClient,
+      pageCollection,
+      callback,
+      { headers: { Prefer: MESSAGE_LIST_PREFER_HEADER } },
+    );
+
+    await pageIterator.iterate().catch((error: unknown) => {
+      this.microsoftMessageListFetchErrorHandler.handleError(error);
     });
 
     return {
       messageExternalIds,
       messageExternalIdsToDelete,
-      previousSyncCursor: syncCursor,
+      previousSyncCursor: folder.syncCursor,
       nextSyncCursor: pageIterator.getDeltaLink() || '',
+      folderId: folder.id,
     };
   }
 }

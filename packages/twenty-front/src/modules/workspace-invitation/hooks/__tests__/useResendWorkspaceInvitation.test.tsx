@@ -1,19 +1,18 @@
-import { renderHook } from '@testing-library/react';
-import { ReactNode } from 'react';
-import { RecoilRoot } from 'recoil';
 import { useResendWorkspaceInvitation } from '@/workspace-invitation/hooks/useResendWorkspaceInvitation';
+import { renderHook } from '@testing-library/react';
+import { GetWorkspaceInvitationsDocument } from '~/generated-metadata/graphql';
+import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 
-const mutationResendWorspaceInvitationCallSpy = jest.fn();
+const mutationCallSpy = jest.fn();
 
-jest.mock('~/generated/graphql', () => ({
-  useResendWorkspaceInvitationMutation: () => [
-    mutationResendWorspaceInvitationCallSpy,
-  ],
+jest.mock('@apollo/client/react', () => ({
+  ...jest.requireActual('@apollo/client/react'),
+  useMutation: () => [mutationCallSpy],
 }));
 
-const Wrapper = ({ children }: { children: ReactNode }) => (
-  <RecoilRoot>{children}</RecoilRoot>
-);
+const Wrapper = getJestMetadataAndApolloMocksWrapper({
+  apolloMocks: [],
+});
 
 describe('useResendWorkspaceInvitation', () => {
   afterEach(() => {
@@ -30,8 +29,9 @@ describe('useResendWorkspaceInvitation', () => {
       { wrapper: Wrapper },
     );
 
-    expect(mutationResendWorspaceInvitationCallSpy).toHaveBeenCalledWith({
-      onCompleted: expect.any(Function),
+    expect(mutationCallSpy).toHaveBeenCalledWith({
+      onError: expect.any(Function),
+      refetchQueries: [GetWorkspaceInvitationsDocument],
       variables: params,
     });
   });

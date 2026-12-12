@@ -19,7 +19,7 @@ export class FileWorkspaceFolderDeletionJob {
       await this.fileService.deleteWorkspaceFolder(workspaceId);
     } catch (error) {
       throw new Error(
-        `[${FileWorkspaceFolderDeletionJob.name}] Cannot delete workspace folder - ${workspaceId}`,
+        `[${FileWorkspaceFolderDeletionJob.name}] Cannot delete workspace folder - ${workspaceId} - ${error?.message || error}`,
       );
     }
   }

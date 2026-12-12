@@ -4,10 +4,9 @@ export type RecordTableRowContextValue = {
   pathToShowPage: string;
   objectNameSingular: string;
   recordId: string;
-  rowIndex: number;
   isSelected: boolean;
-  inView: boolean;
-  isReadOnly?: boolean;
+  isRecordReadOnly?: boolean;
+  restrictedFieldNames: string[];
 };
 
 export const [RecordTableRowContextProvider, useRecordTableRowContextOrThrow] =

@@ -1,27 +1,29 @@
 import { ReactFlowProvider } from '@xyflow/react';
 
 import { SettingsDataModelOverview } from '@/settings/data-model/graph-overview/components/SettingsDataModelOverview';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath } from 'twenty-shared/utils';
+import { useLingui } from '@lingui/react/macro';
 
 export const SettingsObjectOverview = () => {
+  const { t } = useLingui();
   return (
-    <SubMenuTopBarContainer
+    <SettingsPageLayout
       links={[
         {
-          children: 'Workspace',
-          href: getSettingsPath(SettingsPath.Workspace),
+          children: t`Workspace`,
+          href: getSettingsPath(SettingsPath.General),
         },
-        { children: 'Objects', href: '/settings/objects' },
+        { children: t`Objects`, href: getSettingsPath(SettingsPath.Objects) },
         {
-          children: 'Overview',
+          children: t`Overview`,
         },
       ]}
     >
       <ReactFlowProvider>
         <SettingsDataModelOverview />
       </ReactFlowProvider>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

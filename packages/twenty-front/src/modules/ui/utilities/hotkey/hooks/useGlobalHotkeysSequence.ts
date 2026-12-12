@@ -1,25 +1,24 @@
-import { Options, useHotkeys } from 'react-hotkeys-hook';
-import { Keys } from 'react-hotkeys-hook/dist/types';
-import { useRecoilState } from 'recoil';
+import { type Options, useHotkeys } from 'react-hotkeys-hook';
+import { type Keys } from 'react-hotkeys-hook/dist/types';
 
-import { pendingHotkeyState } from '../states/internal/pendingHotkeysState';
+import { pendingHotkeyState } from '@/ui/utilities/hotkey/states/internal/pendingHotkeysState';
 
 import { useGlobalHotkeysCallback } from '@/ui/utilities/hotkey/hooks/useGlobalHotkeysCallback';
+import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useGlobalHotkeysSequence = (
   firstKey: Keys,
   secondKey: Keys,
   sequenceCallback: () => void,
-  scope: string,
   options: Options = {
     enableOnContentEditable: true,
     enableOnFormTags: true,
     preventDefault: true,
   },
-  deps: any[] = [],
+  deps: unknown[] = [],
 ) => {
-  const [pendingHotkey, setPendingHotkey] = useRecoilState(pendingHotkeyState);
+  const [pendingHotkey, setPendingHotkey] = useAtomState(pendingHotkeyState);
 
   const callGlobalHotkeysCallback = useGlobalHotkeysCallback();
 
@@ -33,15 +32,14 @@ export const useGlobalHotkeysSequence = (
         callback: () => {
           setPendingHotkey(firstKey);
         },
-        scope,
-        preventDefault: !!options.preventDefault,
+        preventDefault: Boolean(options.preventDefault),
       });
     },
     {
       enableOnContentEditable: options.enableOnContentEditable,
       enableOnFormTags: options.enableOnFormTags,
     },
-    [setPendingHotkey, scope],
+    [setPendingHotkey],
   );
 
   useHotkeys(
@@ -66,7 +64,6 @@ export const useGlobalHotkeysSequence = (
 
           sequenceCallback();
         },
-        scope,
         preventDefault: false,
       });
     },
@@ -74,6 +71,6 @@ export const useGlobalHotkeysSequence = (
       enableOnContentEditable: options.enableOnContentEditable,
       enableOnFormTags: options.enableOnFormTags,
     },
-    [pendingHotkey, setPendingHotkey, scope, ...deps],
+    [pendingHotkey, setPendingHotkey, ...deps],
   );
 };

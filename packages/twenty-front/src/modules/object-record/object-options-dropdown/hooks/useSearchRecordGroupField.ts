@@ -1,29 +1,32 @@
 import { objectOptionsDropdownSearchInputComponentState } from '@/object-record/object-options-dropdown/states/objectOptionsDropdownSearchInputComponentState';
+import { canGroupRecordsByFieldMetadataItem } from '@/object-record/record-group/utils/canGroupRecordsByFieldMetadataItem';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { useMemo } from 'react';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 export const useSearchRecordGroupField = () => {
   const { objectMetadataItem } = useRecordIndexContextOrThrow();
 
-  const [recordGroupFieldSearchInput, setRecordGroupFieldSearchInput] =
-    useRecoilComponentStateV2(objectOptionsDropdownSearchInputComponentState);
+  const [
+    objectOptionsDropdownSearchInput,
+    setObjectOptionsDropdownSearchInput,
+  ] = useAtomComponentState(objectOptionsDropdownSearchInputComponentState);
 
   const filteredRecordGroupFieldMetadataItems = useMemo(() => {
     const searchInputLowerCase =
-      recordGroupFieldSearchInput.toLocaleLowerCase();
+      objectOptionsDropdownSearchInput.toLocaleLowerCase();
 
-    return objectMetadataItem.fields.filter(
+    return objectMetadataItem.readableFields.filter(
       (field) =>
-        field.type === FieldMetadataType.SELECT &&
+        canGroupRecordsByFieldMetadataItem(field) &&
+        field.isActive &&
         field.label.toLocaleLowerCase().includes(searchInputLowerCase),
     );
-  }, [objectMetadataItem.fields, recordGroupFieldSearchInput]);
+  }, [objectMetadataItem.readableFields, objectOptionsDropdownSearchInput]);
 
   return {
-    recordGroupFieldSearchInput,
-    setRecordGroupFieldSearchInput,
+    recordGroupFieldSearchInput: objectOptionsDropdownSearchInput,
+    setRecordGroupFieldSearchInput: setObjectOptionsDropdownSearchInput,
     filteredRecordGroupFieldMetadataItems,
   };
 };

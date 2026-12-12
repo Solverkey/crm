@@ -1,225 +1,311 @@
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
-import { useLazyFindManyRecords } from '@/object-record/hooks/useLazyFindManyRecords';
 import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
+import { anyFieldFilterValueComponentState } from '@/object-record/record-filter/states/anyFieldFilterValueComponentState';
 import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
-import { prefetchViewFromViewIdFamilySelector } from '@/prefetch/states/selector/prefetchViewFromViewIdFamilySelector';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { usePersistViewFieldRecords } from '@/views/hooks/internal/usePersistViewFieldRecords';
-import { usePersistViewFilterGroupRecords } from '@/views/hooks/internal/usePersistViewFilterGroupRecords';
-import { usePersistViewFilterRecords } from '@/views/hooks/internal/usePersistViewFilterRecords';
-import { usePersistViewGroupRecords } from '@/views/hooks/internal/usePersistViewGroupRecords';
-import { usePersistViewSortRecords } from '@/views/hooks/internal/usePersistViewSortRecords';
-import { isPersistingViewFieldsState } from '@/views/states/isPersistingViewFieldsState';
-import { GraphQLView } from '@/views/types/GraphQLView';
-import { View } from '@/views/types/View';
-import { ViewGroup } from '@/views/types/ViewGroup';
-import { ViewSort } from '@/views/types/ViewSort';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { usePerformViewApiPersist } from '@/views/hooks/internal/usePerformViewApiPersist';
+import { usePerformViewFieldApiPersist } from '@/views/hooks/internal/usePerformViewFieldApiPersist';
+import { usePerformViewFilterApiPersist } from '@/views/hooks/internal/usePerformViewFilterApiPersist';
+import { usePerformViewFilterGroupApiPersist } from '@/views/hooks/internal/usePerformViewFilterGroupApiPersist';
+import { usePerformViewSortApiPersist } from '@/views/hooks/internal/usePerformViewSortApiPersist';
+import { viewFromViewIdFamilySelector } from '@/views/states/selectors/viewFromViewIdFamilySelector';
+import { type GraphQLView } from '@/views/types/GraphQLView';
 import { ViewType } from '@/views/types/ViewType';
+import { isRecordFieldSupportedByViewType } from '@/object-record/record-field/utils/isRecordFieldSupportedByViewType';
 import { duplicateViewFiltersAndViewFilterGroups } from '@/views/utils/duplicateViewFiltersAndViewFilterGroups';
+import { getNewViewDefaultViewSorts } from '@/views/utils/getNewViewDefaultViewSorts';
 import { mapRecordFilterGroupToViewFilterGroup } from '@/views/utils/mapRecordFilterGroupToViewFilterGroup';
 import { mapRecordFilterToViewFilter } from '@/views/utils/mapRecordFilterToViewFilter';
 import { mapRecordSortToViewSort } from '@/views/utils/mapRecordSortToViewSort';
-import { useRecoilCallback } from 'recoil';
-import { v4 } from 'uuid';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
+import { mapViewSortToCreateViewSortMutationVariables } from '@/views/utils/mapViewSortToCreateViewSortMutationVariables';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { v4 } from 'uuid';
+import { ViewCalendarLayout } from '~/generated-metadata/graphql';
+import { removeTypenames } from '~/utils/removeTypenames';
 
 export const useCreateViewFromCurrentView = (viewBarComponentId?: string) => {
-  const currentViewIdCallbackState = useRecoilComponentCallbackStateV2(
+  const { performViewApiCreate } = usePerformViewApiPersist();
+
+  const { objectMetadataItem, recordIndexId } = useRecordIndexContextOrThrow();
+
+  const currentViewId = useAtomComponentStateCallbackState(
     contextStoreCurrentViewIdComponentState,
     viewBarComponentId,
   );
 
-  const { createOneRecord } = useCreateOneRecord<View>({
-    objectNameSingular: CoreObjectNameSingular.View,
-  });
+  const anyFieldFilterValue = useAtomComponentStateValue(
+    anyFieldFilterValueComponentState,
+    recordIndexId,
+  );
 
-  const { createViewFieldRecords } = usePersistViewFieldRecords();
+  const { performViewFieldApiCreate } = usePerformViewFieldApiPersist();
 
-  const { createViewSortRecords } = usePersistViewSortRecords();
+  const { performViewSortApiCreate } = usePerformViewSortApiPersist();
 
-  const { createViewGroupRecords } = usePersistViewGroupRecords();
+  const { performViewFilterApiCreate } = usePerformViewFilterApiPersist();
 
-  const { createViewFilterRecords } = usePersistViewFilterRecords();
+  const { performViewFilterGroupApiCreate } =
+    usePerformViewFilterGroupApiPersist();
 
-  const { createViewFilterGroupRecords } = usePersistViewFilterGroupRecords();
+  const store = useStore();
 
-  const { objectMetadataItem } = useRecordIndexContextOrThrow();
-
-  const { findManyRecords } = useLazyFindManyRecords({
-    objectNameSingular: CoreObjectNameSingular.View,
-    fetchPolicy: 'network-only',
-  });
-
-  const currentRecordFilterGroups = useRecoilComponentValueV2(
+  const currentRecordFilterGroups = useAtomComponentStateValue(
     currentRecordFilterGroupsComponentState,
+    recordIndexId,
   );
 
-  const currentRecordSorts = useRecoilComponentValueV2(
+  const currentRecordSorts = useAtomComponentStateValue(
     currentRecordSortsComponentState,
+    recordIndexId,
   );
 
-  const currentRecordFilters = useRecoilComponentValueV2(
+  const currentRecordFilters = useAtomComponentStateValue(
     currentRecordFiltersComponentState,
+    recordIndexId,
   );
 
-  const createViewFromCurrentView = useRecoilCallback(
-    ({ snapshot, set }) =>
-      async (
+  const createViewFromCurrentView = useCallback(
+    async (
+      {
+        id,
+        name,
+        icon,
+        mainGroupByFieldMetadataId,
+        calendarFieldMetadataId,
+        calendarEndFieldMetadataId,
+        type,
+        isPrivate,
+      }: Partial<
+        Pick<
+          GraphQLView,
+          | 'id'
+          | 'name'
+          | 'icon'
+          | 'mainGroupByFieldMetadataId'
+          | 'calendarFieldMetadataId'
+          | 'calendarEndFieldMetadataId'
+          | 'type'
+          | 'isPrivate'
+        >
+      >,
+      shouldCopyFiltersAndSortsAndAggregate?: boolean,
+    ): Promise<string | undefined> => {
+      const existingCurrentViewId = store.get(currentViewId);
+
+      if (!isDefined(existingCurrentViewId)) {
+        return undefined;
+      }
+
+      const sourceView = store.get(
+        viewFromViewIdFamilySelector.selectorFamily({
+          viewId: existingCurrentViewId,
+        }),
+      );
+
+      if (!isDefined(sourceView)) {
+        return undefined;
+      }
+
+      const viewType = type ?? sourceView.type;
+
+      const result = await performViewApiCreate(
         {
-          id,
-          name,
-          icon,
-          kanbanFieldMetadataId,
-          type,
-        }: Partial<
-          Pick<
-            GraphQLView,
-            'id' | 'name' | 'icon' | 'kanbanFieldMetadataId' | 'type'
-          >
-        >,
-        shouldCopyFiltersAndSortsAndAggregate?: boolean,
-      ) => {
-        const currentViewId = getSnapshotValue(
-          snapshot,
-          currentViewIdCallbackState,
-        );
+          input: {
+            id: id ?? v4(),
+            name: name ?? sourceView.name,
+            icon: icon ?? sourceView.icon,
+            key: null,
+            kanbanAggregateOperation: shouldCopyFiltersAndSortsAndAggregate
+              ? sourceView.kanbanAggregateOperation
+              : undefined,
+            kanbanAggregateOperationFieldMetadataId:
+              shouldCopyFiltersAndSortsAndAggregate
+                ? sourceView.kanbanAggregateOperationFieldMetadataId
+                : undefined,
+            kanbanColumnWidth: shouldCopyFiltersAndSortsAndAggregate
+              ? sourceView.kanbanColumnWidth
+              : undefined,
+            // Follows the group-by it paces rather than being copied on its own
+            groupLoadLimit: shouldCopyFiltersAndSortsAndAggregate
+              ? sourceView.groupLoadLimit
+              : undefined,
+            shouldDisplayGroupsAsTabs: shouldCopyFiltersAndSortsAndAggregate
+              ? (sourceView.shouldDisplayGroupsAsTabs ?? undefined)
+              : undefined,
+            mainGroupByFieldMetadataId: shouldCopyFiltersAndSortsAndAggregate
+              ? sourceView.mainGroupByFieldMetadataId
+              : mainGroupByFieldMetadataId,
+            type: viewType,
+            objectMetadataId: sourceView.objectMetadataId,
+            anyFieldFilterValue: anyFieldFilterValue,
+            presetFilter: sourceView.presetFilter,
+            calendarLayout:
+              viewType === ViewType.CALENDAR
+                ? ViewCalendarLayout.MONTH
+                : undefined,
+            calendarFieldMetadataId:
+              viewType === ViewType.CALENDAR
+                ? calendarFieldMetadataId
+                : undefined,
+            calendarEndFieldMetadataId:
+              viewType === ViewType.CALENDAR
+                ? calendarEndFieldMetadataId
+                : undefined,
+            isPrivate,
+          },
+        },
+        objectMetadataItem.id,
+      );
 
-        if (!isDefined(currentViewId)) {
-          return;
-        }
+      if (result.status === 'failed') {
+        return undefined;
+      }
 
-        const sourceView = snapshot
-          .getLoadable(
-            prefetchViewFromViewIdFamilySelector({
-              viewId: currentViewId,
+      const newViewId = result.response.data?.createView.id;
+
+      if (!isDefined(newViewId)) {
+        throw new Error(doNotTranslate('Failed to create view'));
+      }
+
+      const fieldResult = await performViewFieldApiCreate({
+        inputs: sourceView.viewFields
+          .filter((viewField) =>
+            isRecordFieldSupportedByViewType({
+              recordField: viewField,
+              viewType,
             }),
           )
-          .getValue();
+          .map((viewField) => ({
+            id: v4(),
+            fieldMetadataId: viewField.fieldMetadataId,
+            position: viewField.position,
+            isVisible: viewField.isVisible,
+            isCanonical: viewField.isCanonical,
+            size: viewField.size,
+            aggregateOperation: viewField.aggregateOperation,
+            viewFieldGroupId: viewField.viewFieldGroupId,
+            relationTargetFieldMetadataId:
+              viewField.relationTargetFieldMetadataId,
+            relationScope: removeTypenames(viewField.relationScope),
+            label: viewField.label,
+            viewId: newViewId,
+          })),
+      });
 
-        if (!isDefined(sourceView)) {
-          return;
-        }
+      if (fieldResult.status === 'failed') {
+        return undefined;
+      }
 
-        set(isPersistingViewFieldsState, true);
+      if (!shouldCopyFiltersAndSortsAndAggregate) {
+        await performViewSortApiCreate(
+          getNewViewDefaultViewSorts(objectMetadataItem).map((viewSort) =>
+            mapViewSortToCreateViewSortMutationVariables({
+              viewSort,
+              viewId: newViewId,
+            }),
+          ),
+        );
+      }
 
-        const newView = await createOneRecord({
-          id: id ?? v4(),
-          name: name ?? sourceView.name,
-          icon: icon ?? sourceView.icon,
-          key: null,
-          kanbanFieldMetadataId:
-            kanbanFieldMetadataId ?? sourceView.kanbanFieldMetadataId,
-          kanbanAggregateOperation: shouldCopyFiltersAndSortsAndAggregate
-            ? sourceView.kanbanAggregateOperation
-            : undefined,
-          kanbanAggregateOperationFieldMetadataId:
-            shouldCopyFiltersAndSortsAndAggregate
-              ? sourceView.kanbanAggregateOperationFieldMetadataId
-              : undefined,
-          type: type ?? sourceView.type,
-          objectMetadataId: sourceView.objectMetadataId,
+      if (shouldCopyFiltersAndSortsAndAggregate === true) {
+        const viewFilterGroupsToCopy = currentRecordFilterGroups.map(
+          (recordFilterGroup) =>
+            mapRecordFilterGroupToViewFilterGroup({
+              recordFilterGroup,
+              view: { id: newViewId },
+            }),
+        );
+
+        const viewFiltersToCopy = currentRecordFilters.map(
+          mapRecordFilterToViewFilter,
+        );
+
+        const {
+          duplicatedViewFilterGroups: viewFilterGroupsToCreate,
+          duplicatedViewFilters: viewFiltersToCreate,
+        } = duplicateViewFiltersAndViewFilterGroups({
+          viewFilterGroupsToDuplicate: viewFilterGroupsToCopy,
+          viewFiltersToDuplicate: viewFiltersToCopy,
         });
 
-        if (isUndefinedOrNull(newView)) {
-          throw new Error('Failed to create view');
-        }
-
-        await createViewFieldRecords(sourceView.viewFields, newView);
-
-        if (type === ViewType.Kanban) {
-          if (!isDefined(kanbanFieldMetadataId)) {
-            throw new Error('Kanban view must have a kanban field');
-          }
-
-          const viewGroupsToCreate =
-            objectMetadataItem.fields
-              ?.find((field) => field.id === kanbanFieldMetadataId)
-              ?.options?.map(
-                (option, index) =>
-                  ({
-                    id: v4(),
-                    __typename: 'ViewGroup',
-                    fieldMetadataId: kanbanFieldMetadataId,
-                    fieldValue: option.value,
-                    isVisible: true,
-                    position: index,
-                  }) satisfies ViewGroup,
-              ) ?? [];
-
-          viewGroupsToCreate.push({
-            __typename: 'ViewGroup',
+        const viewSortsToCreate = currentRecordSorts
+          .map((recordSort) => mapRecordSortToViewSort(recordSort))
+          .map((viewSort) => ({
+            ...viewSort,
             id: v4(),
-            fieldValue: '',
-            position: viewGroupsToCreate.length,
-            isVisible: true,
-            fieldMetadataId: kanbanFieldMetadataId,
-          } satisfies ViewGroup);
+          }));
 
-          await createViewGroupRecords({
-            viewGroupsToCreate,
-            viewId: newView.id,
-          });
+        const filterGroupResult = await performViewFilterGroupApiCreate(
+          viewFilterGroupsToCreate,
+          {
+            id: newViewId,
+          },
+        );
+
+        if (filterGroupResult.status === 'failed') {
+          return undefined;
         }
 
-        if (shouldCopyFiltersAndSortsAndAggregate === true) {
-          const viewFilterGroupsToCopy = currentRecordFilterGroups.map(
-            (recordFilterGroup) =>
-              mapRecordFilterGroupToViewFilterGroup({
-                recordFilterGroup,
-                view: newView,
-              }),
-          );
+        const createViewFilterInputs = viewFiltersToCreate.map(
+          (viewFilter) => ({
+            input: {
+              id: viewFilter.id,
+              fieldMetadataId: viewFilter.fieldMetadataId,
+              viewId: newViewId,
+              value: viewFilter.value,
+              operand: viewFilter.operand,
+              viewFilterGroupId: viewFilter.viewFilterGroupId,
+              positionInViewFilterGroup: viewFilter.positionInViewFilterGroup,
+              subFieldName: viewFilter.subFieldName ?? null,
+              relationTargetFieldMetadataId:
+                viewFilter.relationTargetFieldMetadataId ?? null,
+            },
+          }),
+        );
 
-          const viewFiltersToCopy = currentRecordFilters.map(
-            mapRecordFilterToViewFilter,
-          );
+        const filterResult = await performViewFilterApiCreate(
+          createViewFilterInputs,
+        );
 
-          const {
-            duplicatedViewFilterGroups: viewFilterGroupsToCreate,
-            duplicatedViewFilters: viewFiltersToCreate,
-          } = duplicateViewFiltersAndViewFilterGroups({
-            viewFilterGroupsToDuplicate: viewFilterGroupsToCopy,
-            viewFiltersToDuplicate: viewFiltersToCopy,
-          });
-
-          const viewSortsToCreate = currentRecordSorts
-            .map(mapRecordSortToViewSort)
-            .map(
-              (viewSort) =>
-                ({
-                  ...viewSort,
-                  id: v4(),
-                }) satisfies ViewSort,
-            );
-
-          await createViewFilterGroupRecords(viewFilterGroupsToCreate, newView);
-          await createViewFilterRecords(viewFiltersToCreate, newView);
-          await createViewSortRecords(viewSortsToCreate, newView);
+        if (filterResult.status === 'failed') {
+          return undefined;
         }
 
-        await findManyRecords();
-        set(isPersistingViewFieldsState, false);
-      },
+        const createViewSortInputs = viewSortsToCreate.map((viewSort) =>
+          mapViewSortToCreateViewSortMutationVariables({
+            viewSort,
+            viewId: newViewId,
+          }),
+        );
+
+        const sortResult = await performViewSortApiCreate(createViewSortInputs);
+
+        if (sortResult.status === 'failed') {
+          return undefined;
+        }
+      }
+
+      return newViewId;
+    },
     [
-      currentViewIdCallbackState,
-      createOneRecord,
-      createViewFieldRecords,
-      findManyRecords,
-      objectMetadataItem.fields,
-      createViewGroupRecords,
-      createViewSortRecords,
-      createViewFilterRecords,
-      createViewFilterGroupRecords,
+      currentViewId,
+      performViewApiCreate,
+      anyFieldFilterValue,
+      objectMetadataItem,
+      performViewFieldApiCreate,
+      store,
+      currentRecordFilterGroups,
       currentRecordFilters,
       currentRecordSorts,
-      currentRecordFilterGroups,
+      performViewFilterGroupApiCreate,
+      performViewFilterApiCreate,
+      performViewSortApiCreate,
     ],
   );
 

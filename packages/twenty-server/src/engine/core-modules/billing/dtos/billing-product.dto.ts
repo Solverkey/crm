@@ -1,11 +1,7 @@
-/* @license Enterprise */
-
 import { Field, ObjectType } from '@nestjs/graphql';
 
-import { BillingPriceLicensedDTO } from 'src/engine/core-modules/billing/dtos/billing-price-licensed.dto';
-import { BillingPriceMeteredDTO } from 'src/engine/core-modules/billing/dtos/billing-price-metered.dto';
-import { BillingPriceUnionDTO } from 'src/engine/core-modules/billing/dtos/billing-price-union.dto';
 import { BillingProductMetadata } from 'src/engine/core-modules/billing/types/billing-product-metadata.type';
+import { BillingPriceLicensedDTO } from 'src/engine/core-modules/billing/dtos/billing-price-licensed.dto';
 
 @ObjectType('BillingProduct')
 export class BillingProductDTO {
@@ -18,9 +14,12 @@ export class BillingProductDTO {
   @Field(() => [String], { nullable: true })
   images: string[];
 
-  @Field(() => [BillingPriceUnionDTO], { nullable: true })
-  prices: Array<BillingPriceLicensedDTO> | Array<BillingPriceMeteredDTO>;
-
   @Field(() => BillingProductMetadata)
   metadata: BillingProductMetadata;
+}
+
+@ObjectType()
+export class BillingLicensedProduct extends BillingProductDTO {
+  @Field(() => [BillingPriceLicensedDTO], { nullable: true })
+  prices: BillingPriceLicensedDTO[] | null;
 }

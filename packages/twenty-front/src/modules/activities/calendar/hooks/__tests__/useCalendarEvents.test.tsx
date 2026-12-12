@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { useCalendarEvents } from '@/activities/calendar/hooks/useCalendarEvents';
 import {
   CalendarChannelVisibility,
-  TimelineCalendarEvent,
+  type TimelineCalendarEvent,
 } from '~/generated/graphql';
 
 const calendarEvents: TimelineCalendarEvent[] = [
@@ -23,6 +23,7 @@ const calendarEvents: TimelineCalendarEvent[] = [
     isCanceled: false,
     location: 'Location',
     participants: [],
+    callRecordings: [],
     title: 'Title',
     __typename: 'TimelineCalendarEvent',
   },
@@ -42,6 +43,7 @@ const calendarEvents: TimelineCalendarEvent[] = [
     isCanceled: false,
     location: 'Location',
     participants: [],
+    callRecordings: [],
     title: 'Title',
     __typename: 'TimelineCalendarEvent',
   },
@@ -61,6 +63,7 @@ const calendarEvents: TimelineCalendarEvent[] = [
     isCanceled: false,
     location: 'Location',
     participants: [],
+    callRecordings: [],
     title: 'Title',
     __typename: 'TimelineCalendarEvent',
   },
@@ -80,6 +83,7 @@ const calendarEvents: TimelineCalendarEvent[] = [
     isCanceled: false,
     location: 'Location',
     participants: [],
+    callRecordings: [],
     title: 'Title',
     __typename: 'TimelineCalendarEvent',
   },

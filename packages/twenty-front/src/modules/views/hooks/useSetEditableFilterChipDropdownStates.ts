@@ -1,76 +1,76 @@
 import { fieldMetadataItemIdUsedInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/fieldMetadataItemIdUsedInDropdownComponentState';
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
+import { relationTargetFieldMetadataIdUsedInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/relationTargetFieldMetadataIdUsedInDropdownComponentState';
 import { selectedOperandInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/selectedOperandInDropdownComponentState';
 import { subFieldNameUsedInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/subFieldNameUsedInDropdownComponentState';
 import { useFilterableFieldMetadataItemsInRecordIndexContext } from '@/object-record/record-filter/hooks/useFilterableFieldMetadataItemsInRecordIndexContext';
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { useVectorSearchFieldInRecordIndexContextOrThrow } from '@/views/hooks/useVectorSearchFieldInRecordIndexContextOrThrow';
-import { vectorSearchInputComponentState } from '@/views/states/vectorSearchInputComponentState';
-import { isVectorSearchFilter } from '@/views/utils/isVectorSearchFilter';
-import { useRecoilCallback } from 'recoil';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { getEditableChipObjectFilterDropdownComponentInstanceId } from '@/views/editable-chip/utils/getEditableChipObjectFilterDropdownComponentInstanceId';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useSetEditableFilterChipDropdownStates = () => {
   const { filterableFieldMetadataItems } =
     useFilterableFieldMetadataItemsInRecordIndexContext();
 
-  const { vectorSearchField } =
-    useVectorSearchFieldInRecordIndexContextOrThrow();
+  const store = useStore();
 
-  const setEditableFilterChipDropdownStates = useRecoilCallback(
-    ({ set }) =>
-      (recordFilter: RecordFilter) => {
-        const filterableFieldsWithVector = vectorSearchField
-          ? filterableFieldMetadataItems.concat(vectorSearchField)
-          : filterableFieldMetadataItems;
+  const setEditableFilterChipDropdownStates = useCallback(
+    (recordFilter: RecordFilter) => {
+      const fieldMetadataItem = filterableFieldMetadataItems.find(
+        (fieldMetadataItem) =>
+          fieldMetadataItem.id === recordFilter.fieldMetadataId,
+      );
 
-        const fieldMetadataItem = filterableFieldsWithVector.find(
-          (fieldMetadataItem) =>
-            fieldMetadataItem.id === recordFilter.fieldMetadataId,
-        );
-
-        if (!isDefined(fieldMetadataItem)) {
-          return;
-        }
-
-        if (isVectorSearchFilter(recordFilter)) {
-          set(
-            vectorSearchInputComponentState.atomFamily({
-              instanceId: recordFilter.id,
-            }),
-            recordFilter.value,
-          );
-        }
-
-        set(
+      if (isDefined(fieldMetadataItem)) {
+        store.set(
           fieldMetadataItemIdUsedInDropdownComponentState.atomFamily({
-            instanceId: recordFilter.id,
+            instanceId: getEditableChipObjectFilterDropdownComponentInstanceId({
+              recordFilterId: recordFilter.id,
+            }),
           }),
           fieldMetadataItem.id,
         );
+      }
 
-        set(
-          selectedOperandInDropdownComponentState.atomFamily({
-            instanceId: recordFilter.id,
+      store.set(
+        selectedOperandInDropdownComponentState.atomFamily({
+          instanceId: getEditableChipObjectFilterDropdownComponentInstanceId({
+            recordFilterId: recordFilter.id,
           }),
-          recordFilter.operand,
-        );
+        }),
+        recordFilter.operand,
+      );
 
-        set(
-          objectFilterDropdownCurrentRecordFilterComponentState.atomFamily({
-            instanceId: recordFilter.id,
+      store.set(
+        objectFilterDropdownCurrentRecordFilterComponentState.atomFamily({
+          instanceId: getEditableChipObjectFilterDropdownComponentInstanceId({
+            recordFilterId: recordFilter.id,
           }),
-          recordFilter,
-        );
+        }),
+        recordFilter,
+      );
 
-        set(
-          subFieldNameUsedInDropdownComponentState.atomFamily({
-            instanceId: recordFilter.id,
+      store.set(
+        subFieldNameUsedInDropdownComponentState.atomFamily({
+          instanceId: getEditableChipObjectFilterDropdownComponentInstanceId({
+            recordFilterId: recordFilter.id,
           }),
-          recordFilter.subFieldName,
-        );
-      },
-    [filterableFieldMetadataItems, vectorSearchField],
+        }),
+        recordFilter.subFieldName,
+      );
+
+      store.set(
+        relationTargetFieldMetadataIdUsedInDropdownComponentState.atomFamily({
+          instanceId: getEditableChipObjectFilterDropdownComponentInstanceId({
+            recordFilterId: recordFilter.id,
+          }),
+        }),
+        recordFilter.relationTargetFieldMetadataId ?? null,
+      );
+    },
+    [store, filterableFieldMetadataItems],
   );
 
   return {

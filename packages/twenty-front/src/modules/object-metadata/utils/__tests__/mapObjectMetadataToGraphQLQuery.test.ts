@@ -1,19 +1,19 @@
 import { mapObjectMetadataToGraphQLQuery } from '@/object-metadata/utils/mapObjectMetadataToGraphQLQuery';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
-import { normalizeGQLQuery } from '~/utils/normalizeGQLQuery';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { normalizeGQLQuery } from '~/testing/utils/normalizeGQLQuery';
 
-const personObjectMetadataItem = generatedMockObjectMetadataItems.find(
+const personObjectMetadataItem = getTestEnrichedObjectMetadataItemsMock().find(
   (item) => item.nameSingular === 'person',
 );
 
 if (!personObjectMetadataItem) {
-  throw new Error('ObjectMetadataItem not found');
+  throw new Error('Object metadata not found');
 }
 
 describe('mapObjectMetadataToGraphQLQuery', () => {
   it('should query only specified recordGqlFields', async () => {
     const res = mapObjectMetadataToGraphQLQuery({
-      objectMetadataItems: generatedMockObjectMetadataItems,
+      objectMetadataItems: getTestEnrichedObjectMetadataItemsMock(),
       objectMetadataItem: personObjectMetadataItem,
       recordGqlFields: {
         company: true,
@@ -32,11 +32,14 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
       },
       objectPermissionsByObjectMetadataId: {
         [personObjectMetadataItem.id]: {
-          canReadObjectRecords: true,
-          canUpdateObjectRecords: true,
-          canSoftDeleteObjectRecords: true,
-          canDestroyObjectRecords: true,
-          objectMetadataId: personObjectMetadataItem.id,
+          canCreateAllRecords: true,
+          canReadAllRecords: true,
+          canUpdateAllRecords: true,
+          canSoftDeleteAllRecords: true,
+          canDestroyAllRecords: true,
+          unreadableFields: [],
+          uneditableFields: [],
+          rowLevelRecordsPermissions: null,
         },
       },
     });
@@ -53,7 +56,7 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
         primaryEmail
         additionalEmails
     }
-    phone 
+    phone
     {
       primaryPhoneNumber
       primaryPhoneCountryCode
@@ -68,7 +71,10 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
     {
       primaryLinkUrl
       primaryLinkLabel
-      secondaryLinks
+      secondaryLinks {
+        label
+        url
+      }
     }
     company
     {
@@ -79,7 +85,10 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
     {
       primaryLinkUrl
       primaryLinkLabel
-      secondaryLinks
+      secondaryLinks {
+        label
+        url
+      }
     }
     annualRecurringRevenue
     {
@@ -104,7 +113,10 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
     {
       primaryLinkUrl
       primaryLinkLabel
-      secondaryLinks
+      secondaryLinks {
+        label
+        url
+      }
     }
     createdAt
     accountOwnerId
@@ -112,7 +124,10 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
     {
       primaryLinkUrl
       primaryLinkLabel
-      secondaryLinks
+      secondaryLinks {
+        label
+        url
+      }
     }
     updatedAt
     }
@@ -122,7 +137,10 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
     {
       primaryLinkUrl
       primaryLinkLabel
-      secondaryLinks
+      secondaryLinks {
+        label
+        url
+      }
     }
     }`),
     );
@@ -130,16 +148,19 @@ describe('mapObjectMetadataToGraphQLQuery', () => {
 
   it('should load only specified operation fields nested', async () => {
     const res = mapObjectMetadataToGraphQLQuery({
-      objectMetadataItems: generatedMockObjectMetadataItems,
+      objectMetadataItems: getTestEnrichedObjectMetadataItemsMock(),
       objectMetadataItem: personObjectMetadataItem,
       recordGqlFields: { company: { id: true }, id: true, name: true },
       objectPermissionsByObjectMetadataId: {
         [personObjectMetadataItem.id]: {
-          canReadObjectRecords: true,
-          canUpdateObjectRecords: true,
-          canSoftDeleteObjectRecords: true,
-          canDestroyObjectRecords: true,
-          objectMetadataId: personObjectMetadataItem.id,
+          canCreateAllRecords: true,
+          canReadAllRecords: true,
+          canUpdateAllRecords: true,
+          canSoftDeleteAllRecords: true,
+          canDestroyAllRecords: true,
+          unreadableFields: [],
+          uneditableFields: [],
+          rowLevelRecordsPermissions: null,
         },
       },
     });

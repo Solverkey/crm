@@ -1,23 +1,28 @@
+import { useCallback } from 'react';
+
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
 import { useUpsertRecordFilter } from '@/object-record/record-filter/hooks/useUpsertRecordFilter';
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useStore } from 'jotai';
 
 export const useUpsertObjectFilterDropdownCurrentFilter = () => {
-  const setObjectFilterDropdownCurrentRecordFilter =
-    useSetRecoilComponentStateV2(
+  const store = useStore();
+  const objectFilterDropdownCurrentRecordFilter =
+    useAtomComponentStateCallbackState(
       objectFilterDropdownCurrentRecordFilterComponentState,
     );
 
   const { upsertRecordFilter } = useUpsertRecordFilter();
 
-  const upsertObjectFilterDropdownCurrentFilter = (
-    recordFilterToUpsert: RecordFilter,
-  ) => {
-    upsertRecordFilter(recordFilterToUpsert);
+  const upsertObjectFilterDropdownCurrentFilter = useCallback(
+    (recordFilterToUpsert: RecordFilter) => {
+      upsertRecordFilter(recordFilterToUpsert);
 
-    setObjectFilterDropdownCurrentRecordFilter(recordFilterToUpsert);
-  };
+      store.set(objectFilterDropdownCurrentRecordFilter, recordFilterToUpsert);
+    },
+    [objectFilterDropdownCurrentRecordFilter, upsertRecordFilter, store],
+  );
 
   return {
     upsertObjectFilterDropdownCurrentFilter,

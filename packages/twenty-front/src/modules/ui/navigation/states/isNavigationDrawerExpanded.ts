@@ -1,9 +1,10 @@
-import { atom } from 'recoil';
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
 import { MOBILE_VIEWPORT } from 'twenty-ui/theme';
 
 const isMobile = window.innerWidth <= MOBILE_VIEWPORT;
 
-export const isNavigationDrawerExpandedState = atom({
+export const isNavigationDrawerExpandedState = createAtomState<boolean>({
   key: 'isNavigationDrawerExpanded',
-  default: !isMobile,
+  defaultValue: !isMobile,
+  useLocalStorage: true,
 });

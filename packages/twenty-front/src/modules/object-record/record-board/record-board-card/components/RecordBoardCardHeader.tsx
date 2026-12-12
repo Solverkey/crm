@@ -1,114 +1,140 @@
-import { RecordChip } from '@/object-record/components/RecordChip';
 import { RecordBoardContext } from '@/object-record/record-board/contexts/RecordBoardContext';
-import { useRecordBoardSelection } from '@/object-record/record-board/hooks/useRecordBoardSelection';
-import { RecordBoardCardHeaderContainer } from '@/object-record/record-board/record-board-card/components/RecordBoardCardHeaderContainer';
-import { StopPropagationContainer } from '@/object-record/record-board/record-board-card/components/StopPropagationContainer';
 import { RecordBoardCardContext } from '@/object-record/record-board/record-board-card/contexts/RecordBoardCardContext';
-import { RecordBoardScopeInternalContext } from '@/object-record/record-board/scopes/scope-internal-context/RecordBoardScopeInternalContext';
-import { isRecordBoardCardSelectedComponentFamilyState } from '@/object-record/record-board/states/isRecordBoardCardSelectedComponentFamilyState';
-import { isRecordBoardCompactModeActiveComponentState } from '@/object-record/record-board/states/isRecordBoardCompactModeActiveComponentState';
-
+import { isRecordSelectedComponentFamilyState } from '@/object-record/record-selection/states/isRecordSelectedComponentFamilyState';
+import { useToggleRecordSelection } from '@/object-record/record-selection/hooks/useToggleRecordSelection';
+import { RecordChip } from '@/object-record/components/RecordChip';
+import { useActiveRecordBoardCard } from '@/object-record/record-board/hooks/useActiveRecordBoardCard';
+import { useFocusedRecordBoardCard } from '@/object-record/record-board/hooks/useFocusedRecordBoardCard';
+import { StopPropagationContainer } from '@/object-record/record-board/record-board-card/components/StopPropagationContainer';
+import { recordBoardCardIsExpandedComponentState } from '@/object-record/record-board/record-board-card/states/recordBoardCardIsExpandedComponentState';
+import { RecordCardHeaderContainer } from '@/object-record/record-card/components/RecordCardHeaderContainer';
 import { useOpenRecordFromIndexView } from '@/object-record/record-index/hooks/useOpenRecordFromIndexView';
+import { useResolveOpenRecordIn } from '@/object-record/record-index/hooks/useResolveOpenRecordIn';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { useAvailableScopeIdOrThrow } from '@/ui/utilities/recoil-scope/scopes-internal/hooks/useAvailableScopeId';
-import { useRecoilComponentFamilyStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyStateV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import styled from '@emotion/styled';
-import { Dispatch, SetStateAction, useContext } from 'react';
-import { useRecoilValue } from 'recoil';
+import { useAtomComponentFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateValue';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
+import { styled } from '@linaria/react';
+import { useContext } from 'react';
+import { OpenRecordIn } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { AvatarChipVariant } from 'twenty-ui/components';
-import { IconEye, IconEyeOff } from 'twenty-ui/display';
-import { Checkbox, CheckboxVariant, LightIconButton } from 'twenty-ui/input';
+import { LightIconButton } from 'twenty-ui/components/input';
+import { IconEye, IconEyeOff } from 'twenty-ui/icon';
+import { Checkbox } from 'twenty-ui/primitives/input';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useIsMobile, useIsTouchDevice } from 'twenty-ui/utilities';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledCompactIconContainer = styled.div`
   align-items: center;
   display: flex;
   justify-content: center;
-  margin-left: ${({ theme }) => theme.spacing(1)};
+  margin-left: ${themeCssVariables.spacing[1]};
 `;
 
 const StyledCheckboxContainer = styled.div`
   margin-left: auto;
 `;
 
-type RecordBoardCardHeaderProps = {
-  isCardExpanded?: boolean;
-  setIsCardExpanded?: Dispatch<SetStateAction<boolean>>;
-};
+const StyledRecordChipContainer = styled.div`
+  display: flex;
+  flex: 1 1 auto;
+  overflow: hidden;
+`;
 
-export const RecordBoardCardHeader = ({
-  isCardExpanded,
-  setIsCardExpanded,
-}: RecordBoardCardHeaderProps) => {
+export const RecordBoardCardHeader = () => {
+  const { t } = useLingui();
   const { recordId } = useContext(RecordBoardCardContext);
 
-  const record = useRecoilValue(recordStoreFamilyState(recordId));
+  const { objectMetadataItem, recordBoardId } = useContext(RecordBoardContext);
+  const { rowIndex, columnIndex } = useContext(RecordBoardCardContext);
+  const { activateBoardCard } = useActiveRecordBoardCard(recordBoardId);
+  const { unfocusBoardCard } = useFocusedRecordBoardCard(recordBoardId);
 
-  const { objectMetadataItem } = useContext(RecordBoardContext);
+  const { currentView } = useGetCurrentViewOnly();
 
-  const recordBoardId = useAvailableScopeIdOrThrow(
-    RecordBoardScopeInternalContext,
+  const isCompactModeActive = currentView?.isCompact ?? false;
+
+  const [recordBoardCardIsExpanded, setRecordBoardCardIsExpanded] =
+    useAtomComponentState(recordBoardCardIsExpandedComponentState);
+
+  const isRecordSelected = useAtomComponentFamilyStateValue(
+    isRecordSelectedComponentFamilyState,
+    recordId,
   );
 
-  const showCompactView = useRecoilComponentValueV2(
-    isRecordBoardCompactModeActiveComponentState,
-  );
-
-  const { checkIfLastUnselectAndCloseDropdown } =
-    useRecordBoardSelection(recordBoardId);
-
-  const [isCurrentCardSelected, setIsCurrentCardSelected] =
-    useRecoilComponentFamilyStateV2(
-      isRecordBoardCardSelectedComponentFamilyState,
-      recordId,
-    );
+  const { toggleRecordSelection } = useToggleRecordSelection(recordBoardId);
 
   const { openRecordFromIndexView } = useOpenRecordFromIndexView();
 
-  return (
-    <RecordBoardCardHeaderContainer showCompactView={showCompactView}>
-      <StopPropagationContainer>
-        {isDefined(record) && (
-          <RecordChip
-            objectNameSingular={objectMetadataItem.nameSingular}
-            record={record}
-            variant={AvatarChipVariant.Transparent}
-            maxWidth={150}
-            onClick={() => {
-              openRecordFromIndexView({ recordId });
-            }}
-            triggerEvent="CLICK"
-          />
-        )}
-      </StopPropagationContainer>
+  const openRecordIn = useResolveOpenRecordIn(objectMetadataItem.nameSingular);
 
-      {showCompactView && (
+  const isTouchDevice = useIsTouchDevice();
+  const isMobile = useIsMobile();
+
+  const recordStore = useAtomFamilyStateValue(recordStoreFamilyState, recordId);
+
+  const triggerEvent =
+    openRecordIn === OpenRecordIn.SIDE_PANEL || isTouchDevice
+      ? 'CLICK'
+      : 'MOUSE_DOWN';
+
+  return (
+    <RecordCardHeaderContainer isCompact={isCompactModeActive}>
+      <StyledRecordChipContainer>
+        <StopPropagationContainer>
+          {isDefined(recordStore) && (
+            <RecordChip
+              objectNameSingular={objectMetadataItem.nameSingular}
+              record={recordStore}
+              variant="ghost"
+              onClick={() => {
+                activateBoardCard({ rowIndex, columnIndex });
+                unfocusBoardCard();
+                openRecordFromIndexView({ recordId });
+              }}
+              triggerEvent={triggerEvent}
+            />
+          )}
+        </StopPropagationContainer>
+      </StyledRecordChipContainer>
+
+      {isCompactModeActive && (
         <StyledCompactIconContainer className="compact-icon-container">
           <StopPropagationContainer>
             <LightIconButton
-              Icon={isCardExpanded ? IconEyeOff : IconEye}
-              accent="tertiary"
+              emphasis="subtle"
               onClick={() => {
-                setIsCardExpanded?.((prev) => !prev);
+                setRecordBoardCardIsExpanded(!recordBoardCardIsExpanded);
               }}
-            />
+              aria-label={
+                recordBoardCardIsExpanded ? t`Collapse card` : t`Expand card`
+              }
+              aria-expanded={recordBoardCardIsExpanded}
+            >
+              {recordBoardCardIsExpanded ? <IconEyeOff /> : <IconEye />}
+            </LightIconButton>
           </StopPropagationContainer>
         </StyledCompactIconContainer>
       )}
-      <StyledCheckboxContainer className="checkbox-container">
-        <StopPropagationContainer>
-          <Checkbox
-            hoverable
-            checked={isCurrentCardSelected}
-            onChange={() => {
-              setIsCurrentCardSelected(!isCurrentCardSelected);
-              checkIfLastUnselectAndCloseDropdown();
-            }}
-            variant={CheckboxVariant.Secondary}
-          />
-        </StopPropagationContainer>
-      </StyledCheckboxContainer>
-    </RecordBoardCardHeaderContainer>
+      {!isMobile && (
+        <StyledCheckboxContainer className="checkbox-container">
+          <StopPropagationContainer>
+            <Checkbox
+              hoverable
+              checked={isRecordSelected}
+              onClick={(event) => {
+                toggleRecordSelection({
+                  recordId,
+                  shouldSelectRange: event.shiftKey,
+                });
+              }}
+              variant="outline"
+            />
+          </StopPropagationContainer>
+        </StyledCheckboxContainer>
+      )}
+    </RecordCardHeaderContainer>
   );
 };

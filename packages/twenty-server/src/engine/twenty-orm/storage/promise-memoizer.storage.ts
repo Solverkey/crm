@@ -1,20 +1,26 @@
-import { Milliseconds } from 'cache-manager';
-import { isDefined } from 'twenty-shared/utils';
-
-import { NodeEnvironment } from 'src/engine/core-modules/twenty-config/interfaces/node-environment.interface';
-
-import { CacheKey } from 'src/engine/twenty-orm/storage/types/cache-key.type';
+import { type CacheKey } from 'src/engine/twenty-orm/storage/types/cache-key.type';
 
 type AsyncFactoryCallback<T> = () => Promise<T | null>;
+
+type PromiseMemoizerEntry<T> =
+  | {
+      state: 'pending';
+      generation: symbol;
+      promise: Promise<T | null>;
+    }
+  | {
+      state: 'resolved';
+      value: T;
+      expiresAt: number;
+    };
 
 const ONE_HOUR_IN_MS = 3600_000;
 
 export class PromiseMemoizer<T> {
-  private cache = new Map<CacheKey, { value: T; lastUsed: number }>();
-  private pending = new Map<CacheKey, Promise<T | null>>();
+  private cache = new Map<CacheKey, PromiseMemoizerEntry<T>>();
   private ttlMs: number;
 
-  constructor(ttlMs: Milliseconds = ONE_HOUR_IN_MS) {
+  constructor(ttlMs: number = ONE_HOUR_IN_MS) {
     this.ttlMs = ttlMs;
   }
 
@@ -25,42 +31,52 @@ export class PromiseMemoizer<T> {
   ): Promise<T | null> {
     await this.clearExpiredKeys(onDelete);
 
-    const cachedEntry = this.cache.get(cacheKey);
+    const existingEntry = this.cache.get(cacheKey);
 
-    if (cachedEntry) {
-      cachedEntry.lastUsed = Date.now();
-
-      return cachedEntry.value;
+    if (existingEntry) {
+      return existingEntry.state === 'resolved'
+        ? existingEntry.value
+        : existingEntry.promise;
     }
 
-    const existingPromise = this.pending.get(cacheKey);
-
-    if (existingPromise) {
-      return existingPromise;
-    }
-
-    if (process.env.NODE_ENV !== NodeEnvironment.TEST) {
-      // eslint-disable-next-line no-console
-      console.log(
-        `Computing new Datasource for cacheKey: ${cacheKey} out of ${this.cache.size}`,
-      );
-    }
+    const generation = Symbol();
 
     const newPromise = (async () => {
       try {
         const value = await factory();
 
-        if (value) {
-          this.cache.set(cacheKey, { value, lastUsed: Date.now() });
+        const currentEntry = this.cache.get(cacheKey);
+
+        if (
+          value &&
+          currentEntry?.state === 'pending' &&
+          currentEntry.generation === generation
+        ) {
+          this.cache.set(cacheKey, {
+            state: 'resolved',
+            value,
+            expiresAt: Date.now() + this.ttlMs,
+          });
         }
 
         return value;
       } finally {
-        this.pending.delete(cacheKey);
+        const currentEntry = this.cache.get(cacheKey);
+
+        if (
+          currentEntry?.state === 'pending' &&
+          currentEntry.generation === generation
+        ) {
+          this.cache.delete(cacheKey);
+        }
       }
     })();
 
-    this.pending.set(cacheKey, newPromise);
+    this.cache.set(cacheKey, {
+      state: 'pending',
+      generation,
+      promise: newPromise,
+    });
 
     return newPromise;
   }
@@ -69,7 +85,7 @@ export class PromiseMemoizer<T> {
     const now = Date.now();
 
     for (const [cacheKey, cachedEntry] of this.cache.entries()) {
-      if (cachedEntry.lastUsed < now - this.ttlMs) {
+      if (cachedEntry.state === 'resolved' && cachedEntry.expiresAt <= now) {
         await this.clearKey(cacheKey, onDelete);
       }
     }
@@ -81,7 +97,7 @@ export class PromiseMemoizer<T> {
   ): Promise<void> {
     const cachedValue = this.cache.get(cacheKey);
 
-    if (isDefined(cachedValue)) {
+    if (cachedValue?.state === 'resolved') {
       await onDelete?.(cachedValue.value);
     }
     this.cache.delete(cacheKey);
@@ -100,7 +116,9 @@ export class PromiseMemoizer<T> {
 
   async clearAll(onDelete?: (value: T) => Promise<void> | void): Promise<void> {
     for (const [, entry] of this.cache.entries()) {
-      await onDelete?.(entry.value);
+      if (entry.state === 'resolved') {
+        await onDelete?.(entry.value);
+      }
     }
 
     this.cache.clear();

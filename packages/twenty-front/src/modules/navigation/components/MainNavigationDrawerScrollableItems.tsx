@@ -1,22 +1,72 @@
-import { CurrentWorkspaceMemberFavoritesFolders } from '@/favorites/components/CurrentWorkspaceMemberFavoritesFolders';
-import { WorkspaceFavorites } from '@/favorites/components/WorkspaceFavorites';
-import { NavigationDrawerOpenedSection } from '@/object-metadata/components/NavigationDrawerOpenedSection';
-import { RemoteNavigationDrawerSection } from '@/object-metadata/components/RemoteNavigationDrawerSection';
-import styled from '@emotion/styled';
+import { GettingStartedOpenedSection } from '@/getting-started/components/GettingStartedOpenedSection';
+import { MainNavigationDrawerEmptyState } from '@/navigation/components/MainNavigationDrawerEmptyState';
+import { useMainNavigationDrawerEmptyState } from '@/navigation/hooks/useMainNavigationDrawerEmptyState';
+import { NavigationDrawerOpenedSection } from '@/navigation-menu-item/display/sections/components/NavigationDrawerOpenedSection';
+import { NAVIGATION_DRAWER_SECTIONS_GAP } from '@/ui/navigation/navigation-drawer/constants/NavigationDrawerSectionsGap';
+import { NavigationDrawerWorkspaceSectionSkeletonLoader } from '@/object-metadata/components/NavigationDrawerWorkspaceSectionSkeletonLoader';
 
-const StyledScrollableItemsContainer = styled.div`
+import { styled } from '@linaria/react';
+import { lazy, Suspense } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+
+const NavigationMenuTabContent = lazy(() =>
+  import('@/navigation-menu-item/display/containers/components/NavigationMenuTabContent').then(
+    (module) => ({
+      default: module.NavigationMenuTabContent,
+    }),
+  ),
+);
+
+const StyledScrollableItemsContainer = styled.div<{ isFullHeight: boolean }>`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(3)};
+  gap: ${NAVIGATION_DRAWER_SECTIONS_GAP};
+  height: ${({ isFullHeight }) => (isFullHeight ? '100%' : 'auto')};
 `;
 
 export const MainNavigationDrawerScrollableItems = () => {
+  const { activeNavigationMenuTab, emptyStateReason, isEditingEmptyTab } =
+    useMainNavigationDrawerEmptyState();
+  const isNavigationContentShown = !isDefined(emptyStateReason);
+  const isEmptyStateShown = !isNavigationContentShown || isEditingEmptyTab;
+
+  const emptyState = isEmptyStateShown && (
+    <MainNavigationDrawerEmptyState
+      reason={emptyStateReason ?? 'empty-tab'}
+      containerId={activeNavigationMenuTab?.id ?? null}
+    />
+  );
+
+  if (isDefined(activeNavigationMenuTab)) {
+    return (
+      <StyledScrollableItemsContainer isFullHeight={isEmptyStateShown}>
+        <NavigationDrawerOpenedSection />
+        <GettingStartedOpenedSection />
+        {isNavigationContentShown && (
+          <Suspense
+            fallback={<NavigationDrawerWorkspaceSectionSkeletonLoader />}
+          >
+            <NavigationMenuTabContent
+              key={activeNavigationMenuTab.id}
+              containerId={activeNavigationMenuTab.id}
+            />
+          </Suspense>
+        )}
+        {emptyState}
+      </StyledScrollableItemsContainer>
+    );
+  }
+
   return (
-    <StyledScrollableItemsContainer>
+    <StyledScrollableItemsContainer isFullHeight={isEmptyStateShown}>
       <NavigationDrawerOpenedSection />
-      <CurrentWorkspaceMemberFavoritesFolders />
-      <WorkspaceFavorites />
-      <RemoteNavigationDrawerSection />
+      <GettingStartedOpenedSection />
+      {isNavigationContentShown && (
+        <Suspense fallback={<NavigationDrawerWorkspaceSectionSkeletonLoader />}>
+          <NavigationMenuTabContent containerId={null} />
+        </Suspense>
+      )}
+      {emptyState}
     </StyledScrollableItemsContainer>
   );
 };

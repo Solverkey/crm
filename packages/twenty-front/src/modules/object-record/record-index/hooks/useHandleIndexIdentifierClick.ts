@@ -1,19 +1,16 @@
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { AppPath } from '@/types/AppPath';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { getAppPath } from '~/utils/navigation/getAppPath';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { AppPath } from 'twenty-shared/types';
+import { getAppPath } from 'twenty-shared/utils';
 
 export const useHandleIndexIdentifierClick = ({
   objectMetadataItem,
-  recordIndexId,
 }: {
-  recordIndexId: string;
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
 }) => {
-  const currentViewId = useRecoilComponentValueV2(
+  const contextStoreCurrentViewId = useAtomComponentStateValue(
     contextStoreCurrentViewIdComponentState,
-    recordIndexId,
   );
 
   const indexIdentifierUrl = (recordId: string) => {
@@ -24,7 +21,7 @@ export const useHandleIndexIdentifierClick = ({
         objectRecordId: recordId,
       },
       {
-        viewId: currentViewId,
+        viewId: contextStoreCurrentViewId,
       },
     );
   };

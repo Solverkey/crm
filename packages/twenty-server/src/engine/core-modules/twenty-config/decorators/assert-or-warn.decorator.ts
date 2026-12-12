@@ -1,16 +1,15 @@
 import {
-  ValidationOptions,
+  type ValidationOptions,
   registerDecorator,
-  ValidationArguments,
+  type ValidationArguments,
 } from 'class-validator';
 
 export const AssertOrWarn = (
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   condition: (object: any, value: any) => boolean,
   validationOptions?: ValidationOptions,
 ) => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   return function (object: any, propertyName: string) {
     registerDecorator({
       name: 'AssertOrWarn',
@@ -22,7 +21,7 @@ export const AssertOrWarn = (
       },
       constraints: [condition],
       validator: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         validate(value: any, args: ValidationArguments) {
           return condition(args.object, value);
         },

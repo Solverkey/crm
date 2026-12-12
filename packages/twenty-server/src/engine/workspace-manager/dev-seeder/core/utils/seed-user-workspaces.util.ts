@@ -1,36 +1,60 @@
-import { DataSource } from 'typeorm';
+import { type QueryRunner } from 'typeorm';
 
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
-import { USER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/core/utils/seed-users.util';
+import { type UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import {
-  SEED_ACME_WORKSPACE_ID,
   SEED_APPLE_WORKSPACE_ID,
-} from 'src/engine/workspace-manager/dev-seeder/core/utils/seed-workspaces.util';
+  SEED_YCOMBINATOR_WORKSPACE_ID,
+} from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
+import { generateRandomUsers } from 'src/engine/workspace-manager/dev-seeder/core/utils/generate-random-users.util';
+import { USER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/core/utils/seed-users.util';
 
 const tableName = 'userWorkspace';
 
 export const USER_WORKSPACE_DATA_SEED_IDS = {
+  JANE: '20202020-1e7c-43d9-a5db-685b5069d816',
   TIM: '20202020-9e3b-46d4-a556-88b9ddc2b035',
   JONY: '20202020-3957-4908-9c36-2929a23f8353',
   PHIL: '20202020-7169-42cf-bc47-1cfef15264b1',
+  JANE_ACME: '20202020-ae8d-41ea-9469-f74f5d4b002e',
   TIM_ACME: '20202020-e10a-4c27-a90b-b08c57b02d44',
   JONY_ACME: '20202020-e10a-4c27-a90b-b08c57b02d45',
   PHIL_ACME: '20202020-e10a-4c27-a90b-b08c57b02d46',
+  SCOTT: '20202020-1111-4a01-8001-000000000002',
 };
 
-export const seedUserWorkspaces = async (
-  dataSource: DataSource,
-  schemaName: string,
-  workspaceId: string,
-) => {
-  let userWorkspaces: Pick<UserWorkspace, 'id' | 'userId' | 'workspaceId'>[] =
-    [];
+const {
+  userWorkspaces: randomUserWorkspaces,
+  userWorkspaceIds: randomUserWorkspaceIds,
+} = generateRandomUsers();
+
+export const RANDOM_USER_WORKSPACE_IDS = randomUserWorkspaceIds;
+
+type SeedUserWorkspacesArgs = {
+  queryRunner: QueryRunner;
+  schemaName: string;
+  workspaceId: string;
+};
+
+export const seedUserWorkspaces = async ({
+  queryRunner,
+  schemaName,
+  workspaceId,
+}: SeedUserWorkspacesArgs) => {
+  let userWorkspaces: Pick<
+    UserWorkspaceEntity,
+    'id' | 'userId' | 'workspaceId'
+  >[] = [];
 
   if (workspaceId === SEED_APPLE_WORKSPACE_ID) {
-    userWorkspaces = [
+    const originalUserWorkspaces = [
       {
         id: USER_WORKSPACE_DATA_SEED_IDS.TIM,
         userId: USER_DATA_SEED_IDS.TIM,
+        workspaceId,
+      },
+      {
+        id: USER_WORKSPACE_DATA_SEED_IDS.JANE,
+        userId: USER_DATA_SEED_IDS.JANE,
         workspaceId,
       },
       {
@@ -43,10 +67,17 @@ export const seedUserWorkspaces = async (
         userId: USER_DATA_SEED_IDS.PHIL,
         workspaceId,
       },
+      {
+        id: USER_WORKSPACE_DATA_SEED_IDS.SCOTT,
+        userId: USER_DATA_SEED_IDS.SCOTT,
+        workspaceId,
+      },
     ];
+
+    userWorkspaces = [...originalUserWorkspaces, ...randomUserWorkspaces];
   }
 
-  if (workspaceId === SEED_ACME_WORKSPACE_ID) {
+  if (workspaceId === SEED_YCOMBINATOR_WORKSPACE_ID) {
     userWorkspaces = [
       {
         id: USER_WORKSPACE_DATA_SEED_IDS.TIM_ACME,
@@ -63,9 +94,14 @@ export const seedUserWorkspaces = async (
         userId: USER_DATA_SEED_IDS.PHIL,
         workspaceId,
       },
+      {
+        id: USER_WORKSPACE_DATA_SEED_IDS.JANE_ACME,
+        userId: USER_DATA_SEED_IDS.JANE,
+        workspaceId,
+      },
     ];
   }
-  await dataSource
+  await queryRunner.manager
     .createQueryBuilder()
     .insert()
     .into(`${schemaName}.${tableName}`, ['id', 'userId', 'workspaceId'])
@@ -74,12 +110,18 @@ export const seedUserWorkspaces = async (
     .execute();
 };
 
-export const deleteUserWorkspaces = async (
-  dataSource: DataSource,
-  schemaName: string,
-  workspaceId: string,
-) => {
-  await dataSource
+type DeleteUserWorkspacesArgs = {
+  queryRunner: QueryRunner;
+  schemaName: string;
+  workspaceId: string;
+};
+
+export const deleteUserWorkspaces = async ({
+  queryRunner,
+  schemaName,
+  workspaceId,
+}: DeleteUserWorkspacesArgs) => {
+  await queryRunner.manager
     .createQueryBuilder()
     .delete()
     .from(`${schemaName}.${tableName}`)

@@ -1,21 +1,28 @@
 import { isDefined } from 'twenty-shared/utils';
 
-import { SSOIdentityProviderStatus } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
-import { AuthProviders } from 'src/engine/core-modules/workspace/dtos/public-workspace-data-output';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import {
+  SsoIdentityProviderStatus,
+  type WorkspaceSsoIdentityProviderEntity,
+} from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
+import { type AuthProvidersDTO } from 'src/engine/core-modules/workspace/dtos/public-workspace-data.dto';
+import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+
+type AuthProviderIdentityProvider = Pick<
+  WorkspaceSsoIdentityProviderEntity,
+  'id' | 'name' | 'type' | 'status' | 'issuer'
+>;
 
 export const getAuthProvidersByWorkspace = ({
   workspace,
   systemEnabledProviders,
 }: {
   workspace: Pick<
-    Workspace,
-    | 'isGoogleAuthEnabled'
-    | 'isPasswordAuthEnabled'
-    | 'isMicrosoftAuthEnabled'
-    | 'workspaceSSOIdentityProviders'
-  >;
-  systemEnabledProviders: AuthProviders;
+    WorkspaceEntity,
+    'isGoogleAuthEnabled' | 'isPasswordAuthEnabled' | 'isMicrosoftAuthEnabled'
+  > & {
+    workspaceSsoIdentityProviders: AuthProviderIdentityProvider[];
+  };
+  systemEnabledProviders: AuthProvidersDTO;
 }) => {
   return {
     google: workspace.isGoogleAuthEnabled && systemEnabledProviders.google,
@@ -24,9 +31,9 @@ export const getAuthProvidersByWorkspace = ({
       workspace.isPasswordAuthEnabled && systemEnabledProviders.password,
     microsoft:
       workspace.isMicrosoftAuthEnabled && systemEnabledProviders.microsoft,
-    sso: workspace.workspaceSSOIdentityProviders
+    sso: workspace.workspaceSsoIdentityProviders
       .map((identityProvider) =>
-        identityProvider.status === SSOIdentityProviderStatus.Active
+        identityProvider.status === SsoIdentityProviderStatus.Active
           ? {
               id: identityProvider.id,
               name: identityProvider.name,

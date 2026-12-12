@@ -1,47 +1,48 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { getLabelIdentifierFieldMetadataItem } from '@/object-metadata/utils/getLabelIdentifierFieldMetadataItem';
+import { useLabelIdentifierFieldMetadataItem } from '@/object-metadata/hooks/useLabelIdentifierFieldMetadataItem';
+import {
+  StandardObjectNameSingular,
+  type RecordGqlFields,
+} from 'twenty-shared/types';
 import { useFindManyRecords } from '@/object-record/hooks/useFindManyRecords';
-import { isFieldValueEmpty } from '@/object-record/record-field/utils/isFieldValueEmpty';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { isFieldValueEmpty } from '@/object-record/record-field/ui/utils/isFieldValueEmpty';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { getFieldPreviewValue } from '@/settings/data-model/fields/preview/utils/getFieldPreviewValue';
-import { isDefined } from 'twenty-shared/utils';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
-import { pascalCase } from '~/utils/string/pascalCase';
+import { isDefined, pascalCase } from 'twenty-shared/utils';
 
 type UsePreviewRecordParams = {
-  objectMetadataItem: Pick<
-    ObjectMetadataItem,
-    | 'fields'
-    | 'labelIdentifierFieldMetadataId'
-    | 'labelSingular'
-    | 'nameSingular'
-  >;
+  objectNameSingular: string;
   skip?: boolean;
 };
 
 export const usePreviewRecord = ({
-  objectMetadataItem,
+  objectNameSingular,
   skip: skipFromProps,
 }: UsePreviewRecordParams): ObjectRecord | null => {
-  const labelIdentifierFieldMetadataItem =
-    getLabelIdentifierFieldMetadataItem(objectMetadataItem);
+  const { labelIdentifierFieldMetadataItem } =
+    useLabelIdentifierFieldMetadataItem({
+      objectNameSingular,
+    });
+
   const skip = skipFromProps || !labelIdentifierFieldMetadataItem;
 
-  let recordGqlFields: Record<string, boolean> | undefined = undefined;
-  if (objectMetadataItem.nameSingular === CoreObjectNameSingular.NoteTarget)
+  let recordGqlFields: RecordGqlFields | undefined = undefined;
+  if (objectNameSingular === StandardObjectNameSingular.NoteTarget) {
     recordGqlFields = { id: true, note: true };
-  if (objectMetadataItem.nameSingular === CoreObjectNameSingular.TaskTarget)
+  }
+  if (objectNameSingular === StandardObjectNameSingular.TaskTarget) {
     recordGqlFields = { id: true, task: true };
+  }
 
   const { records } = useFindManyRecords({
-    objectNameSingular: objectMetadataItem.nameSingular,
+    objectNameSingular,
     recordGqlFields,
     limit: 1,
     skip,
   });
 
-  if (skip) return null;
+  if (skip) {
+    return null;
+  }
 
   const [firstRecord] = records;
 
@@ -55,19 +56,17 @@ export const usePreviewRecord = ({
     return firstRecord;
   }
 
-  const fieldPreviewValue =
-    labelIdentifierFieldMetadataItem.type === FieldMetadataType.TEXT
-      ? objectMetadataItem.labelSingular
-      : getFieldPreviewValue({
-          fieldMetadataItem: labelIdentifierFieldMetadataItem,
-        });
+  const fieldPreviewValue = getFieldPreviewValue({
+    fieldType: labelIdentifierFieldMetadataItem.type,
+    fieldSettings: labelIdentifierFieldMetadataItem.settings,
+    defaultValue: labelIdentifierFieldMetadataItem.defaultValue,
+  });
 
   const placeholderRecord = {
-    __typename: pascalCase(objectMetadataItem.nameSingular),
+    __typename: pascalCase(objectNameSingular),
     id: '',
     [labelIdentifierFieldMetadataItem.name]: fieldPreviewValue,
   };
 
-  // If no record was found, or if the label identifier field value is empty, display a placeholder record
   return placeholderRecord;
 };

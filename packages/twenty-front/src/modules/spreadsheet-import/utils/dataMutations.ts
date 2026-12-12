@@ -1,31 +1,31 @@
 import { isNonEmptyString } from '@sniptt/guards';
+import { t } from '@lingui/core/macro';
 import { v4 } from 'uuid';
 
 import {
-  Errors,
-  ImportedStructuredRowMetadata,
+  type Errors,
+  type ImportedStructuredRowMetadata,
 } from '@/spreadsheet-import/steps/components/ValidationStep/types';
 import {
-  ImportedStructuredRow,
-  SpreadsheetImportFields,
-  SpreadsheetImportInfo,
-  SpreadsheetImportRowHook,
-  SpreadsheetImportTableHook,
+  type ImportedStructuredRow,
+  type SpreadsheetImportFields,
+  type SpreadsheetImportInfo,
+  type SpreadsheetImportRowHook,
+  type SpreadsheetImportTableHook,
 } from '@/spreadsheet-import/types';
 import { isDefined } from 'twenty-shared/utils';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
 
-export const addErrorsAndRunHooks = <T extends string>(
-  data: (ImportedStructuredRow<T> & Partial<ImportedStructuredRowMetadata>)[],
-  fields: SpreadsheetImportFields<T>,
-  rowHook?: SpreadsheetImportRowHook<T>,
-  tableHook?: SpreadsheetImportTableHook<T>,
-): (ImportedStructuredRow<T> & ImportedStructuredRowMetadata)[] => {
+export const addErrorsAndRunHooks = (
+  data: (ImportedStructuredRow & Partial<ImportedStructuredRowMetadata>)[],
+  fields: SpreadsheetImportFields,
+  rowHook?: SpreadsheetImportRowHook,
+  tableHook?: SpreadsheetImportTableHook,
+): (ImportedStructuredRow & ImportedStructuredRowMetadata)[] => {
   const errors: Errors = {};
 
   const addHookError = (
     rowIndex: number,
-    fieldKey: T,
+    fieldKey: string,
     error: SpreadsheetImportInfo,
   ) => {
     errors[rowIndex] = {
@@ -48,17 +48,16 @@ export const addErrorsAndRunHooks = <T extends string>(
     field.fieldValidationDefinitions?.forEach((fieldValidationDefinition) => {
       switch (fieldValidationDefinition.rule) {
         case 'unique': {
-          const values = data.map((entry) => entry[field.key as T]);
+          const values = data.map((entry) => entry[field.key]);
 
-          const taken = new Set(); // Set of items used at least once
-          const duplicates = new Set(); // Set of items used multiple times
+          const taken = new Set();
+          const duplicates = new Set();
 
           values.forEach((value) => {
             if (
-              fieldValidationDefinition.allowEmpty === true &&
-              (isUndefinedOrNull(value) || value === '' || !value)
+              fieldValidationDefinition.allowEmpty &&
+              (!isDefined(value) || value === '' || value === false)
             ) {
-              // If allowEmpty is set, we will not validate falsy fields such as undefined or empty string.
               return;
             }
 
@@ -77,7 +76,7 @@ export const addErrorsAndRunHooks = <T extends string>(
                   level: fieldValidationDefinition.level || 'error',
                   message:
                     fieldValidationDefinition.errorMessage ||
-                    'Field must be unique',
+                    t`Field must be unique`,
                 },
               };
             }
@@ -87,9 +86,9 @@ export const addErrorsAndRunHooks = <T extends string>(
         case 'required': {
           data.forEach((entry, index) => {
             if (
-              entry[field.key as T] === null ||
-              entry[field.key as T] === undefined ||
-              entry[field.key as T] === ''
+              entry[field.key] === null ||
+              entry[field.key] === undefined ||
+              entry[field.key] === ''
             ) {
               errors[index] = {
                 ...errors[index],
@@ -97,7 +96,7 @@ export const addErrorsAndRunHooks = <T extends string>(
                   level: fieldValidationDefinition.level || 'error',
                   message:
                     fieldValidationDefinition.errorMessage ||
-                    'Field is required',
+                    t`Field is required`,
                 },
               };
             }
@@ -119,7 +118,7 @@ export const addErrorsAndRunHooks = <T extends string>(
                   level: fieldValidationDefinition.level || 'error',
                   message:
                     fieldValidationDefinition.errorMessage ||
-                    `Field did not match the regex /${fieldValidationDefinition.value}/${fieldValidationDefinition.flags} `,
+                    t`Field did not match the regex /${fieldValidationDefinition.value}/${fieldValidationDefinition.flags ?? ''} `,
                 },
               };
             }
@@ -140,7 +139,7 @@ export const addErrorsAndRunHooks = <T extends string>(
                   level: fieldValidationDefinition.level || 'error',
                   message:
                     fieldValidationDefinition.errorMessage ||
-                    'Field is invalid',
+                    t`Field is invalid`,
                 },
               };
             }
@@ -156,14 +155,17 @@ export const addErrorsAndRunHooks = <T extends string>(
     if (!('__index' in value)) {
       value.__index = v4();
     }
-    const newValue = value as ImportedStructuredRow<T> &
+    const newValue = value as ImportedStructuredRow &
       ImportedStructuredRowMetadata;
 
     if (isDefined(errors[index])) {
-      return { ...newValue, __errors: errors[index] };
+      return { ...newValue, __errors: errors[index] } as ImportedStructuredRow &
+        ImportedStructuredRowMetadata;
     }
-    if (isUndefinedOrNull(errors[index]) && isDefined(value?.__errors)) {
-      return { ...newValue, __errors: null };
+
+    if (!isDefined(errors[index]) && isDefined(value?.__errors)) {
+      return { ...newValue, __errors: null } as ImportedStructuredRow &
+        ImportedStructuredRowMetadata;
     }
     return newValue;
   });

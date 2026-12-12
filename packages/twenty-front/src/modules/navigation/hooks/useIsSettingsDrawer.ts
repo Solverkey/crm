@@ -1,15 +1,15 @@
 import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
-import { useRecoilValue } from 'recoil';
 import { currentMobileNavigationDrawerState } from '@/navigation/states/currentMobileNavigationDrawerState';
-import { useIsMobile } from '@/ui/utilities/responsive/hooks/useIsMobile';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useIsMobile } from 'twenty-ui/utilities';
 
 export const useIsSettingsDrawer = () => {
   const isMobile = useIsMobile();
   const isSettingsPage = useIsSettingsPage();
-  const currentMobileNavigationDrawer = useRecoilValue(
+  const currentMobileNavigationDrawer = useAtomStateValue(
     currentMobileNavigationDrawerState,
   );
-  return isMobile
-    ? currentMobileNavigationDrawer === 'settings'
-    : isSettingsPage;
+  return (
+    isSettingsPage || (isMobile && currentMobileNavigationDrawer === 'settings')
+  );
 };

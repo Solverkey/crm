@@ -1,23 +1,24 @@
-import axios, { AxiosInstance } from 'axios';
+import { type AxiosInstance } from 'axios';
 
-import { CaptchaDriver } from 'src/engine/core-modules/captcha/drivers/interfaces/captcha-driver.interface';
-import { CaptchaServerResponse } from 'src/engine/core-modules/captcha/drivers/interfaces/captcha-server-response';
+import { type CaptchaDriver } from 'src/engine/core-modules/captcha/drivers/interfaces/captcha-driver.interface';
+import { type CaptchaServerResponse } from 'src/engine/core-modules/captcha/drivers/interfaces/captcha-server-response';
 
 import {
-  CaptchaDriverOptions,
-  CaptchaValidateResult,
+  type CaptchaDriverOptions,
+  type CaptchaValidateResult,
 } from 'src/engine/core-modules/captcha/interfaces';
 
 export class TurnstileDriver implements CaptchaDriver {
-  private readonly siteKey: string;
+  private readonly _siteKey: string;
   private readonly secretKey: string;
   private readonly httpService: AxiosInstance;
-  constructor(private options: CaptchaDriverOptions) {
-    this.siteKey = options.siteKey;
-    this.secretKey = options.secretKey;
-    this.httpService = axios.create({
-      baseURL: 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-    });
+  constructor(
+    private _options: CaptchaDriverOptions,
+    httpClient: AxiosInstance,
+  ) {
+    this._siteKey = _options.siteKey;
+    this.secretKey = _options.secretKey;
+    this.httpService = httpClient;
   }
 
   async validate(token: string): Promise<CaptchaValidateResult> {
@@ -32,7 +33,7 @@ export class TurnstileDriver implements CaptchaDriver {
     return {
       success: responseData.success,
       ...(!responseData.success && {
-        error: responseData['error-codes']?.[0] ?? 'Captcha Error',
+        error: responseData['error-codes']?.[0] ?? 'unknown-error',
       }),
     };
   }

@@ -1,123 +1,75 @@
+import { type KeyboardEvent, useId, useMemo } from 'react';
+import { PhoneCountryPicker } from 'twenty-ui/components/input';
+
 import { useCountries } from '@/ui/input/components/internal/hooks/useCountries';
-import { Country } from '@/ui/input/components/internal/types/Country';
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { useEffect, useState } from 'react';
+import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { useLingui } from '@lingui/react/macro';
 
-import { CountryPickerHotkeyScope } from '../types/CountryPickerHotkeyScope';
-
-import { PhoneCountryPickerDropdownSelect } from './PhoneCountryPickerDropdownSelect';
-
-import 'react-phone-number-input/style.css';
-import { isDefined } from 'twenty-shared/utils';
-import { IconChevronDown, IconWorld } from 'twenty-ui/display';
-
-type StyledDropdownButtonProps = {
-  isUnfolded: boolean;
+type PhoneCountryPickerDropdownButtonProps = {
+  value?: string;
+  onChange: (countryCode: string | undefined) => void;
+  disabled?: boolean;
+  readOnly?: boolean;
 };
 
-const StyledDropdownButtonContainer = styled.div<StyledDropdownButtonProps>`
-  align-items: center;
-  background: none;
-  border-radius: ${({ theme }) => theme.border.radius.xs} 0 0
-    ${({ theme }) => theme.border.radius.xs};
-  color: ${({ color }) => color ?? 'none'};
-  cursor: pointer;
-  display: flex;
-
-  height: 32px;
-
-  padding-left: ${({ theme }) => theme.spacing(2)};
-  padding-right: ${({ theme }) => theme.spacing(1)};
-  user-select: none;
-
-  border-right: 1px solid ${({ theme }) => theme.border.color.medium};
-
-  &:hover {
-    background-color: ${({ theme }) => theme.background.transparent.light};
+const keepEnterAwayFromFieldHotkeys = (
+  event: KeyboardEvent<HTMLButtonElement>,
+) => {
+  if (event.key !== 'Enter') {
+    return;
   }
-`;
 
-const StyledIconContainer = styled.div`
-  align-items: center;
-  color: ${({ theme }) => theme.font.color.tertiary};
-  display: flex;
-  gap: ${({ theme }) => theme.spacing(0.5)};
-  justify-content: center;
-
-  svg {
-    align-items: center;
-    display: flex;
-    height: 12px;
-    width: 16px;
-    justify-content: center;
-  }
-`;
-
-const StyledCheveronIconContainer = styled.div`
-  svg {
-    align-items: center;
-    display: flex;
-    height: 14px;
-    width: 14px;
-    justify-content: center;
-  }
-`;
+  event.stopPropagation();
+};
 
 export const PhoneCountryPickerDropdownButton = ({
   value,
   onChange,
-}: {
-  value: string;
-  onChange: (countryCode: string) => void;
-}) => {
-  const theme = useTheme();
-
-  const [selectedCountry, setSelectedCountry] = useState<Country>();
-
-  const { isDropdownOpen, closeDropdown } = useDropdown(
-    'country-picker-dropdown-id',
+  disabled,
+  readOnly,
+}: PhoneCountryPickerDropdownButtonProps) => {
+  const { t } = useLingui();
+  const dropdownId = useId();
+  const availableCountries = useCountries();
+  const countries = useMemo(
+    () =>
+      availableCountries.map(
+        ({ countryCode, countryName, callingCode, Flag }) => ({
+          value: countryCode,
+          label: countryName,
+          callingCode,
+          flag: <Flag />,
+        }),
+      ),
+    [availableCountries],
   );
 
-  const handleChange = (countryCode: string) => {
-    closeDropdown();
-    onChange(countryCode);
-  };
-
-  const countries = useCountries();
-
-  useEffect(() => {
-    const country = countries.find(({ countryCode }) => countryCode === value);
-    if (isDefined(country)) {
-      setSelectedCountry(country);
-    }
-  }, [countries, value]);
-
   return (
-    <Dropdown
-      dropdownId="country-picker-dropdown-id"
-      dropdownHotkeyScope={{ scope: CountryPickerHotkeyScope.CountryPicker }}
-      clickableComponent={
-        <StyledDropdownButtonContainer isUnfolded={isDropdownOpen}>
-          <StyledIconContainer>
-            {selectedCountry ? <selectedCountry.Flag /> : <IconWorld />}
-            <StyledCheveronIconContainer>
-              <IconChevronDown size={theme.icon.size.sm} />
-            </StyledCheveronIconContainer>
-          </StyledIconContainer>
-        </StyledDropdownButtonContainer>
-      }
-      dropdownComponents={
-        <PhoneCountryPickerDropdownSelect
-          countries={countries}
-          selectedCountry={selectedCountry}
-          onChange={handleChange}
+    <PhoneCountryPicker.Root
+      countries={countries}
+      value={value ?? null}
+      onValueChange={(countryCode) => onChange(countryCode ?? undefined)}
+      disabled={disabled || readOnly}
+    >
+      <DropdownRoot dropdownId={dropdownId} type="picker">
+        <PhoneCountryPicker.Trigger
+          aria-label={t`Country`}
+          onKeyDown={keepEnterAwayFromFieldHotkeys}
         />
-      }
-      dropdownPlacement="bottom-start"
-      dropdownOffset={{ x: 0, y: 4 }}
-    />
+        <DropdownContent
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          alignOffset={0}
+        >
+          <PhoneCountryPicker.Options
+            searchLabel={t`Search`}
+            listLabel={t`Countries`}
+            emptyLabel={t`No results`}
+          />
+        </DropdownContent>
+      </DropdownRoot>
+    </PhoneCountryPicker.Root>
   );
 };

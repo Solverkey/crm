@@ -1,5 +1,6 @@
-import { CalendarEventParticipant } from '@/activities/calendar/types/CalendarEventParticipant';
-import { CalendarChannelVisibility } from '~/generated/graphql';
+import { type CalendarEventCallRecording } from '@/activities/calendar/types/CalendarEventCallRecording';
+import { type CalendarEventParticipant } from '@/activities/calendar/types/CalendarEventParticipant';
+import { type CalendarChannelVisibility } from '~/generated/graphql';
 
 // TODO: use backend CalendarEvent type when ready
 export type CalendarEvent = {
@@ -18,5 +19,6 @@ export type CalendarEvent = {
   title?: string;
   visibility: CalendarChannelVisibility;
   calendarEventParticipants?: CalendarEventParticipant[];
+  callRecordings?: CalendarEventCallRecording[];
   __typename: 'CalendarEvent';
 };

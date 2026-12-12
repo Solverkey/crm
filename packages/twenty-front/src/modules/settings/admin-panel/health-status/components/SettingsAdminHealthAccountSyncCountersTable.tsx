@@ -1,11 +1,12 @@
-import { SettingsAdminTableCard } from '@/settings/admin-panel/components/SettingsAdminTableCard';
-import styled from '@emotion/styled';
-import { H2Title } from 'twenty-ui/display';
-import { Section } from 'twenty-ui/layout';
+import { SettingsTableCard } from '@/settings/components/SettingsTableCard';
+import { styled } from '@linaria/react';
+import { useLingui } from '@lingui/react/macro';
+import { Section } from 'twenty-ui/components/layout';
+import { themeCssVariables } from 'twenty-ui/theme';
 
-const StyledSettingsAdminTableCard = styled(SettingsAdminTableCard)`
-  padding-left: ${({ theme }) => theme.spacing(2)};
-  padding-right: ${({ theme }) => theme.spacing(2)};
+const StyledSettingsTableCard = styled(SettingsTableCard)`
+  padding-left: ${themeCssVariables.spacing[2]};
+  padding-right: ${themeCssVariables.spacing[2]};
 `;
 
 export const SettingsAdminHealthAccountSyncCountersTable = ({
@@ -17,39 +18,40 @@ export const SettingsAdminHealthAccountSyncCountersTable = ({
   title: string;
   description: string;
 }) => {
+  const { t } = useLingui();
+
   if (!details) {
     return null;
   }
 
   const items = [
     {
-      label: 'Active Sync',
+      label: t`Active Sync`,
       value: details.counters.ACTIVE,
     },
     {
-      label: 'Total Jobs',
+      label: t`Total Jobs`,
       value: details.totalJobs,
     },
     {
-      label: 'Failed Jobs',
+      label: t`Failed Jobs`,
       value: details.failedJobs,
     },
     {
-      label: 'Failure Rate',
+      label: t`Failure Rate`,
       value: `${details.failureRate}%`,
     },
   ];
 
   return (
-    <Section>
-      <H2Title title={title} description={description} />
-      <StyledSettingsAdminTableCard
+    <Section.Root>
+      <Section.Header title={title} description={description} />
+      <StyledSettingsTableCard
         items={items}
-        rounded
         gridAutoColumns="1fr 1fr"
         labelAlign="left"
         valueAlign="right"
       />
-    </Section>
+    </Section.Root>
   );
 };

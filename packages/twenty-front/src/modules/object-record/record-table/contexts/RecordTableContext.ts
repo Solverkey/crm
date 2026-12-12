@@ -1,14 +1,19 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { ColumnDefinition } from '@/object-record/record-table/types/ColumnDefinition';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { type RecordField } from '@/object-record/record-field/types/RecordField';
 import { createRequiredContext } from '~/utils/createRequiredContext';
+import { type ObjectRecordsPermissions } from 'twenty-shared/types';
 
-export type RecordTableContextValue = {
+type RecordTableContextValue = {
   recordTableId: string;
   viewBarId: string;
   objectNameSingular: string;
-  objectMetadataItem: ObjectMetadataItem;
-  visibleTableColumns: ColumnDefinition<FieldMetadata>[];
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  objectMetadataItems: EnrichedObjectMetadataItem[];
+  objectPermissions: ObjectRecordsPermissions;
+  isObjectReadOnly: boolean;
+  visibleRecordFields: RecordField[];
+  onRecordIdentifierClick?: (rowIndex: number, recordId: string) => void;
+  triggerEvent: 'CLICK' | 'MOUSE_DOWN';
 };
 
 export const [RecordTableContextProvider, useRecordTableContextOrThrow] =

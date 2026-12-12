@@ -3,9 +3,15 @@ import { Injectable } from '@nestjs/common';
 import { addMilliseconds } from 'date-fns';
 import ms from 'ms';
 
-import { AuthToken } from 'src/engine/core-modules/auth/dto/token.entity';
+import { type AuthToken } from 'src/engine/core-modules/auth/dto/auth-token.dto';
+import {
+  AuthException,
+  AuthExceptionCode,
+} from 'src/engine/core-modules/auth/auth.exception';
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { type TransientTokenJwtPayload } from 'src/engine/core-modules/auth/types/transient-token-jwt-payload.type';
+import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
 
 @Injectable()
 export class TransientTokenService {
@@ -14,48 +20,48 @@ export class TransientTokenService {
     private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
-  async generateTransientToken(
-    workspaceMemberId: string,
-    userId: string,
-    workspaceId: string,
-  ): Promise<AuthToken> {
-    const secret = this.jwtWrapperService.generateAppSecret(
-      'LOGIN',
-      workspaceId,
-    );
+  async generateTransientToken({
+    workspaceMemberId,
+    workspaceId,
+    userId,
+  }: Omit<TransientTokenJwtPayload, 'type' | 'sub'>): Promise<AuthToken> {
+    const jwtPayload: TransientTokenJwtPayload = {
+      sub: workspaceMemberId,
+      userId: userId,
+      workspaceId: workspaceId,
+      workspaceMemberId: workspaceMemberId,
+      type: JwtTokenTypeEnum.LOGIN,
+    };
+
     const expiresIn = this.twentyConfigService.get(
       'SHORT_TERM_TOKEN_EXPIRES_IN',
     );
 
     const expiresAt = addMilliseconds(new Date().getTime(), ms(expiresIn));
-    const jwtPayload = {
-      sub: workspaceMemberId,
-      userId,
-      workspaceId,
-    };
 
     return {
-      token: this.jwtWrapperService.sign(jwtPayload, {
-        secret,
+      token: await this.jwtWrapperService.signAsyncOrThrow(jwtPayload, {
         expiresIn,
       }),
       expiresAt,
     };
   }
 
-  async verifyTransientToken(transientToken: string): Promise<{
-    workspaceMemberId: string;
-    userId: string;
-    workspaceId: string;
-  }> {
-    await this.jwtWrapperService.verifyWorkspaceToken(transientToken, 'LOGIN');
+  async verifyTransientToken(
+    transientToken: string,
+  ): Promise<Omit<TransientTokenJwtPayload, 'type' | 'sub'>> {
+    await this.jwtWrapperService.verifyJwtToken(transientToken);
 
-    const payload = await this.jwtWrapperService.decode(transientToken);
+    const { type, ...payload } =
+      this.jwtWrapperService.decode<TransientTokenJwtPayload>(transientToken);
 
-    return {
-      workspaceMemberId: payload.sub,
-      userId: payload.userId,
-      workspaceId: payload.workspaceId,
-    };
+    if (type !== JwtTokenTypeEnum.LOGIN) {
+      throw new AuthException(
+        'Expected a transient token',
+        AuthExceptionCode.INVALID_JWT_TOKEN_TYPE,
+      );
+    }
+
+    return payload;
   }
 }

@@ -1,46 +1,120 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
-import { gmail_v1 as gmailV1 } from 'googleapis';
+import { isNonEmptyString } from '@sniptt/guards';
+import { type gmail_v1 as gmailV1, google } from 'googleapis';
+import { isDefined } from 'twenty-shared/utils';
 
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { MessageFolderImportPolicy } from 'twenty-shared/types';
+import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
+import { GoogleOAuth2ClientProvider } from 'src/modules/connected-account/oauth2-client-manager/drivers/google/google-oauth2-client.provider';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { type MessageFolderEntity } from 'src/engine/metadata-modules/message-folder/entities/message-folder.entity';
 import {
   MessageImportDriverException,
   MessageImportDriverExceptionCode,
 } from 'src/modules/messaging/message-import-manager/drivers/exceptions/message-import-driver.exception';
-import { MESSAGING_GMAIL_EXCLUDED_CATEGORIES } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-excluded-categories';
+import { MESSAGING_GMAIL_FULL_SYNC_LIST_CONCURRENCY } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-full-sync-list-concurrency.constant';
 import { MESSAGING_GMAIL_USERS_MESSAGES_LIST_MAX_RESULT } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-users-messages-list-max-result.constant';
-import { GmailClientProvider } from 'src/modules/messaging/message-import-manager/drivers/gmail/providers/gmail-client.provider';
 import { GmailGetHistoryService } from 'src/modules/messaging/message-import-manager/drivers/gmail/services/gmail-get-history.service';
-import { GmailHandleErrorService } from 'src/modules/messaging/message-import-manager/drivers/gmail/services/gmail-handle-error.service';
-import { computeGmailCategoryExcludeSearchFilter } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-gmail-category-excude-search-filter.util';
-import { computeGmailCategoryLabelId } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-gmail-category-label-id.util';
-import {
-  GetFullMessageListResponse,
-  GetPartialMessageListResponse,
-} from 'src/modules/messaging/message-import-manager/services/messaging-get-message-list.service';
-import { assertNotNull } from 'src/utils/assert';
+import { GmailMessageListFetchErrorHandler } from 'src/modules/messaging/message-import-manager/drivers/gmail/services/gmail-message-list-fetch-error-handler.service';
+import { computeGmailFullSyncListQueries } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-gmail-full-sync-list-queries.util';
+import { type GetMessageListsArgs } from 'src/modules/messaging/message-import-manager/types/get-message-lists-args.type';
+import { type GetMessageListsResponse } from 'src/modules/messaging/message-import-manager/types/get-message-lists-response.type';
 
 @Injectable()
 export class GmailGetMessageListService {
+  private readonly logger = new Logger(GmailGetMessageListService.name);
   constructor(
-    private readonly gmailClientProvider: GmailClientProvider,
     private readonly gmailGetHistoryService: GmailGetHistoryService,
-    private readonly gmailHandleErrorService: GmailHandleErrorService,
+    private readonly googleOAuth2ClientProvider: GoogleOAuth2ClientProvider,
+    private readonly gmailMessageListFetchErrorHandler: GmailMessageListFetchErrorHandler,
   ) {}
 
-  public async getFullMessageList(
+  async getMessageListWithoutCursor(
     connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'provider' | 'refreshToken' | 'id' | 'handle'
+      ConnectedAccountEntity,
+      'provider' | 'id' | 'handle'
     >,
-  ): Promise<GetFullMessageListResponse> {
-    const gmailClient =
-      await this.gmailClientProvider.getGmailClient(connectedAccount);
+    messageFolders: Pick<MessageFolderEntity, 'externalId' | 'isSynced'>[],
+    messageChannel: Pick<MessageChannelEntity, 'messageFolderImportPolicy'>,
+  ): Promise<GetMessageListsResponse> {
+    const oAuth2Client = await this.googleOAuth2ClientProvider.getClient(
+      connectedAccount.id,
+    );
+    const gmailClient = google.gmail({
+      version: 'v1',
+      auth: oAuth2Client,
+    });
 
+    const profile = await gmailClient.users
+      .getProfile({ userId: 'me' })
+      .catch((error) => {
+        this.gmailMessageListFetchErrorHandler.handleError(error);
+      });
+
+    const nextSyncCursor = profile?.data?.historyId;
+
+    if (!isNonEmptyString(nextSyncCursor)) {
+      throw new MessageImportDriverException(
+        `No historyId found in profile for connected account ${connectedAccount.id}`,
+        MessageImportDriverExceptionCode.NO_NEXT_SYNC_CURSOR,
+      );
+    }
+
+    const listQueries = computeGmailFullSyncListQueries({
+      messageFolders,
+      messageFolderImportPolicy: messageChannel.messageFolderImportPolicy,
+    });
+
+    const messageExternalIds = new Set<string>();
+    const pendingListQueries = [...listQueries];
+
+    const runPendingListQueries = async () => {
+      for (
+        let listQuery = pendingListQueries.shift();
+        isDefined(listQuery);
+        listQuery = pendingListQueries.shift()
+      ) {
+        for (const messageExternalId of await this.listMessageExternalIds({
+          gmailClient,
+          connectedAccount,
+          listQuery,
+        })) {
+          messageExternalIds.add(messageExternalId);
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from(
+        { length: MESSAGING_GMAIL_FULL_SYNC_LIST_CONCURRENCY },
+        runPendingListQueries,
+      ),
+    );
+
+    return [
+      {
+        messageExternalIds: [...messageExternalIds],
+        nextSyncCursor,
+        previousSyncCursor: '',
+        messageExternalIdsToDelete: [],
+        folderId: undefined,
+      },
+    ];
+  }
+
+  private async listMessageExternalIds({
+    gmailClient,
+    connectedAccount,
+    listQuery,
+  }: {
+    gmailClient: gmailV1.Gmail;
+    connectedAccount: Pick<ConnectedAccountEntity, 'id'>;
+    listQuery: { labelIds?: string[]; searchFilter: string };
+  }): Promise<string[]> {
+    const messageExternalIds: string[] = [];
     let pageToken: string | undefined;
     let hasMoreMessages = true;
-
-    const messageExternalIds: string[] = [];
 
     while (hasMoreMessages) {
       const messageList = await gmailClient.users.messages
@@ -48,12 +122,18 @@ export class GmailGetMessageListService {
           userId: 'me',
           maxResults: MESSAGING_GMAIL_USERS_MESSAGES_LIST_MAX_RESULT,
           pageToken,
-          q: computeGmailCategoryExcludeSearchFilter(
-            MESSAGING_GMAIL_EXCLUDED_CATEGORIES,
-          ),
+          labelIds: listQuery.labelIds,
+          q: listQuery.searchFilter,
         })
         .catch((error) => {
-          this.gmailHandleErrorService.handleGmailMessageListFetchError(error);
+          this.logger.error(
+            `Connected account ${connectedAccount.id}: Error fetching message list: ${error.message}`,
+          );
+          this.logger.error(
+            `Connected account ${connectedAccount.id}: Error fetching message list: ${JSON.stringify(error)}`,
+          );
+
+          this.gmailMessageListFetchErrorHandler.handleError(error);
 
           return {
             data: {
@@ -63,116 +143,85 @@ export class GmailGetMessageListService {
           };
         });
 
-      const { messages } = messageList.data;
-      const hasMessages = messages && messages.length > 0;
+      const messages = messageList.data.messages ?? [];
 
-      if (!hasMessages) {
+      if (messages.length === 0) {
         break;
       }
 
       pageToken = messageList.data.nextPageToken ?? undefined;
-      hasMoreMessages = !!pageToken;
+      hasMoreMessages = isNonEmptyString(pageToken);
 
-      // @ts-expect-error legacy noImplicitAny
-      messageExternalIds.push(...messages.map((message) => message.id));
+      for (const message of messages) {
+        if (isNonEmptyString(message.id)) {
+          messageExternalIds.push(message.id);
+        }
+      }
     }
 
-    if (messageExternalIds.length === 0) {
-      return {
-        messageExternalIds,
-        nextSyncCursor: '',
-      };
-    }
+    return messageExternalIds;
+  }
 
-    const firstMessageExternalId = messageExternalIds[0];
-    const firstMessageContent = await gmailClient.users.messages
-      .get({
-        userId: 'me',
-        id: firstMessageExternalId,
-      })
-      .catch((error) => {
-        this.gmailHandleErrorService.handleGmailMessagesImportError(
-          error,
-          firstMessageExternalId as string,
+  public async getMessageLists({
+    messageChannel,
+    connectedAccount,
+    messageFolders,
+  }: GetMessageListsArgs): Promise<GetMessageListsResponse> {
+    if (
+      messageChannel.messageFolderImportPolicy ===
+      MessageFolderImportPolicy.SELECTED_FOLDERS
+    ) {
+      const foldersToSync = messageFolders.filter((folder) => folder.isSynced);
+
+      if (foldersToSync.length === 0) {
+        this.logger.warn(
+          `Connected account ${connectedAccount.id} Message Channel: ${messageChannel.id}: No folders to process`,
         );
-      });
 
-    const nextSyncCursor = firstMessageContent?.data?.historyId;
+        return [];
+      }
+    }
 
-    if (!nextSyncCursor) {
-      throw new MessageImportDriverException(
-        `No historyId found for message ${firstMessageExternalId} for connected account ${connectedAccount.id}`,
-        MessageImportDriverExceptionCode.NO_NEXT_SYNC_CURSOR,
+    const oAuth2Client = await this.googleOAuth2ClientProvider.getClient(
+      connectedAccount.id,
+    );
+    const gmailClient = google.gmail({
+      version: 'v1',
+      auth: oAuth2Client,
+    });
+
+    if (!isNonEmptyString(messageChannel.syncCursor)) {
+      return this.getMessageListWithoutCursor(
+        connectedAccount,
+        messageFolders,
+        messageChannel,
       );
     }
 
-    return { messageExternalIds, nextSyncCursor };
-  }
-
-  public async getPartialMessageList(
-    connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'provider' | 'refreshToken' | 'id'
-    >,
-    syncCursor: string,
-  ): Promise<GetPartialMessageListResponse> {
-    const gmailClient =
-      await this.gmailClientProvider.getGmailClient(connectedAccount);
-
     const { history, historyId: nextSyncCursor } =
-      await this.gmailGetHistoryService.getHistory(gmailClient, syncCursor);
+      await this.gmailGetHistoryService.getHistory(
+        gmailClient,
+        messageChannel.syncCursor,
+      );
 
     const { messagesAdded, messagesDeleted } =
       await this.gmailGetHistoryService.getMessageIdsFromHistory(history);
 
-    const messageIdsToFilter = await this.getEmailIdsFromExcludedCategories(
-      gmailClient,
-      syncCursor,
-    );
-
-    const messagesAddedFiltered = messagesAdded.filter(
-      (messageId) => !messageIdsToFilter.includes(messageId),
-    );
-
-    if (!nextSyncCursor) {
+    if (!isNonEmptyString(nextSyncCursor)) {
       throw new MessageImportDriverException(
         `No nextSyncCursor found for connected account ${connectedAccount.id}`,
         MessageImportDriverExceptionCode.NO_NEXT_SYNC_CURSOR,
       );
     }
 
-    return {
-      messageExternalIds: messagesAddedFiltered,
-      messageExternalIdsToDelete: messagesDeleted,
-      previousSyncCursor: syncCursor,
-      nextSyncCursor,
-    };
-  }
-
-  private async getEmailIdsFromExcludedCategories(
-    gmailClient: gmailV1.Gmail,
-    lastSyncHistoryId: string,
-  ): Promise<string[]> {
-    const emailIds: string[] = [];
-
-    for (const category of MESSAGING_GMAIL_EXCLUDED_CATEGORIES) {
-      const { history } = await this.gmailGetHistoryService.getHistory(
-        gmailClient,
-        lastSyncHistoryId,
-        ['messageAdded'],
-        computeGmailCategoryLabelId(category),
-      );
-
-      const emailIdsFromCategory = history
-        .map((history) => history.messagesAdded)
-        .flat()
-        .map((message) => message?.message?.id)
-        .filter((id) => id)
-        .filter(assertNotNull);
-
-      emailIds.push(...emailIdsFromCategory);
-    }
-
-    return emailIds;
+    return [
+      {
+        messageExternalIds: messagesAdded,
+        messageExternalIdsToDelete: messagesDeleted,
+        previousSyncCursor: messageChannel.syncCursor,
+        nextSyncCursor,
+        folderId: undefined,
+      },
+    ];
   }
 }

@@ -1,58 +1,124 @@
-import { useLinkedObjectsTitle } from '@/activities/timeline-activities/hooks/useLinkedObjectsTitle';
-import { TimelineActivity } from '@/activities/timeline-activities/types/TimelineActivity';
-import { ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
-import { getActivityTargetObjectFieldIdName } from '@/activities/utils/getActivityTargetObjectFieldIdName';
-import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { generateDepthOneRecordGqlFields } from '@/object-record/graphql/utils/generateDepthOneRecordGqlFields';
-import { useFindManyRecords } from '@/object-record/hooks/useFindManyRecords';
-import { isDefined } from 'twenty-shared/utils';
+import { useCallback, useMemo } from 'react';
 
-// do we need to test this?
+import { useLinkedRecordsIdentifiers } from '@/activities/timeline-activities/hooks/useLinkedRecordsIdentifiers';
+import { type TimelineActivity } from '@/activities/timeline-activities/types/TimelineActivity';
+import { getTimelineActivityRecordGqlFields } from '@/activities/timeline-activities/utils/getTimelineActivityRecordGqlFields';
+import { type ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
+import { useListenToObjectRecordOperationBrowserEvent } from '@/browser-event/hooks/useListenToObjectRecordOperationBrowserEvent';
+import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
+import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
+import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
+import { useFindManyRecords } from '@/object-record/hooks/useFindManyRecords';
+import { useListenToEventsForQuery } from '@/sse-db-event/hooks/useListenToEventsForQuery';
+import {
+  StandardObjectNameSingular,
+  type RecordGqlOperationFilter,
+} from 'twenty-shared/types';
+import { capitalize, isDefined } from 'twenty-shared/utils';
+
 export const useTimelineActivities = (
   targetableObject: ActivityTargetableObject,
 ) => {
-  const targetableObjectFieldIdName = getActivityTargetObjectFieldIdName({
-    nameSingular: targetableObject.targetObjectNameSingular,
-  });
+  const targetableObjectFieldIdName = `target${capitalize(targetableObject.targetObjectNameSingular)}Id`;
 
-  const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular: CoreObjectNameSingular.TimelineActivity,
-  });
+  const filter: RecordGqlOperationFilter = useMemo(
+    () => ({
+      [targetableObjectFieldIdName]: {
+        eq: targetableObject.id,
+      },
+    }),
+    [targetableObjectFieldIdName, targetableObject.id],
+  );
+
+  const { objectMetadataItem: timelineActivityMetadata } =
+    useObjectMetadataItem({
+      objectNameSingular: StandardObjectNameSingular.TimelineActivity,
+    });
+
+  const { objectMetadataItems } = useFilteredObjectMetadataItems();
+  const { objectMetadataItems: allObjectMetadataItems } =
+    useObjectMetadataItems();
+
+  const hasTimelineActivityField = timelineActivityMetadata.fields.some(
+    (field) =>
+      isDefined(field.morphRelations) &&
+      field.morphRelations.some(
+        (morphRelation) =>
+          morphRelation.targetObjectMetadata?.nameSingular ===
+          targetableObject.targetObjectNameSingular,
+      ),
+  );
+
+  const recordGqlFields = useMemo(
+    () =>
+      getTimelineActivityRecordGqlFields({
+        objectMetadataItems: allObjectMetadataItems,
+        fields: timelineActivityMetadata.fields,
+      }),
+    [allObjectMetadataItems, timelineActivityMetadata.fields],
+  );
 
   const {
     records: timelineActivities,
     loading: loadingTimelineActivities,
     fetchMoreRecords,
+    refetch,
   } = useFindManyRecords<TimelineActivity>({
-    objectNameSingular: CoreObjectNameSingular.TimelineActivity,
-    filter: {
-      [targetableObjectFieldIdName]: {
-        eq: targetableObject.id,
-      },
-    },
+    skip: !hasTimelineActivityField,
+    objectNameSingular: StandardObjectNameSingular.TimelineActivity,
+    filter,
     orderBy: [
       {
-        createdAt: 'DescNullsFirst',
+        happensAt: 'DescNullsFirst',
       },
     ],
-    recordGqlFields: generateDepthOneRecordGqlFields({ objectMetadataItem }),
+    recordGqlFields,
     fetchPolicy: 'cache-and-network',
   });
 
-  const activityIds = timelineActivities
-    .filter((timelineActivity) => timelineActivity.name.match(/note|task/i))
-    .map((timelineActivity) => timelineActivity.linkedRecordId)
-    .filter(isDefined);
+  const operationSignature = useMemo(
+    () => ({
+      objectNameSingular: StandardObjectNameSingular.TimelineActivity,
+      variables: {
+        filter,
+      },
+    }),
+    [filter],
+  );
 
-  const { loading: loadingLinkedObjectsTitle } =
-    useLinkedObjectsTitle(activityIds);
+  useListenToEventsForQuery({
+    queryId: `timeline-activities-${targetableObject.targetObjectNameSingular}-${targetableObject.id}`,
+    operationSignature,
+    skip: !hasTimelineActivityField,
+  });
 
-  const loading = loadingTimelineActivities || loadingLinkedObjectsTitle;
+  const handleTimelineActivityOperation = useCallback(() => {
+    if (!hasTimelineActivityField) {
+      return;
+    }
+
+    refetch();
+  }, [hasTimelineActivityField, refetch]);
+
+  useListenToObjectRecordOperationBrowserEvent({
+    onObjectRecordOperationBrowserEvent: handleTimelineActivityOperation,
+    objectMetadataItemId: timelineActivityMetadata.id,
+  });
+
+  const { result: linkedRecordsByObjectNamePlural } =
+    useLinkedRecordsIdentifiers({ timelineActivities, objectMetadataItems });
+
+  const firstQueryLoading =
+    loadingTimelineActivities && timelineActivities.length === 0;
+
+  const loadingMore =
+    loadingTimelineActivities && timelineActivities.length > 0;
 
   return {
     timelineActivities,
-    loading,
+    firstQueryLoading,
+    loadingMore,
     fetchMoreRecords,
+    linkedRecords: Object.values(linkedRecordsByObjectNamePlural).flat(),
   };
 };

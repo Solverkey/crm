@@ -1,21 +1,12 @@
-import { createFamilyState } from '@/ui/utilities/state/utils/createFamilyState';
-import { Role } from '~/generated/graphql';
+import { createAtomFamilyState } from '@/ui/utilities/state/jotai/utils/createAtomFamilyState';
+import { type RoleWithPartialMembers } from '@/settings/roles/types/RoleWithPartialMembers';
+import { DEFAULT_SETTINGS_DRAFT_ROLE } from '@/settings/roles/constants/DefaultSettingsDraftRole';
 
-export const settingsDraftRoleFamilyState = createFamilyState<Role, string>({
+export const settingsDraftRoleFamilyState = createAtomFamilyState<
+  RoleWithPartialMembers,
+  string
+>({
   key: 'settingsDraftRoleFamilyState',
-  defaultValue: {
-    id: '',
-    label: '',
-    description: '',
-    icon: '',
-    canDestroyAllObjectRecords: false,
-    canReadAllObjectRecords: false,
-    canSoftDeleteAllObjectRecords: false,
-    canUpdateAllObjectRecords: false,
-    canUpdateAllSettings: false,
-    isEditable: false,
-    workspaceMembers: [],
-    settingPermissions: [],
-    objectPermissions: [],
-  },
+  scope: 'routed-flow',
+  defaultValue: DEFAULT_SETTINGS_DRAFT_ROLE,
 });

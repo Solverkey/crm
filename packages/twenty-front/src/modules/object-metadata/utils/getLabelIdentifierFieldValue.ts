@@ -1,24 +1,25 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
-import { isDefined } from 'twenty-shared/utils';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { t } from '@lingui/core/macro';
+import { isDefined, isFieldValueRestricted } from 'twenty-shared/utils';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 export const getLabelIdentifierFieldValue = (
   record: ObjectRecord,
   labelIdentifierFieldMetadataItem: FieldMetadataItem | undefined,
-  objectNameSingular: string,
 ): string => {
   if (!isDefined(labelIdentifierFieldMetadataItem)) {
     return record.id;
   }
 
-  if (
-    objectNameSingular === CoreObjectNameSingular.WorkspaceMember ||
-    labelIdentifierFieldMetadataItem.type === FieldMetadataType.FULL_NAME
-  ) {
-    return `${record[labelIdentifierFieldMetadataItem.name]?.firstName ?? ''} ${record[labelIdentifierFieldMetadataItem.name]?.lastName ?? ''}`;
+  const recordIdentifierValue = record[labelIdentifierFieldMetadataItem.name];
+  if (labelIdentifierFieldMetadataItem.type === FieldMetadataType.FULL_NAME) {
+    return `${recordIdentifierValue?.firstName ?? ''} ${recordIdentifierValue?.lastName ?? ''}`;
   }
 
-  return record[labelIdentifierFieldMetadataItem.name] ?? '';
+  if (isFieldValueRestricted(recordIdentifierValue)) {
+    return t`Not shared`;
+  }
+
+  return isDefined(recordIdentifierValue) ? `${recordIdentifierValue}` : '';
 };

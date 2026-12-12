@@ -1,8 +1,12 @@
-import { RECORD_GROUP_REORDER_CONFIRMATION_MODAL_ID } from '@/object-record/record-group/constants/RecordGroupReorderConfirmationModalId';
+import { RECORD_GROUP_SORT_LABELS } from '@/object-record/record-group/constants/RecordGroupSortLabels';
+import { getRecordGroupReorderConfirmationModalId } from '@/object-record/record-group/utils/getRecordGroupReorderConfirmationModalId';
+import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { recordIndexRecordGroupSortComponentState } from '@/object-record/record-index/states/recordIndexRecordGroupSortComponentState';
-import { ConfirmationModal } from '@/ui/layout/modal/components/ConfirmationModal';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useLingui } from '@lingui/react/macro';
 
 type RecordGroupReorderConfirmationModalProps = {
   onConfirmClick: () => void;
@@ -10,19 +14,29 @@ type RecordGroupReorderConfirmationModalProps = {
 
 export const RecordGroupReorderConfirmationModal = ({
   onConfirmClick,
-}: RecordGroupReorderConfirmationModalProps) => {
-  const recordGroupSort = useRecoilComponentValueV2(
+}: RecordGroupReorderConfirmationModalProps): ReactNode => {
+  const { t } = useLingui();
+  const { recordIndexId } = useRecordIndexContextOrThrow();
+  const recordIndexRecordGroupSort = useAtomComponentStateValue(
     recordIndexRecordGroupSortComponentState,
   );
 
-  return createPortal(
-    <ConfirmationModal
-      modalId={RECORD_GROUP_REORDER_CONFIRMATION_MODAL_ID}
-      title="Group sorting"
-      subtitle={`Would you like to remove ${recordGroupSort} group sorting?`}
-      onConfirmClick={onConfirmClick}
-      confirmButtonText="Remove"
-    />,
-    document.body,
+  const recordGroupSortLabel = t(
+    RECORD_GROUP_SORT_LABELS[recordIndexRecordGroupSort],
+  );
+
+  return (
+    <>
+      {createPortal(
+        <ConfirmationDialog
+          dialogId={getRecordGroupReorderConfirmationModalId(recordIndexId)}
+          title={t`Group sorting`}
+          subtitle={t`Would you like to remove ${recordGroupSortLabel} group sorting?`}
+          onConfirmClick={onConfirmClick}
+          confirmButtonText={t`Remove`}
+        />,
+        document.body,
+      )}
+    </>
   );
 };

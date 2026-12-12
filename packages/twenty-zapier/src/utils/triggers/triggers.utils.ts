@@ -1,10 +1,11 @@
-import { Bundle, ZObject } from 'zapier-platform-core';
+import { type Bundle, type ZObject } from 'zapier-platform-core';
 
-import handleQueryParams from '../../utils/handleQueryParams';
 import requestDb, {
   requestDbViaRestApi,
   requestSchema,
-} from '../../utils/requestDb';
+} from 'src/utils/requestDb';
+import handleQueryParams from 'src/utils/handleQueryParams';
+import { type InputData } from 'src/utils/data.types';
 
 export enum DatabaseEventAction {
   CREATED = 'created',
@@ -12,30 +13,57 @@ export enum DatabaseEventAction {
   DELETED = 'deleted',
 }
 
+const getApiKeyRoleId = async ({
+  z,
+  bundle,
+}: {
+  z: ZObject;
+  bundle: Bundle;
+}): Promise<string> => {
+  const [, payload] = bundle.authData.apiKey.split('.');
+  const { jti: apiKeyId } = JSON.parse(
+    Buffer.from(payload, 'base64url').toString(),
+  );
+  const result = await requestDb({
+    z,
+    bundle,
+    query: `query apiKey {apiKey(input: {id: "${apiKeyId}"}) {role {id}}}`,
+    endpoint: 'metadata',
+  });
+  return result.data.apiKey.role.id;
+};
+
 export const performSubscribe = async (z: ZObject, bundle: Bundle) => {
   const data = {
     targetUrl: bundle.targetUrl,
     operations: [
       `${bundle.inputData.nameSingular}.${bundle.inputData.operation}`,
     ],
+    secret: '',
+    roleId: await getApiKeyRoleId({ z, bundle }),
   };
-  const result = await requestDb(
+  const result = await requestDb({
     z,
     bundle,
-    `mutation createWebhook {createWebhook(data:{${handleQueryParams(
+    query: `mutation createWebhook {createWebhook(input:{${handleQueryParams(
       data,
     )}}) {id}}`,
-  );
+    endpoint: 'metadata',
+  });
   return result.data.createWebhook;
 };
 
-export const performUnsubscribe = async (z: ZObject, bundle: Bundle) => {
+export const performUnsubscribe = async (
+  z: ZObject,
+  bundle: Bundle,
+): Promise<boolean> => {
   const data = { id: bundle.subscribeData?.id };
-  const result = await requestDb(
+  const result = await requestDb({
     z,
     bundle,
-    `mutation deleteWebhook {deleteWebhook(${handleQueryParams(data)}) {id}}`,
-  );
+    query: `mutation deleteWebhook {deleteWebhook(${handleQueryParams(data)}) {id}}`,
+    endpoint: 'metadata',
+  });
   return result.data.deleteWebhook;
 };
 
@@ -78,7 +106,7 @@ const getNamePluralFromNameSingular = async (
 
 export const performList = async (
   z: ZObject,
-  bundle: Bundle,
+  bundle: Bundle<InputData>,
 ): Promise<{ record: Record<string, any>; updatedFields?: string[] }[]> => {
   const nameSingular = bundle.inputData.nameSingular;
   const namePlural = await getNamePluralFromNameSingular(
@@ -90,9 +118,7 @@ export const performList = async (
   return results.map((result) => ({
     record: result,
     ...(bundle.inputData.operation === DatabaseEventAction.UPDATED && {
-      updatedFields: [
-        Object.keys(result).filter((key) => key !== 'id')?.[0],
-      ] || ['updatedField'],
+      updatedFields: [Object.keys(result).filter((key) => key !== 'id')?.[0]],
     }),
   }));
 };

@@ -1,23 +1,25 @@
-import { useSetRecoilState } from 'recoil';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useMutation } from '@apollo/client/react';
+import { useToast } from 'twenty-ui/components/feedback';
 import {
-  useSendInvitationsMutation,
-  SendInvitationsMutationVariables,
-} from '~/generated/graphql';
-import { workspaceInvitationsState } from '../states/workspaceInvitationsStates';
+  type SendInvitationsMutationVariables,
+  GetWorkspaceInvitationsDocument,
+  SendInvitationsDocument,
+} from '~/generated-metadata/graphql';
 
 export const useCreateWorkspaceInvitation = () => {
-  const [sendInvitationsMutation] = useSendInvitationsMutation();
+  const [sendInvitationsMutation] = useMutation(SendInvitationsDocument);
 
-  const setWorkspaceInvitations = useSetRecoilState(workspaceInvitationsState);
+  const { enqueueToast } = useToast();
 
-  const sendInvitation = async (emails: SendInvitationsMutationVariables) => {
+  const sendInvitation = async (
+    variables: SendInvitationsMutationVariables,
+  ) => {
     return await sendInvitationsMutation({
-      variables: emails,
-      onCompleted: (data) => {
-        setWorkspaceInvitations((workspaceInvitations) => [
-          ...workspaceInvitations,
-          ...data.sendInvitations.result,
-        ]);
+      variables,
+      refetchQueries: [GetWorkspaceInvitationsDocument],
+      onError: (error) => {
+        enqueueToast(getToastOptionsFromError({ error }));
       },
     });
   };

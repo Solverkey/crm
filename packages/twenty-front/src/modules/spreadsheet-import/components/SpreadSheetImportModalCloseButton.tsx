@@ -1,12 +1,8 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
-import { useSpreadsheetImportInitialStep } from '@/spreadsheet-import/hooks/useSpreadsheetImportInitialStep';
-import { useSpreadsheetImportInternal } from '@/spreadsheet-import/hooks/useSpreadsheetImportInternal';
-import { useDialogManager } from '@/ui/feedback/dialog-manager/hooks/useDialogManager';
-import { useStepBar } from '@/ui/navigation/step-bar/hooks/useStepBar';
+import { IconX } from 'twenty-ui/icon';
+import { IconButton } from 'twenty-ui/components/input';
 import { useLingui } from '@lingui/react/macro';
-import { IconX } from 'twenty-ui/display';
-import { IconButton } from 'twenty-ui/input';
 
 const StyledCloseButtonContainer = styled.div`
   align-items: center;
@@ -20,49 +16,18 @@ const StyledCloseButtonContainer = styled.div`
 `;
 
 type SpreadSheetImportModalCloseButtonProps = {
-  onClose?: () => void;
+  onClose: () => void;
 };
 
 export const SpreadSheetImportModalCloseButton = ({
   onClose,
 }: SpreadSheetImportModalCloseButtonProps) => {
-  const { initialStepState } = useSpreadsheetImportInternal();
-
-  const { initialStep } = useSpreadsheetImportInitialStep(
-    initialStepState?.type,
-  );
-
-  const { activeStep } = useStepBar({
-    initialStep,
-  });
-
-  const { enqueueDialog } = useDialogManager();
-
   const { t } = useLingui();
-
-  const handleClose = () => {
-    if (activeStep === -1) {
-      onClose?.();
-      return;
-    }
-    enqueueDialog({
-      title: t`Exit import flow`,
-      message: t`Are you sure? Your current information will not be saved.`,
-      buttons: [
-        { title: t`Cancel` },
-        {
-          title: t`Exit`,
-          onClick: onClose,
-          accent: 'danger',
-          role: 'confirm',
-        },
-      ],
-    });
-  };
-
   return (
     <StyledCloseButtonContainer>
-      <IconButton Icon={IconX} onClick={handleClose} />
+      <IconButton aria-label={t`Close import`} onClick={onClose}>
+        <IconX />
+      </IconButton>
     </StyledCloseButtonContainer>
   );
 };

@@ -1,7 +1,6 @@
-import { i18n } from '@lingui/core';
 import { Trans } from '@lingui/react';
-import { Img } from '@react-email/components';
-import { emailTheme } from 'src/common-style';
+import { Img } from 'react-email';
+import { canvasTheme } from 'src/common-style';
 
 import { BaseEmail } from 'src/components/BaseEmail';
 import { CallToAction } from 'src/components/CallToAction';
@@ -10,8 +9,10 @@ import { HighlightedText } from 'src/components/HighlightedText';
 import { Link } from 'src/components/Link';
 import { MainText } from 'src/components/MainText';
 import { Title } from 'src/components/Title';
+import { DEFAULT_WORKSPACE_LOGO } from 'src/constants/DefaultWorkspaceLogo';
 import { capitalize } from 'src/utils/capitalize';
-import { APP_LOCALES } from 'twenty-shared/translations';
+import { createI18nInstance } from 'src/utils/i18n.utils';
+import { type APP_LOCALES } from 'twenty-shared/translations';
 import { getImageAbsoluteURI } from 'twenty-shared/utils';
 
 type SendApprovedAccessDomainValidationProps = {
@@ -35,6 +36,7 @@ export const SendApprovedAccessDomainValidation = ({
   serverUrl,
   locale,
 }: SendApprovedAccessDomainValidationProps) => {
+  const i18n = createI18nInstance(locale);
   const workspaceLogo = workspace.logo
     ? getImageAbsoluteURI({ imageUrl: workspace.logo, baseUrl: serverUrl })
     : null;
@@ -54,7 +56,7 @@ export const SendApprovedAccessDomainValidation = ({
               <Link
                 href={`mailto:${senderEmail}`}
                 value={senderEmail}
-                color={emailTheme.font.colors.blue}
+                color={canvasTheme.font.colors.blue}
               />
             ),
             1: <b />,
@@ -63,16 +65,12 @@ export const SendApprovedAccessDomainValidation = ({
         <br />
       </MainText>
       <HighlightedContainer>
-        {workspaceLogo ? (
-          <Img
-            src={workspaceLogo}
-            width={40}
-            height={40}
-            alt="Workspace logo"
-          />
-        ) : (
-          <></>
-        )}
+        <Img
+          src={workspaceLogo ?? DEFAULT_WORKSPACE_LOGO}
+          width={40}
+          height={40}
+          alt={workspace.name ?? i18n._('Workspace logo')}
+        />
         {workspace.name ? <HighlightedText value={workspace.name} /> : <></>}
         <CallToAction href={link} value={i18n._('Validate domain')} />
       </HighlightedContainer>
@@ -95,6 +93,6 @@ SendApprovedAccessDomainValidation.PreviewProps = {
   },
   serverUrl: 'https://app.twenty.com',
   locale: 'en',
-} as SendApprovedAccessDomainValidationProps;
+};
 
 export default SendApprovedAccessDomainValidation;

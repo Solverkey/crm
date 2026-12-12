@@ -1,88 +1,153 @@
-import styled from '@emotion/styled';
-import { useContext, useMemo } from 'react';
+import { styled } from '@linaria/react';
+import { useContext } from 'react';
+import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 
+import { useRecordFieldColumnKind } from '@/object-record/record-column-scope/hooks/useRecordFieldColumnKind';
+import { RECORD_TABLE_FIRST_COLUMN_LEFT_CSS_VAR } from '@/object-record/record-table/components/RecordTableStyleWrapper';
+import { RECORD_TABLE_CELL_CONTENT_CLASS_NAME } from '@/object-record/record-table/constants/RecordTableCellContentClassName';
+import { getRecordTableColumnFieldWidthCSSVariableName } from '@/object-record/record-table/utils/getRecordTableColumnFieldWidthCSSVariableName';
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
+import { TABLE_Z_INDEX } from '@/object-record/record-table/constants/TableZIndex';
+import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
 import { RecordTableColumnAggregateFooterCellContext } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterCellContext';
+import { RecordTableColumnAggregateFooterValue } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterValue';
 import { RecordTableColumnFooterWithDropdown } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterWithDropdown';
-import { tableColumnsComponentState } from '@/object-record/record-table/states/tableColumnsComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { mapArrayToObject } from '~/utils/array/mapArrayToObject';
+import { hasAggregateOperationForViewFieldFamilySelector } from '@/object-record/record-table/record-table-footer/states/hasAggregateOperationForViewFieldFamilySelector';
+import { isRecordTableColumnResizableComponentState } from '@/object-record/record-table/states/isRecordTableColumnResizableComponentState';
+import { useIsRecordTableWidgetAggregateNonInteractive } from '@/object-record/record-table-widget/hooks/useIsRecordTableWidgetAggregateNonInteractive';
+import { getRecordTableColumnFieldWidthClassName } from '@/object-record/record-table/utils/getRecordTableColumnFieldWidthClassName';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { cx } from '@linaria/core';
+import { findById, isDefined } from 'twenty-shared/utils';
 
-const COLUMN_MIN_WIDTH = 104;
+const FIRST_COLUMN_WIDTH_CSS_VAR = `var(${getRecordTableColumnFieldWidthCSSVariableName(0)})`;
 
-const StyledColumnFooterCell = styled.td<{
+const StyledColumnFooterCell = styled.div<{
   columnWidth: number;
-  isFirstCell?: boolean;
+  isFirstCell: boolean;
+  isReadOnly: boolean;
 }>`
-  background-color: ${({ theme }) => theme.background.primary};
-  color: ${({ theme }) => theme.font.color.tertiary};
+  background-color: ${themeCssVariables.background.primary};
+  border-right: solid 1px ${themeCssVariables.background.primary};
+
+  bottom: 0;
+
+  color: ${themeCssVariables.font.color.tertiary};
+
+  cursor: ${({ isReadOnly }) => (isReadOnly ? 'default' : 'pointer')};
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
+
+  inset-inline-start: ${({ isFirstCell }) =>
+    isFirstCell ? `var(${RECORD_TABLE_FIRST_COLUMN_LEFT_CSS_VAR})` : 'auto'};
+
+  @media (hover: hover) {
+    &:hover {
+      background: ${({ isReadOnly }) =>
+        isReadOnly
+          ? themeCssVariables.background.primary
+          : themeCssVariables.background.secondary};
+    }
+  }
+
+  min-width: ${({ columnWidth }) => columnWidth}px;
+
   overflow: hidden;
+
   padding: 0;
 
-  position: relative;
-  ${({ columnWidth }) => `
-      min-width: ${columnWidth}px;
-      width: ${columnWidth}px;
-      `}
+  position: sticky;
   text-align: left;
-  transition: 0.3s ease;
-  ${({ theme }) => {
-    return `
-    &:hover {
-      background: ${theme.background.secondary};
-    };
-    &:active {
-      background: ${theme.background.tertiary};
-    };
-    `;
-  }};
-  height: 32px;
 
-  user-select: none;
-  overflow: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  *::-webkit-scrollbar {
-    display: none;
+  width: ${({ columnWidth }) => columnWidth}px;
+
+  z-index: ${({ isFirstCell }) =>
+    isFirstCell
+      ? TABLE_Z_INDEX.footer.stickyColumn
+      : TABLE_Z_INDEX.footer.default};
+
+  @media (max-width: ${MOBILE_VIEWPORT}px) {
+    max-width: ${({ isFirstCell }) =>
+      isFirstCell ? FIRST_COLUMN_WIDTH_CSS_VAR : 'none'};
+    min-width: ${({ isFirstCell }) =>
+      isFirstCell ? FIRST_COLUMN_WIDTH_CSS_VAR : '0'};
+    width: ${({ isFirstCell }) =>
+      isFirstCell ? FIRST_COLUMN_WIDTH_CSS_VAR : 'auto'};
   }
 `;
 
 const StyledColumnFootContainer = styled.div`
   position: relative;
-  z-index: 1;
   width: 100%;
+  z-index: 1;
 `;
 
 export const RecordTableAggregateFooterCell = ({
-  isFirstCell = false,
+  columnIndex,
   currentRecordGroupId,
 }: {
-  isFirstCell?: boolean;
+  columnIndex: number;
   currentRecordGroupId?: string;
 }) => {
-  const tableColumns = useRecoilComponentValueV2(tableColumnsComponentState);
-  const tableColumnsByKey = useMemo(
-    () =>
-      mapArrayToObject(tableColumns, ({ fieldMetadataId }) => fieldMetadataId),
-    [tableColumns],
-  );
-  const { fieldMetadataId } = useContext(
+  const { visibleRecordFields } = useRecordTableContextOrThrow();
+
+  const { fieldMetadataId, viewFieldId } = useContext(
     RecordTableColumnAggregateFooterCellContext,
   );
 
+  const hasAggregateOperationForViewField = useAtomFamilySelectorValue(
+    hasAggregateOperationForViewFieldFamilySelector,
+    { viewFieldId },
+  );
+
+  const isRecordTableColumnResizable = useAtomComponentStateValue(
+    isRecordTableColumnResizableComponentState,
+  );
+
+  const recordField = visibleRecordFields.find(findById(viewFieldId));
+
+  const { kind: columnKind } = useRecordFieldColumnKind(viewFieldId);
+
+  // A total over a lookup or a summary would count related records, not add up what the cells show
+  const isComputedColumn = columnKind === 'lookup' || columnKind === 'summary';
+
+  const isFooterReadOnly =
+    (useIsRecordTableWidgetAggregateNonInteractive() ??
+      !isRecordTableColumnResizable) ||
+    isComputedColumn;
+
+  const isFirstCell = columnIndex === 0;
+
+  if (!isDefined(recordField)) {
+    return null;
+  }
+
   return (
     <StyledColumnFooterCell
-      columnWidth={Math.max(
-        tableColumnsByKey[fieldMetadataId].size + 24,
-        COLUMN_MIN_WIDTH,
-      )}
-      colSpan={isFirstCell ? 2 : undefined}
+      columnWidth={recordField.size + 1}
       isFirstCell={isFirstCell}
+      isReadOnly={isFooterReadOnly}
+      className={cx(
+        'footer-cell',
+        getRecordTableColumnFieldWidthClassName(columnIndex),
+      )}
     >
-      <StyledColumnFootContainer>
-        <RecordTableColumnFooterWithDropdown
-          currentRecordGroupId={currentRecordGroupId}
-          isFirstCell={isFirstCell}
-        />
+      <StyledColumnFootContainer
+        className={RECORD_TABLE_CELL_CONTENT_CLASS_NAME}
+      >
+        {isFooterReadOnly ? (
+          hasAggregateOperationForViewField && !isComputedColumn ? (
+            <RecordTableColumnAggregateFooterValue
+              fieldMetadataId={fieldMetadataId}
+              dropdownId={`${viewFieldId}-footer-readonly`}
+            />
+          ) : null
+        ) : (
+          <RecordTableColumnFooterWithDropdown
+            currentRecordGroupId={currentRecordGroupId}
+            isFirstCell={isFirstCell}
+          />
+        )}
       </StyledColumnFootContainer>
     </StyledColumnFooterCell>
   );

@@ -1,60 +1,64 @@
-import { SKELETON_LOADER_HEIGHT_SIZES } from '@/activities/components/SkeletonLoader';
+import { SkeletonLine } from '@/ui/feedback/skeleton/components/SkeletonLine';
 import { Logo } from '@/auth/components/Logo';
+import { StyledAuthContent } from '@/auth/components/StyledAuthContent';
+import { StyledOnboardingContentContainer } from '@/auth/components/StyledOnboardingContentContainer';
 import { Title } from '@/auth/components/Title';
+import { AnimatedEaseIn } from '@/auth/components/internal/AnimatedEaseIn/AnimatedEaseIn';
 import { useAuth } from '@/auth/hooks/useAuth';
 import { useIsLogged } from '@/auth/hooks/useIsLogged';
+import { currentUserState } from '@/auth/states/currentUserState';
 import { workspacePublicDataState } from '@/auth/states/workspacePublicDataState';
 import { PASSWORD_REGEX } from '@/auth/utils/passwordRegex';
-import { useReadCaptchaToken } from '@/captcha/hooks/useReadCaptchaToken';
-import { AppPath } from '@/types/AppPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import { Modal } from '@/ui/layout/modal/components/Modal';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { useGetCaptchaToken } from '@/captcha/hooks/useGetCaptchaToken';
+import { useIsCurrentLocationOnAWorkspace } from '@/domain-manager/hooks/useIsCurrentLocationOnAWorkspace';
+import { useRedirect } from '@/domain-manager/hooks/useRedirect';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { styled } from '@linaria/react';
+import { i18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
+import { SKELETON_HEIGHT_SIZES } from 'twenty-ui/primitives/feedback';
 import { useParams } from 'react-router-dom';
-import { useRecoilValue } from 'recoil';
-import { MainButton } from 'twenty-ui/input';
-import { AnimatedEaseIn } from 'twenty-ui/utilities';
+import { AppPath } from 'twenty-shared/types';
+import { useToast } from 'twenty-ui/components/feedback';
+import { MainButton } from 'twenty-ui/components/input';
+import { themeCssVariables } from 'twenty-ui/theme';
 import { z } from 'zod';
 import {
-  useUpdatePasswordViaResetTokenMutation,
-  useValidatePasswordResetTokenQuery,
-} from '~/generated/graphql';
+  UpdatePasswordViaResetTokenDocument,
+  ValidatePasswordResetTokenDocument,
+} from '~/generated-metadata/graphql';
 import { useNavigateApp } from '~/hooks/useNavigateApp';
 import { logError } from '~/utils/logError';
+
+const passwordLengthMessage = msg`Password must be between 8 and 50 characters`;
 
 const validationSchema = z
   .object({
     passwordResetToken: z.string(),
     newPassword: z
       .string()
-      .regex(PASSWORD_REGEX, 'Password must be min. 8 characters'),
+      .regex(PASSWORD_REGEX, i18n._(passwordLengthMessage)),
   })
   .required();
 
 type Form = z.infer<typeof validationSchema>;
 
 const StyledMainContainer = styled.div`
-  display: flex;
-  justify-content: flex-start;
   align-items: center;
+  display: flex;
   flex-direction: column;
+  justify-content: flex-start;
   width: 100%;
-`;
-
-const StyledContentContainer = styled.div`
-  margin-bottom: ${({ theme }) => theme.spacing(8)};
-  margin-top: ${({ theme }) => theme.spacing(4)};
-  width: 200px;
 `;
 
 const StyledForm = styled.form`
@@ -64,34 +68,34 @@ const StyledForm = styled.form`
   width: 100%;
 `;
 
-const StyledFullWidthMotionDiv = styled(motion.div)`
+const StyledFullWidthContainer = styled.div`
   width: 100%;
 `;
 
 const StyledInputContainer = styled.div`
-  margin-bottom: ${({ theme }) => theme.spacing(3)};
+  margin-bottom: ${themeCssVariables.spacing[3]};
 `;
 
-const StyledMainButton = styled(MainButton)`
-  margin-top: ${({ theme }) => theme.spacing(2)};
+const StyledMainButtonContainer = styled.div`
+  margin-top: ${themeCssVariables.spacing[2]};
 `;
 
 export const PasswordReset = () => {
   const { t } = useLingui();
-  const { enqueueSnackBar } = useSnackBar();
+  const { enqueueToast } = useToast();
 
-  const workspacePublicData = useRecoilValue(workspacePublicDataState);
+  const workspacePublicData = useAtomStateValue(workspacePublicDataState);
+  const setCurrentUser = useSetAtomState(currentUserState);
 
   const navigate = useNavigateApp();
+  const { redirect } = useRedirect();
 
   const [email, setEmail] = useState('');
   const [isTokenValid, setIsTokenValid] = useState(false);
-
-  const theme = useTheme();
-
+  const [isTargetUserPasswordSet, setIsTargetUserPasswordSet] = useState(false);
   const passwordResetToken = useParams().passwordResetToken;
 
-  const isLoggedIn = useIsLogged();
+  const isLogged = useIsLogged();
 
   const { control, handleSubmit } = useForm<Form>({
     mode: 'onChange',
@@ -102,30 +106,43 @@ export const PasswordReset = () => {
     resolver: zodResolver(validationSchema),
   });
 
-  useValidatePasswordResetTokenQuery({
-    variables: {
-      token: passwordResetToken ?? '',
+  const { data: tokenValidationData, error: tokenValidationError } = useQuery(
+    ValidatePasswordResetTokenDocument,
+    {
+      variables: {
+        token: passwordResetToken ?? '',
+      },
+      skip: !passwordResetToken || isTokenValid,
     },
-    skip: !passwordResetToken || isTokenValid,
-    onError: (error) => {
-      enqueueSnackBar(error?.message ?? 'Token Invalid', {
-        variant: SnackBarVariant.Error,
-      });
+  );
+
+  useEffect(() => {
+    if (tokenValidationError) {
+      enqueueToast(getToastOptionsFromError({ error: tokenValidationError }));
       navigate(AppPath.Index);
-    },
-    onCompleted: (data) => {
+    }
+  }, [tokenValidationError, enqueueToast, navigate]);
+
+  useEffect(() => {
+    if (tokenValidationData) {
       setIsTokenValid(true);
-      if (isNonEmptyString(data?.validatePasswordResetToken?.email)) {
-        setEmail(data.validatePasswordResetToken.email);
+      const validationResult = tokenValidationData?.validatePasswordResetToken;
+      if (isNonEmptyString(validationResult?.email)) {
+        setEmail(validationResult.email);
       }
-    },
-  });
+      if (validationResult?.hasPassword) {
+        setIsTargetUserPasswordSet(validationResult.hasPassword);
+      }
+    }
+  }, [tokenValidationData]);
 
-  const [updatePasswordViaToken, { loading: isUpdatingPassword }] =
-    useUpdatePasswordViaResetTokenMutation();
+  const [updatePasswordViaToken, { loading: isUpdatingPassword }] = useMutation(
+    UpdatePasswordViaResetTokenDocument,
+  );
 
-  const { signInWithCredentials } = useAuth();
-  const { readCaptchaToken } = useReadCaptchaToken();
+  const { signInWithCredentialsInWorkspace, signInWithCredentials } = useAuth();
+  const { isOnAWorkspace } = useIsCurrentLocationOnAWorkspace();
+  const { getCaptchaToken } = useGetCaptchaToken();
 
   const onSubmit = async (formData: Form) => {
     try {
@@ -137,40 +154,53 @@ export const PasswordReset = () => {
       });
 
       if (!data?.updatePasswordViaResetToken.success) {
-        enqueueSnackBar(t`There was an error while updating password.`, {
-          variant: SnackBarVariant.Error,
+        enqueueToast({
+          status: 'error',
+          children: t`There was an error while updating password.`,
         });
         return;
       }
 
-      if (isLoggedIn) {
-        enqueueSnackBar(t`Password has been updated`, {
-          variant: SnackBarVariant.Success,
-        });
+      const successMessage =
+        isTargetUserPasswordSet === false
+          ? t`Password has been set`
+          : t`Password has been updated`;
+
+      setCurrentUser((currentUser) =>
+        currentUser ? { ...currentUser, hasPassword: true } : currentUser,
+      );
+
+      if (isLogged) {
+        enqueueToast({ status: 'success', children: successMessage });
         navigate(AppPath.Index);
         return;
       }
 
-      const token = await readCaptchaToken();
+      const token = await getCaptchaToken();
 
-      await signInWithCredentials(email || '', formData.newPassword, token);
-      navigate(AppPath.Index);
+      if (isOnAWorkspace) {
+        await signInWithCredentialsInWorkspace(
+          email || '',
+          formData.newPassword,
+          token,
+        );
+      } else {
+        await signInWithCredentials(email || '', formData.newPassword, token);
+      }
+
+      redirect(AppPath.Index);
     } catch (err) {
       logError(err);
-      enqueueSnackBar(
-        err instanceof Error
-          ? err.message
-          : t`An error occurred while updating password`,
-        {
-          variant: SnackBarVariant.Error,
-        },
-      );
+      enqueueToast(getToastOptionsFromError({ error: err }));
     }
   };
 
+  const passwordActionLabel =
+    isTargetUserPasswordSet === true ? t`Change Password` : t`Set Password`;
+
   return (
     isTokenValid && (
-      <Modal.Content isVerticalCentered isHorizontalCentered>
+      <StyledAuthContent>
         <StyledMainContainer>
           <AnimatedEaseIn>
             <Logo
@@ -178,86 +208,88 @@ export const PasswordReset = () => {
               placeholder={workspacePublicData?.displayName}
             />
           </AnimatedEaseIn>
-          <Title animate>
-            <Trans>Reset Password</Trans>
-          </Title>
-          <StyledContentContainer>
+          <Title animate>{passwordActionLabel}</Title>
+          <StyledOnboardingContentContainer>
             {!email ? (
-              <SkeletonTheme
-                baseColor={theme.background.quaternary}
-                highlightColor={theme.background.secondary}
-              >
-                <Skeleton
-                  height={SKELETON_LOADER_HEIGHT_SIZES.standard.m}
-                  count={2}
-                  style={{ marginBottom: theme.spacing(2) }}
-                />
-              </SkeletonTheme>
+              <SkeletonLine
+                height={SKELETON_HEIGHT_SIZES.m}
+                count={2}
+                gap={themeCssVariables.spacing[2]}
+                baseColor={themeCssVariables.background.quaternary}
+                highlightColor={themeCssVariables.background.secondary}
+              />
             ) : (
               <StyledForm onSubmit={handleSubmit(onSubmit)}>
-                <StyledFullWidthMotionDiv
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 800,
-                    damping: 35,
-                  }}
-                >
-                  <StyledInputContainer>
-                    <TextInputV2
-                      autoFocus
-                      value={email}
-                      placeholder={t`Email`}
-                      fullWidth
-                      disabled
+                <StyledFullWidthContainer>
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 800,
+                      damping: 35,
+                    }}
+                  >
+                    <StyledInputContainer>
+                      <TextInput
+                        autoFocus
+                        value={email}
+                        placeholder={t`Email`}
+                        fullWidth
+                        disabled
+                      />
+                    </StyledInputContainer>
+                  </motion.div>
+                </StyledFullWidthContainer>
+                <StyledFullWidthContainer>
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 800,
+                      damping: 35,
+                    }}
+                  >
+                    <Controller
+                      name="newPassword"
+                      control={control}
+                      render={({
+                        field: { onChange, onBlur, value },
+                        fieldState: { error },
+                      }) => (
+                        <StyledInputContainer>
+                          <TextInput
+                            autoFocus
+                            value={value}
+                            type="password"
+                            placeholder={t`New Password`}
+                            onBlur={onBlur}
+                            onChange={onChange}
+                            error={error?.message}
+                            fullWidth
+                          />
+                        </StyledInputContainer>
+                      )}
                     />
-                  </StyledInputContainer>
-                </StyledFullWidthMotionDiv>
-                <StyledFullWidthMotionDiv
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 800,
-                    damping: 35,
-                  }}
-                >
-                  <Controller
-                    name="newPassword"
-                    control={control}
-                    render={({
-                      field: { onChange, onBlur, value },
-                      fieldState: { error },
-                    }) => (
-                      <StyledInputContainer>
-                        <TextInputV2
-                          autoFocus
-                          value={value}
-                          type="password"
-                          placeholder={t`New Password`}
-                          onBlur={onBlur}
-                          onChange={onChange}
-                          error={error?.message}
-                          fullWidth
-                        />
-                      </StyledInputContainer>
-                    )}
-                  />
-                </StyledFullWidthMotionDiv>
+                  </motion.div>
+                </StyledFullWidthContainer>
 
-                <StyledMainButton
-                  variant="secondary"
-                  title={t`Change Password`}
-                  type="submit"
-                  fullWidth
-                  disabled={isUpdatingPassword}
-                />
+                <StyledMainButtonContainer>
+                  <MainButton
+                    type="submit"
+                    fullWidth
+                    disabled={isUpdatingPassword}
+                    variant="outline"
+                  >
+                    {passwordActionLabel}
+                  </MainButton>
+                </StyledMainButtonContainer>
               </StyledForm>
             )}
-          </StyledContentContainer>
+          </StyledOnboardingContentContainer>
         </StyledMainContainer>
-      </Modal.Content>
+      </StyledAuthContent>
     )
   );
 };

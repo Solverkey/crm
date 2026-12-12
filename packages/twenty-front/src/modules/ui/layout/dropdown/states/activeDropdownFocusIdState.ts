@@ -1,5 +1,6 @@
-import { createState } from 'twenty-ui/utilities';
-export const activeDropdownFocusIdState = createState<string | null>({
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
+
+export const activeDropdownFocusIdState = createAtomState<string | null>({
   key: 'activeDropdownFocusIdState',
   defaultValue: null,
 });

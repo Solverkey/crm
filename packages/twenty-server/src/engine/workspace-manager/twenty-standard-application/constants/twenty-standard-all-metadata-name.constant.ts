@@ -1,0 +1,26 @@
+import { type AllMetadataName } from 'twenty-shared/metadata';
+
+export const TWENTY_STANDARD_ALL_METADATA_NAME = [
+  'index',
+  'searchFieldMetadata',
+  'objectMetadata',
+  'fieldMetadata',
+  'fieldMetadataOption',
+  'viewField',
+  'viewFieldGroup',
+  'viewFilter',
+  'viewSort',
+  'viewGroup',
+  'view',
+  'navigationMenuItem',
+  'permissionFlag',
+  'agent',
+  'skill',
+  'pageLayout',
+  'pageLayoutTab',
+  'pageLayoutWidget',
+  'commandMenuItem',
+  'timelineActivityType',
+  'agentChatChannel',
+  'relatedRecordPath',
+] as const satisfies AllMetadataName[];

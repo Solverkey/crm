@@ -1,72 +1,34 @@
-import {
-  CurrentWorkspaceMember,
-  currentWorkspaceMemberState,
-} from '@/auth/states/currentWorkspaceMemberState';
-import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersStates';
+import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersState';
+import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
+import { useUpdateAgentRole } from '@/settings/roles/hooks/useUpdateAgentRole';
+import { useUpdateApiKeyRole } from '@/settings/roles/hooks/useUpdateApiKeyRole';
 import { useUpdateWorkspaceMemberRole } from '@/settings/roles/hooks/useUpdateWorkspaceMemberRole';
+import { RoleAssignmentSection } from '@/settings/roles/role-assignment/components/RoleAssignmentSection';
 import { SettingsRoleAssignmentConfirmationModal } from '@/settings/roles/role-assignment/components/SettingsRoleAssignmentConfirmationModal';
-import { SettingsRoleAssignmentTableHeader } from '@/settings/roles/role-assignment/components/SettingsRoleAssignmentTableHeader';
-import { SettingsRoleAssignmentWorkspaceMemberPickerDropdown } from '@/settings/roles/role-assignment/components/SettingsRoleAssignmentWorkspaceMemberPickerDropdown';
-import { SettingsRoleAssignmentConfirmationModalSelectedWorkspaceMember } from '@/settings/roles/role-assignment/types/SettingsRoleAssignmentConfirmationModalSelectedWorkspaceMember';
-import { settingsAllRolesSelector } from '@/settings/roles/states/settingsAllRolesSelector';
+import { type SettingsRoleAssignmentConfirmationModalSelectedRoleTarget } from '@/settings/roles/role-assignment/types/SettingsRoleAssignmentConfirmationModalSelectedRoleTarget';
+import { useSettingsAllRoles } from '@/settings/roles/hooks/useSettingsAllRoles';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
-import { SettingsPath } from '@/types/SettingsPath';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-import { isModalOpenedComponentState } from '@/ui/layout/modal/states/isModalOpenedComponentState';
-import { TableCell } from '@/ui/layout/table/components/TableCell';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import styled from '@emotion/styled';
-import { t } from '@lingui/core/macro';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { isDialogOpenedComponentState } from '@/ui/layout/dialog/states/isDialogOpenedComponentState';
+import { useWorkspaceSurfaceScopedComponentInstanceId } from '@/ui/layout/hooks/useWorkspaceSurfaceScopedComponentInstanceId';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useState } from 'react';
-import { useRecoilValue } from 'recoil';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { SettingsPath } from 'twenty-shared/types';
+import { useQuery } from '@apollo/client/react';
+import { type FlatAgent } from '@/metadata-store/types/FlatAgent';
 import {
-  AppTooltip,
-  H2Title,
-  IconPlus,
-  IconSearch,
-  TooltipDelay,
-} from 'twenty-ui/display';
-import { Button } from 'twenty-ui/input';
-import { Section } from 'twenty-ui/layout';
-import { Role, WorkspaceMember } from '~/generated-metadata/graphql';
+  type ApiKeyForRole,
+  FindManyAgentsDocument,
+  GetApiKeysDocument,
+} from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID } from '../constants/RoleAssignmentConfirmationModalId';
-import { SettingsRoleAssignmentTableRow } from './SettingsRoleAssignmentTableRow';
-
-const StyledAssignToMemberContainer = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  padding-top: ${({ theme }) => theme.spacing(2)};
-  padding-bottom: ${({ theme }) => theme.spacing(2)};
-`;
-
-const StyledSearchContainer = styled.div`
-  padding-bottom: ${({ theme }) => theme.spacing(2)};
-`;
-
-const StyledTable = styled.div`
-  border-bottom: 1px solid ${({ theme }) => theme.border.color.light};
-`;
-
-const StyledSearchInput = styled(TextInput)`
-  input {
-    background: ${({ theme }) => theme.background.transparent.lighter};
-    border: 1px solid ${({ theme }) => theme.border.color.medium};
-  }
-`;
-
-const StyledTableRows = styled.div`
-  gap: ${({ theme }) => theme.spacing(0.5)};
-  padding-bottom: ${({ theme }) => theme.spacing(2)};
-  padding-top: ${({ theme }) => theme.spacing(2)};
-`;
-
-const StyledNoMembers = styled(TableCell)`
-  color: ${({ theme }) => theme.font.color.tertiary};
-`;
+import { type PartialWorkspaceMember } from '@/settings/roles/types/RoleWithPartialMembers';
+import { ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID } from '@/settings/roles/role-assignment/constants/RoleAssignmentConfirmationModalId';
+import { ROLE_TARGET_CONFIG } from '@/settings/roles/role-assignment/constants/RoleTargetConfig';
+import { buildRoleMaps } from '@/settings/roles/role-assignment/utils/buildRoleMaps';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 type SettingsRoleAssignmentProps = {
   roleId: string;
@@ -77,8 +39,9 @@ export const SettingsRoleAssignment = ({
   roleId,
   isCreateMode,
 }: SettingsRoleAssignmentProps) => {
-  const settingsDraftRole = useRecoilValue(
-    settingsDraftRoleFamilyState(roleId),
+  const settingsDraftRole = useAtomFamilyStateValue(
+    settingsDraftRoleFamilyState,
+    roleId,
   );
 
   const navigateSettings = useNavigateSettings();
@@ -87,46 +50,34 @@ export const SettingsRoleAssignment = ({
     updateWorkspaceMemberRoleDraftState,
   } = useUpdateWorkspaceMemberRole(roleId);
 
-  const { openModal, closeModal } = useModal();
-  const [selectedWorkspaceMember, setSelectedWorkspaceMember] =
-    useState<SettingsRoleAssignmentConfirmationModalSelectedWorkspaceMember | null>(
+  const { addAgentToRoleAndUpdateState, updateAgentRoleDraftState } =
+    useUpdateAgentRole(roleId);
+
+  const { addApiKeyToRoleAndUpdateState, updateApiKeyRoleDraftState } =
+    useUpdateApiKeyRole(roleId);
+
+  const { data: agentsData } = useQuery(FindManyAgentsDocument);
+  const { data: apiKeysData } = useQuery(GetApiKeysDocument);
+
+  const { openDialog, closeDialog } = useDialog();
+  const modalInstanceId = useWorkspaceSurfaceScopedComponentInstanceId(
+    ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID,
+  );
+  const [selectedRoleTarget, setSelectRoleTarget] =
+    useState<SettingsRoleAssignmentConfirmationModalSelectedRoleTarget | null>(
       null,
     );
-  const { closeDropdown } = useDropdown('role-member-select');
-  const [searchFilter, setSearchFilter] = useState('');
-  const currentWorkspaceMembers = useRecoilValue(currentWorkspaceMembersState);
-  const currentWorkspaceMember = useRecoilValue(currentWorkspaceMemberState);
 
-  const settingsAllRoles = useRecoilValue(settingsAllRolesSelector);
-
-  const workspaceMemberRoleMap = new Map<
-    string,
-    { id: string; label: string }
-  >();
-  settingsAllRoles.forEach((role: Role) => {
-    role.workspaceMembers.forEach((member: WorkspaceMember) => {
-      workspaceMemberRoleMap.set(member.id, { id: role.id, label: role.label });
-    });
-  });
-
-  const filteredWorkspaceMembers = !searchFilter
-    ? settingsDraftRole.workspaceMembers
-    : settingsDraftRole.workspaceMembers.filter((member) => {
-        const searchTerm = searchFilter.toLowerCase();
-        const firstName = member.name.firstName?.toLowerCase() || '';
-        const lastName = member.name.lastName?.toLowerCase() || '';
-        const email = member.userEmail?.toLowerCase() || '';
-
-        return (
-          firstName.includes(searchTerm) ||
-          lastName.includes(searchTerm) ||
-          email.includes(searchTerm)
-        );
-      });
-
-  const assignedWorkspaceMemberIds = settingsDraftRole.workspaceMembers.map(
-    (workspaceMember) => workspaceMember.id,
+  const currentWorkspaceMembers = useAtomStateValue(
+    currentWorkspaceMembersState,
   );
+  const currentWorkspaceMember = useAtomStateValue(currentWorkspaceMemberState);
+  const settingsAllRoles = useSettingsAllRoles();
+
+  const roleMaps = buildRoleMaps(settingsAllRoles);
+
+  const assignedWorkspaceMemberIds =
+    ROLE_TARGET_CONFIG.member.getAssignedIds(settingsDraftRole);
 
   const assignableWorkspaceMembers = currentWorkspaceMembers.filter(
     (member) => member.id !== currentWorkspaceMember?.id,
@@ -137,147 +88,153 @@ export const SettingsRoleAssignment = ({
   );
 
   const handleModalClose = () => {
-    setSelectedWorkspaceMember(null);
+    setSelectRoleTarget(null);
   };
 
-  const handleSelectWorkspaceMember = (
-    workspaceMember: CurrentWorkspaceMember,
-  ) => {
-    const existingRole = workspaceMemberRoleMap.get(workspaceMember.id);
-
-    setSelectedWorkspaceMember({
-      id: workspaceMember.id,
-      name: `${workspaceMember.name.firstName} ${workspaceMember.name.lastName}`,
-      role: existingRole,
-    });
-    openModal(ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID);
-    closeDropdown();
-  };
-
-  const isModalOpened = useRecoilComponentValueV2(
-    isModalOpenedComponentState,
-    ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID,
+  const isDialogOpened = useAtomComponentStateValue(
+    isDialogOpenedComponentState,
+    modalInstanceId,
   );
 
   const handleConfirm = async () => {
-    if (!selectedWorkspaceMember || !isModalOpened) return;
+    if (!selectedRoleTarget || !isDialogOpened) {
+      return;
+    }
 
     if (!isCreateMode) {
-      await addWorkspaceMemberToRoleAndUpdateState({
-        workspaceMemberId: selectedWorkspaceMember.id,
-      });
-    } else {
-      const workspaceMember = currentWorkspaceMembers.find(
-        (member) => member.id === selectedWorkspaceMember.id,
-      );
-
-      if (!workspaceMember) {
-        throw new Error('Workspace member not found');
+      switch (selectedRoleTarget.entityType) {
+        case 'member':
+          await addWorkspaceMemberToRoleAndUpdateState({
+            workspaceMemberId: selectedRoleTarget.id,
+          });
+          break;
+        case 'agent':
+          await addAgentToRoleAndUpdateState({
+            agentId: selectedRoleTarget.id,
+          });
+          break;
+        case 'apiKey':
+          await addApiKeyToRoleAndUpdateState({
+            apiKeyId: selectedRoleTarget.id,
+          });
+          break;
       }
+    } else {
+      switch (selectedRoleTarget.entityType) {
+        case 'member': {
+          const member = currentWorkspaceMembers.find(
+            (member) => member.id === selectedRoleTarget.id,
+          );
 
-      updateWorkspaceMemberRoleDraftState({
-        workspaceMember: {
-          id: workspaceMember.id,
-          name: workspaceMember.name,
-          colorScheme: '',
-          userEmail: '',
-        },
-      });
+          if (!member) {
+            throw new Error(doNotTranslate('Workspace member not found'));
+          }
+
+          updateWorkspaceMemberRoleDraftState({
+            workspaceMember: {
+              id: member.id,
+              name: member.name,
+              userEmail: member.userEmail,
+              userId: member.userId,
+              avatarUrl: member.avatarUrl,
+            },
+          });
+          break;
+        }
+        case 'agent': {
+          const agent = agentsData?.findManyAgents.find(
+            (agent) => agent.id === selectedRoleTarget.id,
+          );
+
+          if (!agent) {
+            throw new Error(doNotTranslate('Agent not found'));
+          }
+
+          updateAgentRoleDraftState({
+            agent,
+          });
+          break;
+        }
+        case 'apiKey': {
+          const apiKeyData = apiKeysData?.apiKeys.find(
+            (apiKey) => apiKey.id === selectedRoleTarget.id,
+          );
+
+          if (!apiKeyData) {
+            throw new Error(doNotTranslate('API key not found'));
+          }
+
+          updateApiKeyRoleDraftState({
+            apiKey: {
+              __typename: 'ApiKeyForRole',
+              id: apiKeyData.id,
+              name: apiKeyData.name,
+              expiresAt: apiKeyData.expiresAt,
+              revokedAt: apiKeyData.revokedAt,
+            },
+          });
+          break;
+        }
+      }
     }
 
     handleModalClose();
   };
 
+  const handleSelectEntity = (
+    entity: PartialWorkspaceMember | FlatAgent | ApiKeyForRole,
+    entityType: keyof typeof ROLE_TARGET_CONFIG,
+  ) => {
+    const config = ROLE_TARGET_CONFIG[entityType];
+    const existingRole = config.getRoleMap(roleMaps).get(entity.id);
+    const name = config.getName(entity as never);
+
+    setSelectRoleTarget({
+      id: entity.id,
+      name,
+      role: existingRole,
+      entityType: entityType as 'member' | 'agent' | 'apiKey',
+    });
+
+    openDialog(modalInstanceId);
+  };
+
   const handleRoleClick = (roleId: string) => {
     navigateSettings(SettingsPath.RoleDetail, { roleId });
     handleModalClose();
-    closeModal(ROLE_ASSIGNMENT_CONFIRMATION_MODAL_ID);
-  };
-
-  const handleSearchChange = (text: string) => {
-    setSearchFilter(text);
+    closeDialog(modalInstanceId);
   };
 
   return (
     <>
-      <Section>
-        <H2Title
-          title={t`Assigned members`}
-          description={t`This role is assigned to these workspace members.`}
+      {Object.keys(ROLE_TARGET_CONFIG).map((roleTargetType) => (
+        <RoleAssignmentSection
+          key={roleTargetType}
+          roleTargetType={roleTargetType as keyof typeof ROLE_TARGET_CONFIG}
+          roleId={roleId}
+          settingsDraftRole={settingsDraftRole}
+          currentWorkspaceMember={
+            roleTargetType === 'member'
+              ? currentWorkspaceMember || undefined
+              : undefined
+          }
+          onSelect={handleSelectEntity}
+          allWorkspaceMembersHaveThisRole={
+            roleTargetType === 'member'
+              ? allWorkspaceMembersHaveThisRole
+              : false
+          }
         />
-        <StyledSearchContainer>
-          <StyledSearchInput
-            value={searchFilter}
-            onChange={handleSearchChange}
-            placeholder={t`Search an assigned team member...`}
-            fullWidth
-            LeftIcon={IconSearch}
-            sizeVariant="lg"
-          />
-        </StyledSearchContainer>
-        <StyledTable>
-          <SettingsRoleAssignmentTableHeader />
-          <StyledTableRows>
-            {filteredWorkspaceMembers.length > 0 ? (
-              filteredWorkspaceMembers.map((workspaceMember) => (
-                <SettingsRoleAssignmentTableRow
-                  key={workspaceMember.id}
-                  workspaceMember={workspaceMember}
-                />
-              ))
-            ) : (
-              <StyledNoMembers>
-                {!searchFilter
-                  ? t`No members assigned`
-                  : t`No members match your search`}
-              </StyledNoMembers>
-            )}
-          </StyledTableRows>
-        </StyledTable>
+      ))}
 
-        <StyledAssignToMemberContainer>
-          <Dropdown
-            dropdownId="role-member-select"
-            dropdownHotkeyScope={{ scope: 'roleAssignment' }}
-            dropdownOffset={{ x: 0, y: 4 }}
-            clickableComponent={
-              <>
-                <div id="assign-member">
-                  <Button
-                    Icon={IconPlus}
-                    title={t`Assign to member`}
-                    variant="secondary"
-                    size="small"
-                    disabled={allWorkspaceMembersHaveThisRole}
-                  />
-                </div>
-                <AppTooltip
-                  anchorSelect="#assign-member"
-                  content={t`The workspace needs at least one Admin`}
-                  delay={TooltipDelay.noDelay}
-                  hidden={!allWorkspaceMembersHaveThisRole}
-                />
-              </>
-            }
-            dropdownComponents={
-              <SettingsRoleAssignmentWorkspaceMemberPickerDropdown
-                excludedWorkspaceMemberIds={[
-                  ...assignedWorkspaceMemberIds,
-                  currentWorkspaceMember?.id,
-                ]}
-                onSelect={handleSelectWorkspaceMember}
-              />
-            }
-          />
-        </StyledAssignToMemberContainer>
-      </Section>
-
-      {selectedWorkspaceMember && (
+      {selectedRoleTarget && (
         <SettingsRoleAssignmentConfirmationModal
-          selectedWorkspaceMember={selectedWorkspaceMember}
+          modalInstanceId={modalInstanceId}
+          selectedRoleTarget={selectedRoleTarget}
           onClose={handleModalClose}
           onConfirm={handleConfirm}
           onRoleClick={handleRoleClick}
+          newRoleName={settingsDraftRole.label}
         />
       )}
     </>

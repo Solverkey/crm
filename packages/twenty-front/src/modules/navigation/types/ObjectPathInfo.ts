@@ -1,7 +1,6 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { View } from '@/views/types/View';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 
 export type ObjectPathInfo = {
-  objectMetadataItem: ObjectMetadataItem;
-  view: View | undefined;
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  viewId: string | undefined;
 };

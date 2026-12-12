@@ -1,4 +1,6 @@
-import { ViewSort } from '@/views/types/ViewSort';
+import { type ViewSort } from '@/views/types/ViewSort';
+import { isViewSortOnSameField } from '@/views/utils/isViewSortOnSameField';
+import { compareStrictlyExceptForNullAndUndefined } from '~/utils/compareStrictlyExceptForNullAndUndefined';
 
 export const getViewSortsToDelete = (
   currentViewSorts: ViewSort[],
@@ -8,7 +10,10 @@ export const getViewSortsToDelete = (
     (currentViewSort) =>
       !newViewSorts.some(
         (newViewSort) =>
-          newViewSort.fieldMetadataId === currentViewSort.fieldMetadataId,
+          compareStrictlyExceptForNullAndUndefined(
+            currentViewSort.id,
+            newViewSort.id,
+          ) || isViewSortOnSameField(currentViewSort, newViewSort),
       ),
   );
 };

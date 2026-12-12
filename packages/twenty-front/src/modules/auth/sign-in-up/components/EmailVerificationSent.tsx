@@ -1,83 +1,62 @@
-import styled from '@emotion/styled';
+import { Button } from 'twenty-ui/primitives/input';
+import { styled } from '@linaria/react';
 
 import { SubTitle } from '@/auth/components/SubTitle';
 import { Title } from '@/auth/components/Title';
+import { AnimatedEaseIn } from '@/auth/components/internal/AnimatedEaseIn/AnimatedEaseIn';
 import { useHandleResendEmailVerificationToken } from '@/auth/sign-in-up/hooks/useHandleResendEmailVerificationToken';
 import {
   SignInUpStep,
   signInUpStepState,
 } from '@/auth/states/signInUpStepState';
 import { OnboardingModalCircularIcon } from '@/onboarding/components/OnboardingModalCircularIcon';
-import { t } from '@lingui/core/macro';
-import { useSetRecoilState } from 'recoil';
-import {
-  IconGmail,
-  IconMail,
-  IconMailX,
-  IconMicrosoft,
-} from 'twenty-ui/display';
-import { MainButton } from 'twenty-ui/input';
-import { AnimatedEaseIn } from 'twenty-ui/utilities';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { MainButton } from 'twenty-ui/components/input';
+import { IconGmail, IconMail, IconMailX, IconMicrosoft } from 'twenty-ui/icon';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { openUrlInNewTab } from '~/utils/openUrlInNewTab';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledContainer = styled.div`
+  align-items: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(8)};
+  gap: ${themeCssVariables.spacing[8]};
   width: 100%;
 `;
 
 const StyledTextContainer = styled.div`
+  align-items: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
   text-align: center;
 `;
 
 const StyledEmail = styled.span`
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+  font-weight: ${themeCssVariables.font.weight.medium};
 `;
 
 const StyledButtonsContainer = styled.div`
+  align-items: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(3)};
-  width: 100%;
+  gap: ${themeCssVariables.spacing[3]};
   max-width: 240px;
+  width: 100%;
 `;
 
 const StyledBottomLinks = styled.div`
   align-items: center;
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
   justify-content: center;
 `;
 
-const StyledLinkButton = styled.button`
-  background: none;
-  border: none;
-  font-family: ${({ theme }) => theme.font.family};
-  font-size: ${({ theme }) => theme.font.size.xs};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
-  line-height: 140%;
-  color: ${({ theme }) => theme.font.color.tertiary};
-  cursor: pointer;
-
-  &:hover {
-    color: ${({ theme }) => theme.font.color.secondary};
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-`;
-
 const StyledDot = styled.div`
-  background: ${({ theme }) => theme.font.color.light};
+  background: ${themeCssVariables.font.color.light};
   border-radius: 50%;
+  corner-shape: round;
   height: 2px;
   width: 2px;
 `;
@@ -89,7 +68,8 @@ export const EmailVerificationSent = ({
   email: string | null;
   isError?: boolean;
 }) => {
-  const setSignInUpStep = useSetRecoilState(signInUpStepState);
+  const { t } = useLingui();
+  const setSignInUpStep = useSetAtomState(signInUpStepState);
 
   const { handleResendEmailVerificationToken, loading: isLoading } =
     useHandleResendEmailVerificationToken();
@@ -98,14 +78,14 @@ export const EmailVerificationSent = ({
     const gmailUrl = email
       ? `https://mail.google.com/mail/u/${email}/`
       : 'https://mail.google.com/';
-    window.open(gmailUrl, '_blank');
+    openUrlInNewTab(gmailUrl);
   };
 
   const handleOpenOutlook = () => {
     const outlookUrl = email
       ? `https://outlook.live.com/mail/${email}/`
       : 'https://outlook.live.com/';
-    window.open(outlookUrl, '_blank');
+    openUrlInNewTab(outlookUrl);
   };
 
   const handleChangeEmail = () => {
@@ -122,34 +102,32 @@ export const EmailVerificationSent = ({
   const mainButtons = isError ? (
     <>
       <MainButton
-        title={t`Try with another email`}
         onClick={handleChangeEmail}
-        variant="secondary"
         fullWidth
-      />
+        variant="outline"
+      >{t`Try with another email`}</MainButton>
       <MainButton
-        title={isLoading ? t`Sending...` : t`Resend email`}
         onClick={handleResendEmailVerificationToken(email)}
         disabled={isLoading}
         fullWidth
-      />
+      >
+        {isLoading ? t`Sending...` : t`Resend email`}
+      </MainButton>
     </>
   ) : (
     <>
       <MainButton
-        title={t`Open Gmail`}
         onClick={handleOpenGmail}
-        Icon={IconGmail}
-        variant="secondary"
+        startIcon={<IconGmail />}
         fullWidth
-      />
+        variant="outline"
+      >{t`Open Gmail`}</MainButton>
       <MainButton
-        title={t`Open Outlook`}
         onClick={handleOpenOutlook}
-        Icon={IconMicrosoft}
-        variant="secondary"
+        startIcon={<IconMicrosoft />}
         fullWidth
-      />
+        variant="outline"
+      >{t`Open Outlook`}</MainButton>
     </>
   );
 
@@ -172,16 +150,18 @@ export const EmailVerificationSent = ({
 
       {!isError && (
         <StyledBottomLinks>
-          <StyledLinkButton
+          <Button
+            variant="link"
+            size="sm"
             onClick={handleResendEmailVerificationToken(email)}
             disabled={isLoading}
           >
             {isLoading ? t`Sending...` : t`Resend email`}
-          </StyledLinkButton>
+          </Button>
           <StyledDot />
-          <StyledLinkButton onClick={handleChangeEmail}>
+          <Button variant="link" size="sm" onClick={handleChangeEmail}>
             {t`Change email`}
-          </StyledLinkButton>
+          </Button>
         </StyledBottomLinks>
       )}
     </StyledContainer>

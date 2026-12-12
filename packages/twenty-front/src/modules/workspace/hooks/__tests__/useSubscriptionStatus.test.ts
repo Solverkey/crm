@@ -1,17 +1,19 @@
-import { renderHook } from '@testing-library/react';
-import { act } from 'react-dom/test-utils';
-import { RecoilRoot, useSetRecoilState } from 'recoil';
+import { act, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { Provider as JotaiProvider } from 'jotai';
 import { v4 } from 'uuid';
 
 import {
-  CurrentWorkspace,
+  type CurrentWorkspace,
   currentWorkspaceState,
 } from '@/auth/states/currentWorkspaceState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { useSubscriptionStatus } from '@/workspace/hooks/useSubscriptionStatus';
 import {
   SubscriptionStatus,
   WorkspaceActivationStatus,
-} from '~/generated/graphql';
+} from '~/generated-metadata/graphql';
 
 const currentWorkspace = {
   id: '1',
@@ -20,11 +22,14 @@ const currentWorkspace = {
   allowImpersonation: true,
 } as CurrentWorkspace;
 
+const Wrapper = ({ children }: { children: React.ReactNode }) =>
+  createElement(JotaiProvider, { store: jotaiStore }, children);
+
 const renderHooks = () => {
   const { result } = renderHook(
     () => {
       const subscriptionStatus = useSubscriptionStatus();
-      const setCurrentWorkspace = useSetRecoilState(currentWorkspaceState);
+      const setCurrentWorkspace = useSetAtomState(currentWorkspaceState);
 
       return {
         subscriptionStatus,
@@ -32,7 +37,7 @@ const renderHooks = () => {
       };
     },
     {
-      wrapper: RecoilRoot,
+      wrapper: Wrapper,
     },
   );
   return { result };
@@ -51,6 +56,7 @@ describe('useSubscriptionStatus', () => {
             id: v4(),
             status: subscriptionStatus,
             metadata: {},
+            phases: [],
           },
         });
       });

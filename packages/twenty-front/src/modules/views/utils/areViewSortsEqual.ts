@@ -1,10 +1,21 @@
-import { ViewSort } from '@/views/types/ViewSort';
+import { type ViewSort } from '~/generated-metadata/graphql';
 import { compareStrictlyExceptForNullAndUndefined } from '~/utils/compareStrictlyExceptForNullAndUndefined';
 
-export const areViewSortsEqual = (viewSortA: ViewSort, viewSortB: ViewSort) => {
-  const propertiesToCompare: (keyof ViewSort)[] = [
+type ViewSortComparableFields =
+  | 'fieldMetadataId'
+  | 'direction'
+  | 'subFieldName'
+  | 'relationTargetFieldMetadataId';
+
+export const areViewSortsEqual = (
+  viewSortA: Pick<ViewSort, ViewSortComparableFields>,
+  viewSortB: Pick<ViewSort, ViewSortComparableFields>,
+) => {
+  const propertiesToCompare: ViewSortComparableFields[] = [
     'fieldMetadataId',
     'direction',
+    'subFieldName',
+    'relationTargetFieldMetadataId',
   ];
 
   return propertiesToCompare.every((property) =>

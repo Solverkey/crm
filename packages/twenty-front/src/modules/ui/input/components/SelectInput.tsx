@@ -1,134 +1,118 @@
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { useListenClickOutside } from '@/ui/utilities/pointer-event/hooks/useListenClickOutside';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Key } from 'ts-key-enum';
-import { isDefined } from 'twenty-shared/utils';
-import { TagColor } from 'twenty-ui/components';
-import { SelectOption } from 'twenty-ui/input';
-import { MenuItemSelectTag } from 'twenty-ui/navigation';
+import { isNonEmptyString } from '@sniptt/guards';
+import { createElement, useState } from 'react';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { Tag } from 'twenty-ui/primitives/data-display';
+import { type SelectOption } from 'twenty-ui/primitives/input';
+import { AddSelectOptionDropdownSection } from '@/ui/input/components/AddSelectOptionDropdownSection';
+import { SelectOptionDescriptionTooltip } from '@/ui/input/components/SelectOptionDescriptionTooltip';
+import { SelectOptionDescriptionTooltipProvider } from '@/ui/input/components/SelectOptionDescriptionTooltipProvider';
+import { filterSelectOptionsBySearch } from '@/ui/input/utils/filterSelectOptionsBySearch';
+import { normalizeSearchText } from 'twenty-ui/utilities';
+import { useLingui } from '@lingui/react/macro';
 
-interface SelectInputProps {
+type SelectInputProps = {
   onOptionSelected: (selectedOption: SelectOption) => void;
   options: SelectOption[];
-  onCancel?: () => void;
-  defaultOption?: SelectOption;
-  onFilterChange?: (filteredOptions: SelectOption[]) => void;
+  value?: string | null;
   onClear?: () => void;
   clearLabel?: string;
-  hotkeyScope: string;
-}
+  onAddSelectOption?: (optionName: string) => void;
+  isExistingOptionName?: (optionName: string) => boolean;
+};
 
 export const SelectInput = ({
   onOptionSelected,
   onClear,
   clearLabel,
   options,
-  onCancel,
-  defaultOption,
-  onFilterChange,
-  hotkeyScope,
+  value,
+  onAddSelectOption,
+  isExistingOptionName,
 }: SelectInputProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-
+  const { t } = useLingui();
   const [searchFilter, setSearchFilter] = useState('');
-  const [selectedOption, setSelectedOption] = useState<
-    SelectOption | undefined
-  >(defaultOption);
-
-  const optionsToSelect = useMemo(
-    () =>
-      options.filter((option) => {
-        return (
-          option.value !== selectedOption?.value &&
-          option.label.toLowerCase().includes(searchFilter.toLowerCase())
-        );
-      }) || [],
-    [options, searchFilter, selectedOption?.value],
-  );
-
-  const optionsInDropDown = useMemo(
-    () =>
-      selectedOption ? [selectedOption, ...optionsToSelect] : optionsToSelect,
-    [optionsToSelect, selectedOption],
-  );
-
-  const handleOptionChange = (option: SelectOption) => {
-    setSelectedOption(option);
-    onOptionSelected(option);
-  };
-
-  useEffect(() => {
-    onFilterChange?.(optionsInDropDown);
-  }, [onFilterChange, optionsInDropDown]);
-
-  useListenClickOutside({
-    refs: [containerRef],
-    callback: (event) => {
-      event.stopImmediatePropagation();
-
-      const weAreNotInAnHTMLInput = !(
-        event.target instanceof HTMLInputElement &&
-        event.target.tagName === 'INPUT'
-      );
-      if (weAreNotInAnHTMLInput && isDefined(onCancel)) {
-        onCancel();
-      }
-    },
-    listenerId: 'select-input',
+  const isSearching = isNonEmptyString(searchFilter.trim());
+  const filteredOptions = filterSelectOptionsBySearch({
+    options,
+    searchFilter,
   });
-
-  useScopedHotkeys(
-    Key.Enter,
-    () => {
-      const selectedOption = optionsInDropDown.find((option) =>
-        option.label.toLowerCase().includes(searchFilter.toLowerCase()),
-      );
-      if (isDefined(selectedOption)) {
-        handleOptionChange(selectedOption);
-      }
-    },
-    hotkeyScope,
-    [searchFilter, optionsInDropDown],
+  const selectedOption = filteredOptions.find(
+    (option) => option.value === value,
   );
+  const optionsInDropdown = isDefined(selectedOption)
+    ? [
+        selectedOption,
+        ...filteredOptions.filter(
+          (option) => option.value !== selectedOption.value,
+        ),
+      ]
+    : filteredOptions;
+  const emptyLabel = isNonEmptyString(clearLabel) ? t`No ${clearLabel}` : '';
+  const shouldShowClearOption =
+    isDefined(onClear) &&
+    isNonEmptyString(clearLabel) &&
+    normalizeSearchText(emptyLabel).includes(normalizeSearchText(searchFilter));
+
+  const clearOptionItem = shouldShowClearOption ? (
+    <Dropdown.OptionItem
+      onSelect={onClear}
+      selected={!isNonEmptyString(value)}
+      closeOnSelect={false}
+    >
+      <Tag color="transparent" borderStyle="dashed" variant="outline">
+        {emptyLabel}
+      </Tag>
+    </Dropdown.OptionItem>
+  ) : null;
 
   return (
-    <DropdownContent ref={containerRef} selectDisabled>
-      <DropdownMenuSearchInput
+    <>
+      <Dropdown.Search
         value={searchFilter}
-        onChange={(e) => setSearchFilter(e.target.value)}
-        autoFocus
+        onValueChange={setSearchFilter}
+        placeholder={t`Search`}
+        aria-label={t`Search`}
       />
-      <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer hasMaxHeight>
-        {onClear && clearLabel && (
-          <MenuItemSelectTag
-            key={`No ${clearLabel}`}
-            text={`No ${clearLabel}`}
-            color="transparent"
-            variant={'outline'}
-            onClick={() => {
-              setSelectedOption(undefined);
-              onClear();
-            }}
-          />
-        )}
-        {optionsInDropDown.map((option) => {
-          return (
-            <MenuItemSelectTag
+      <Dropdown.Separator />
+      <SelectOptionDescriptionTooltipProvider>
+        <Dropdown.Section scrollable>
+          {!isSearching && clearOptionItem}
+          {optionsInDropdown.map((option) => (
+            <SelectOptionDescriptionTooltip
               key={option.value}
-              focused={selectedOption?.value === option.value}
-              text={option.label}
-              color={(option.color as TagColor) ?? 'transparent'}
-              onClick={() => handleOptionChange(option)}
-              LeftIcon={option.Icon}
-            />
-          );
-        })}
-      </DropdownMenuItemsContainer>
-    </DropdownContent>
+              description={option.description}
+            >
+              <Dropdown.OptionItem
+                onSelect={() => onOptionSelected(option)}
+                selected={option.value === value}
+                closeOnSelect={false}
+              >
+                <Tag
+                  color={option.color ?? 'transparent'}
+                  startIcon={
+                    isDefined(option.Icon)
+                      ? createElement(option.Icon)
+                      : undefined
+                  }
+                >
+                  {option.label}
+                </Tag>
+              </Dropdown.OptionItem>
+            </SelectOptionDescriptionTooltip>
+          ))}
+          {isSearching && clearOptionItem}
+          {!shouldShowClearOption && !isNonEmptyArray(optionsInDropdown) && (
+            <Dropdown.Empty>{t`No option found`}</Dropdown.Empty>
+          )}
+        </Dropdown.Section>
+      </SelectOptionDescriptionTooltipProvider>
+      <AddSelectOptionDropdownSection
+        searchFilter={searchFilter}
+        filteredOptions={filteredOptions}
+        onAddSelectOption={onAddSelectOption}
+        isExistingOptionName={isExistingOptionName}
+      />
+    </>
   );
 };

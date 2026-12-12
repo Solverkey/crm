@@ -3,122 +3,94 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { JsonContains, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 
 import {
   BillingException,
   BillingExceptionCode,
 } from 'src/engine/core-modules/billing/billing.exception';
-import { BillingProduct } from 'src/engine/core-modules/billing/entities/billing-product.entity';
+import { BillingProductEntity } from 'src/engine/core-modules/billing/entities/billing-product.entity';
 import { BillingPlanKey } from 'src/engine/core-modules/billing/enums/billing-plan-key.enum';
 import { BillingProductKey } from 'src/engine/core-modules/billing/enums/billing-product-key.enum';
-import { SubscriptionInterval } from 'src/engine/core-modules/billing/enums/billing-subscription-interval.enum';
-import { BillingUsageType } from 'src/engine/core-modules/billing/enums/billing-usage-type.enum';
-import { BillingGetPlanResult } from 'src/engine/core-modules/billing/types/billing-get-plan-result.type';
-import { BillingGetPricesPerPlanResult } from 'src/engine/core-modules/billing/types/billing-get-prices-per-plan-result.type';
+import { type SubscriptionInterval } from 'src/engine/core-modules/billing/enums/billing-subscription-interval.enum';
+import { type BillingGetPlanResult } from 'src/engine/core-modules/billing/types/billing-get-plan-result.type';
+import { type BillingGetPricesPerPlanResult } from 'src/engine/core-modules/billing/types/billing-get-prices-per-plan-result.type';
+import { assertPlanIsSellableOrThrow } from 'src/engine/core-modules/billing/utils/assert-plan-is-sellable-or-throw.util';
+import { findDefaultPlanKey } from 'src/engine/core-modules/billing/utils/find-default-plan-key.util';
+import { getBillingPlanConfig } from 'src/engine/core-modules/billing/utils/get-billing-plan-config.util';
+import { getSellablePlanKeys } from 'src/engine/core-modules/billing/utils/get-sellable-plan-keys.util';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
 @Injectable()
 export class BillingPlanService {
   protected readonly logger = new Logger(BillingPlanService.name);
   constructor(
-    @InjectRepository(BillingProduct, 'core')
-    private readonly billingProductRepository: Repository<BillingProduct>,
+    @InjectRepository(BillingProductEntity)
+    private readonly billingProductRepository: Repository<BillingProductEntity>,
+    private readonly twentyConfigService: TwentyConfigService,
   ) {}
 
-  async getProductsByProductMetadata({
-    planKey,
-    priceUsageBased,
-    productKey,
-  }: {
-    planKey: BillingPlanKey;
-    priceUsageBased: BillingUsageType;
-    productKey: BillingProductKey;
-  }): Promise<BillingProduct[]> {
-    const products = await this.billingProductRepository.find({
-      where: {
-        metadata: JsonContains({
-          priceUsageBased,
-          planKey,
-          productKey,
-        }),
-        active: true,
-      },
-      relations: ['billingPrices'],
-    });
-
-    return products;
-  }
-
-  async getPlanBaseProduct(planKey: BillingPlanKey): Promise<BillingProduct> {
-    const [baseProduct] = await this.getProductsByProductMetadata({
-      planKey,
-      priceUsageBased: BillingUsageType.LICENSED,
-      productKey: BillingProductKey.BASE_PRODUCT,
-    });
-
-    return baseProduct;
-  }
-
-  async getPlans(): Promise<BillingGetPlanResult[]> {
+  async listPlans(): Promise<BillingGetPlanResult[]> {
+    const plansConfig = this.twentyConfigService.get('BILLING_PLANS');
+    const sellablePlanKeys = getSellablePlanKeys(plansConfig);
+    const defaultPlanKey = findDefaultPlanKey(plansConfig);
     const planKeys = Object.values(BillingPlanKey);
 
     const products = await this.billingProductRepository.find({
       where: {
         active: true,
+        billingPrices: {
+          active: true,
+        },
       },
       relations: ['billingPrices.billingProduct'],
     });
 
     return planKeys.map((planKey) => {
-      const planProducts = products
-        .filter((product) => product.metadata.planKey === planKey)
-        .map((product) => {
-          return {
-            ...product,
-            billingPrices: product.billingPrices.filter(
-              (price) => price.active,
-            ),
-          };
-        });
-      const baseProduct = planProducts.find(
+      const planProducts = products.filter(
+        (product) => product.metadata.planKey === planKey,
+      );
+
+      const baseProducts = planProducts.filter(
         (product) =>
           product.metadata.productKey === BillingProductKey.BASE_PRODUCT,
       );
-
-      if (!baseProduct) {
-        throw new BillingException(
-          'Base product not found, did you run the billing:sync-plans-data command?',
-          BillingExceptionCode.BILLING_PRODUCT_NOT_FOUND,
-        );
-      }
-
-      const meteredProducts = planProducts.filter(
+      const resourceCreditProducts = planProducts.filter(
         (product) =>
-          product.metadata.priceUsageBased === BillingUsageType.METERED,
+          product.metadata.productKey === BillingProductKey.RESOURCE_CREDIT,
       );
-      const otherLicensedProducts = planProducts.filter(
-        (product) =>
-          product.metadata.priceUsageBased === BillingUsageType.LICENSED &&
-          product.metadata.productKey !== BillingProductKey.BASE_PRODUCT,
-      );
+      const { upgradePlanKeys, downgradePlanKeys } = getBillingPlanConfig({
+        plansConfig,
+        planKey,
+      });
 
       return {
         planKey,
-        baseProduct,
-        meteredProducts,
-        otherLicensedProducts,
+        isSellable: sellablePlanKeys.includes(planKey),
+        isCheckoutDefault: planKey === defaultPlanKey,
+        upgradePlanKeys,
+        downgradePlanKeys,
+        baseProducts,
+        resourceCreditProducts,
       };
     });
   }
 
-  async getPricesPerPlan({
+  async getSellablePlanPricesByIntervalOrThrow({
     planKey,
     interval,
   }: {
     planKey: BillingPlanKey;
     interval: SubscriptionInterval;
   }): Promise<BillingGetPricesPerPlanResult> {
-    const plans = await this.getPlans();
+    assertPlanIsSellableOrThrow({
+      planKey,
+      sellablePlanKeys: getSellablePlanKeys(
+        this.twentyConfigService.get('BILLING_PLANS'),
+      ),
+    });
+
+    const plans = await this.listPlans();
     const plan = plans.find((plan) => plan.planKey === planKey);
 
     if (!plan) {
@@ -127,33 +99,20 @@ export class BillingPlanService {
         BillingExceptionCode.BILLING_PLAN_NOT_FOUND,
       );
     }
-    const { baseProduct, meteredProducts, otherLicensedProducts } = plan;
-    const baseProductPrice = baseProduct.billingPrices.find(
-      (price) => price.interval === interval && price.active,
-    );
+    const { baseProducts, resourceCreditProducts } = plan;
 
-    if (!baseProductPrice) {
-      throw new BillingException(
-        'Base product active price not found for given interval',
-        BillingExceptionCode.BILLING_PRICE_NOT_FOUND,
-      );
-    }
-    const filterPricesByInterval = (product: BillingProduct) =>
-      product.billingPrices.filter(
-        (price) => price.interval === interval && price.active,
-      );
+    const filterPricesByInterval = (product: BillingProductEntity) =>
+      product.billingPrices.filter((price) => price.interval === interval);
 
-    const meteredProductsPrices = meteredProducts.flatMap(
-      filterPricesByInterval,
-    );
-    const otherLicensedProductsPrices = otherLicensedProducts.flatMap(
+    const baseProductPrices = baseProducts.flatMap(filterPricesByInterval);
+
+    const resourceCreditProductPrices = resourceCreditProducts.flatMap(
       filterPricesByInterval,
     );
 
     return {
-      baseProductPrice,
-      meteredProductsPrices,
-      otherLicensedProductsPrices,
+      baseProductPrices,
+      resourceCreditProductPrices,
     };
   }
 }

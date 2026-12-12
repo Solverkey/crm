@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { t } from '@lingui/core/macro';
 
-import { FieldMetadataItemOption } from '@/object-metadata/types/FieldMetadataItem';
-import { computeOptionValueFromLabel } from '~/pages/settings/data-model/utils/compute-option-value-from-label.utils';
-import { themeColorSchema } from 'twenty-ui/theme';
+import { OPTION_DESCRIPTION_MAX_CHAR_LENGTH } from 'twenty-shared/metadata';
+import { themeColorSchema } from 'twenty-ui/utilities';
+import { computeOptionValueFromLabel } from '@/object-metadata/utils/computeOptionValueFromLabel';
 
 const selectOptionSchema = z
   .object({
@@ -11,20 +12,27 @@ const selectOptionSchema = z
     label: z.string().trim().min(1),
     position: z.number(),
     value: z.string(),
+    description: z
+      .string()
+      .max(OPTION_DESCRIPTION_MAX_CHAR_LENGTH)
+      .nullable()
+      .optional(),
+    isActive: z.boolean().optional(),
+    applicationId: z.string().optional(),
   })
   .refine(
     (option) => {
       try {
         computeOptionValueFromLabel(option.label);
         return true;
-      } catch (error) {
+      } catch {
         return false;
       }
     },
     {
-      message: 'Label is not transliterable',
+      error: () => t`Label is not transliterable`,
     },
-  ) satisfies z.ZodType<FieldMetadataItemOption>;
+  );
 
 export const selectOptionsSchema = z
   .array(selectOptionSchema)
@@ -35,7 +43,7 @@ export const selectOptionsSchema = z
       return new Set(optionIds).size === options.length;
     },
     {
-      message: 'Options must have unique ids',
+      error: () => t`Options must have unique ids`,
     },
   )
   .refine(
@@ -44,13 +52,13 @@ export const selectOptionsSchema = z
       return new Set(optionValues).size === options.length;
     },
     {
-      message: 'Options must have unique values',
+      error: () => t`Options must have unique values`,
     },
   )
   .refine(
     (options) =>
       [...options].sort().every((option, index) => option.position === index),
     {
-      message: 'Options positions must be sequential',
+      error: () => t`Options positions must be sequential`,
     },
   );

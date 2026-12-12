@@ -1,59 +1,54 @@
 import { Injectable } from '@nestjs/common';
 
-import { Entity } from '@microsoft/microsoft-graph-types';
-import { QUERY_MAX_RECORDS } from 'twenty-shared/constants';
-import { ObjectLiteral } from 'typeorm';
-
+import { type RecordGqlOperationFilter } from 'twenty-shared/types';
 import {
-  ObjectRecordFilter,
-  ObjectRecordOrderBy,
-  OrderByDirection,
-} from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
-import { WorkflowExecutor } from 'src/modules/workflow/workflow-executor/interfaces/workflow-executor.interface';
+  isDefined,
+  isEmptyObject,
+  isNonEmptyArray,
+  isRecordFilterValueValid,
+  resolveInput,
+} from 'twenty-shared/utils';
 
-import { GraphqlQueryParser } from 'src/engine/api/graphql/graphql-query-runner/graphql-query-parsers/graphql-query.parser';
-import { ObjectMetadataItemWithFieldMaps } from 'src/engine/metadata-modules/types/object-metadata-item-with-field-maps';
-import { ObjectMetadataMaps } from 'src/engine/metadata-modules/types/object-metadata-maps';
-import { ScopedWorkspaceContextFactory } from 'src/engine/twenty-orm/factories/scoped-workspace-context.factory';
-import { WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace.repository';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { formatResult } from 'src/engine/twenty-orm/utils/format-result.util';
-import { WorkflowCommonWorkspaceService } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
+import { type ObjectRecordOrderBy } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
+import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/interfaces/workflow-action.interface';
+
+import { FindRecordsService } from 'src/engine/core-modules/record-crud/services/find-records.service';
+import { computeRecordGqlOperationFilterFromFlatMaps } from 'src/engine/utils/compute-record-gql-operation-filter-from-flat-maps.util';
+import { WorkflowMetadataReadService } from 'src/modules/workflow/common/workspace-services/workflow-metadata-read.workspace-service';
 import {
   WorkflowStepExecutorException,
   WorkflowStepExecutorExceptionCode,
 } from 'src/modules/workflow/workflow-executor/exceptions/workflow-step-executor.exception';
-import { WorkflowExecutorInput } from 'src/modules/workflow/workflow-executor/types/workflow-executor-input';
-import { WorkflowExecutorOutput } from 'src/modules/workflow/workflow-executor/types/workflow-executor-output.type';
-import { resolveInput } from 'src/modules/workflow/workflow-executor/utils/variable-resolver.util';
-import {
-  RecordCRUDActionException,
-  RecordCRUDActionExceptionCode,
-} from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/exceptions/record-crud-action.exception';
+import { WorkflowExecutionContextService } from 'src/modules/workflow/workflow-executor/services/workflow-execution-context.service';
+import { type WorkflowActionInput } from 'src/modules/workflow/workflow-executor/types/workflow-action-input.type';
+import { type WorkflowActionOutput } from 'src/modules/workflow/workflow-executor/types/workflow-action-output.type';
+import { findStepOrThrow } from 'src/modules/workflow/workflow-executor/utils/find-step-or-throw.util';
 import { isWorkflowFindRecordsAction } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/guards/is-workflow-find-records-action.guard';
-import { WorkflowFindRecordsActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/types/workflow-record-crud-action-input.type';
+import { type WorkflowFindRecordsActionInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/types/workflow-record-crud-action-input.type';
+import { computeRecordGqlOperationOrderByFromFlatMaps } from 'src/engine/utils/compute-record-gql-operation-order-by-from-flat-maps.util';
+import { resolveLimitInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/utils/resolve-limit-input.util';
+import { resolveOffsetInput } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/utils/resolve-offset-input.util';
+import { findRecordFilterWithMissingField } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/utils/find-record-filter-with-missing-field.util';
+import { resolveRecordFilters } from 'src/modules/workflow/workflow-executor/workflow-actions/record-crud/utils/resolve-record-filters.util';
 
 @Injectable()
-export class FindRecordsWorkflowAction implements WorkflowExecutor {
+export class FindRecordsWorkflowAction implements WorkflowAction {
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly scopedWorkspaceContextFactory: ScopedWorkspaceContextFactory,
-    private readonly workflowCommonWorkspaceService: WorkflowCommonWorkspaceService,
+    private readonly findRecordsService: FindRecordsService,
+    private readonly workflowExecutionContextService: WorkflowExecutionContextService,
+    private readonly workflowMetadataReadService: WorkflowMetadataReadService,
   ) {}
 
   async execute({
     currentStepId,
     steps,
     context,
-  }: WorkflowExecutorInput): Promise<WorkflowExecutorOutput> {
-    const step = steps.find((step) => step.id === currentStepId);
-
-    if (!step) {
-      throw new WorkflowStepExecutorException(
-        'Step not found',
-        WorkflowStepExecutorExceptionCode.STEP_NOT_FOUND,
-      );
-    }
+    runInfo,
+  }: WorkflowActionInput): Promise<WorkflowActionOutput> {
+    const step = findStepOrThrow({
+      steps,
+      stepId: currentStepId,
+    });
 
     if (!isWorkflowFindRecordsAction(step)) {
       throw new WorkflowStepExecutorException(
@@ -62,127 +57,121 @@ export class FindRecordsWorkflowAction implements WorkflowExecutor {
       );
     }
 
+    const recordFilters = resolveRecordFilters({
+      unresolvedRecordFilters: step.settings.input.filter?.recordFilters,
+      context,
+    });
+
     const workflowActionInput = resolveInput(
       step.settings.input,
       context,
     ) as WorkflowFindRecordsActionInput;
 
-    const workspaceId = this.scopedWorkspaceContextFactory.create().workspaceId;
+    const { workspaceId } = runInfo;
 
-    if (!workspaceId) {
-      throw new RecordCRUDActionException(
-        'Failed to read: Workspace ID is required',
-        RecordCRUDActionExceptionCode.INVALID_REQUEST,
+    const executionContext =
+      await this.workflowExecutionContextService.getExecutionContext(runInfo);
+
+    const {
+      flatObjectMetadata,
+      flatFieldMetadataMaps,
+      flatObjectMetadataMaps,
+    } = await this.workflowMetadataReadService.getObjectMetadataInfo(
+      workflowActionInput.objectName,
+      workspaceId,
+    );
+
+    if (recordFilters) {
+      for (const filter of recordFilters) {
+        if (!isRecordFilterValueValid(filter)) {
+          throw new WorkflowStepExecutorException(
+            `Filter condition has an empty value after variable resolution. This likely means a workflow variable could not be resolved. Filter field: ${filter.fieldMetadataId}, operand: ${filter.operand}`,
+            WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
+          );
+        }
+      }
+    }
+
+    const recordFilterWithMissingField = findRecordFilterWithMissingField({
+      recordFilters: recordFilters ?? [],
+      flatFieldMetadataMaps,
+    });
+
+    if (isDefined(recordFilterWithMissingField)) {
+      throw new WorkflowStepExecutorException(
+        `Filter references a field that no longer exists. Filter field: ${recordFilterWithMissingField.fieldMetadataId}`,
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
       );
     }
 
-    const repository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace(
-        workspaceId,
-        workflowActionInput.objectName,
-        { shouldBypassPermissionChecks: true },
+    let gqlOperationFilter: RecordGqlOperationFilter;
+
+    try {
+      gqlOperationFilter = isDefined(recordFilters)
+        ? computeRecordGqlOperationFilterFromFlatMaps({
+            flatFieldMetadataMaps,
+            flatObjectMetadataMaps,
+            recordFilters,
+            recordFilterGroups:
+              workflowActionInput.filter?.recordFilterGroups ?? [],
+            filterValueDependencies: {
+              timeZone: 'UTC',
+            },
+          })
+        : {};
+    } catch (error) {
+      throw new WorkflowStepExecutorException(
+        `Filter could not be computed: ${error.message}`,
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
       );
+    }
 
-    const { objectMetadataItemWithFieldsMaps, objectMetadataMaps } =
-      await this.workflowCommonWorkspaceService.getObjectMetadataItemWithFieldsMaps(
-        workflowActionInput.objectName,
-        workspaceId,
+    if (isNonEmptyArray(recordFilters) && isEmptyObject(gqlOperationFilter)) {
+      throw new WorkflowStepExecutorException(
+        'Filter could not be resolved to a valid query. Check that filtered fields exist and that grouped filters include their recordFilterGroups.',
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
       );
+    }
 
-    const graphqlQueryParser = new GraphqlQueryParser(
-      objectMetadataItemWithFieldsMaps.fieldsByName,
-      objectMetadataItemWithFieldsMaps.fieldsByJoinColumnName,
-      objectMetadataMaps,
-    );
+    let gqlOperationOrderBy: ObjectRecordOrderBy | undefined;
 
-    const objectRecords = await this.getObjectRecords(
-      workflowActionInput,
-      objectMetadataItemWithFieldsMaps,
-      objectMetadataMaps,
-      repository,
-      graphqlQueryParser,
-    );
+    try {
+      gqlOperationOrderBy = computeRecordGqlOperationOrderByFromFlatMaps({
+        recordSorts: workflowActionInput.orderBy?.recordSorts ?? [],
+        flatObjectMetadata,
+        flatObjectMetadataMaps,
+        flatFieldMetadataMaps,
+      });
+    } catch (error) {
+      throw new WorkflowStepExecutorException(
+        `Sort could not be computed: ${error.message}`,
+        WorkflowStepExecutorExceptionCode.INVALID_STEP_INPUT,
+      );
+    }
 
-    const totalCount = await this.getTotalCount(
-      workflowActionInput,
-      repository,
-      graphqlQueryParser,
-    );
+    const toolOutput = await this.findRecordsService.execute({
+      objectName: workflowActionInput.objectName,
+      filter: gqlOperationFilter,
+      orderBy: gqlOperationOrderBy,
+      limit: resolveLimitInput(workflowActionInput.limit),
+      offset: resolveOffsetInput(workflowActionInput.offset),
+      authContext: executionContext.authContext,
+      shouldBuildEffectiveSelectFields: false,
+    });
+
+    if (!toolOutput.success) {
+      return { error: toolOutput.error || toolOutput.message };
+    }
+
+    const records = toolOutput.result?.records ?? [];
+    const totalCount = toolOutput.result?.count ?? 0;
 
     return {
       result: {
-        first: objectRecords[0],
-        last: objectRecords[objectRecords.length - 1],
+        first: records[0],
+        all: records,
         totalCount,
       },
     };
-  }
-
-  private async getObjectRecords<T extends ObjectLiteral>(
-    workflowActionInput: WorkflowFindRecordsActionInput,
-    objectMetadataItemWithFieldsMaps: ObjectMetadataItemWithFieldMaps,
-    objectMetadataMaps: ObjectMetadataMaps,
-    repository: WorkspaceRepository<T>,
-    graphqlQueryParser: GraphqlQueryParser,
-  ) {
-    const queryBuilder = repository.createQueryBuilder(
-      workflowActionInput.objectName,
-    );
-
-    const withFilterQueryBuilder = graphqlQueryParser.applyFilterToBuilder(
-      queryBuilder,
-      workflowActionInput.objectName,
-      workflowActionInput.filter?.gqlOperationFilter ??
-        ({} as ObjectRecordFilter),
-    );
-
-    const orderByWithIdCondition = [
-      ...(workflowActionInput.orderBy ?? []),
-      { id: OrderByDirection.AscNullsFirst },
-    ] as ObjectRecordOrderBy;
-
-    const withOrderByQueryBuilder = graphqlQueryParser.applyOrderToBuilder(
-      withFilterQueryBuilder,
-      orderByWithIdCondition,
-      workflowActionInput.objectName,
-      false,
-    );
-
-    const nonFormattedObjectRecords = await withOrderByQueryBuilder
-      .take(workflowActionInput.limit ?? QUERY_MAX_RECORDS)
-      .getMany();
-
-    return formatResult<T[]>(
-      nonFormattedObjectRecords,
-      objectMetadataItemWithFieldsMaps,
-      objectMetadataMaps,
-    );
-  }
-
-  private async getTotalCount(
-    workflowActionInput: WorkflowFindRecordsActionInput,
-    repository: WorkspaceRepository<Entity>,
-    graphqlQueryParser: GraphqlQueryParser,
-  ) {
-    const countQueryBuilder = repository.createQueryBuilder(
-      workflowActionInput.objectName,
-    );
-
-    const withFilterCountQueryBuilder = graphqlQueryParser.applyFilterToBuilder(
-      countQueryBuilder,
-      workflowActionInput.objectName,
-      workflowActionInput.filter?.gqlOperationFilter ??
-        ({} as ObjectRecordFilter),
-    );
-
-    const withDeletedCountQueryBuilder =
-      graphqlQueryParser.applyDeletedAtToBuilder(
-        withFilterCountQueryBuilder,
-        workflowActionInput.filter?.gqlOperationFilter
-          ? workflowActionInput.filter.gqlOperationFilter
-          : ({} as ObjectRecordFilter),
-      );
-
-    return withDeletedCountQueryBuilder.getCount();
   }
 }

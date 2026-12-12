@@ -1,23 +1,35 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HealthIndicatorResult, HealthIndicatorStatus } from '@nestjs/terminus';
+import {
+  type HealthIndicatorResult,
+  type HealthIndicatorStatus,
+} from '@nestjs/terminus';
 
 import { Queue } from 'bullmq';
 
-import { HEALTH_INDICATORS } from 'src/engine/core-modules/admin-panel/constants/health-indicators.constants';
-import { AdminPanelHealthServiceData } from 'src/engine/core-modules/admin-panel/dtos/admin-panel-health-service-data.dto';
-import { QueueMetricsData } from 'src/engine/core-modules/admin-panel/dtos/queue-metrics-data.dto';
-import { SystemHealth } from 'src/engine/core-modules/admin-panel/dtos/system-health.dto';
+import { HEALTH_INDICATORS } from 'src/engine/core-modules/admin-panel/constants/health-indicators.constant';
+import { type AdminPanelHealthServiceDataDTO } from 'src/engine/core-modules/admin-panel/dtos/admin-panel-health-service-data.dto';
+import { type QueueMetricsDataDTO } from 'src/engine/core-modules/admin-panel/dtos/queue-metrics-data.dto';
+import { type SystemHealthDTO } from 'src/engine/core-modules/admin-panel/dtos/system-health.dto';
 import { AdminPanelHealthServiceStatus } from 'src/engine/core-modules/admin-panel/enums/admin-panel-health-service-status.enum';
 import { QueueMetricsTimeRange } from 'src/engine/core-modules/admin-panel/enums/queue-metrics-time-range.enum';
-import { HealthIndicatorId } from 'src/engine/core-modules/health/enums/health-indicator-id.enum';
-import { AppHealthIndicator } from 'src/engine/core-modules/health/indicators/app.health';
-import { ConnectedAccountHealth } from 'src/engine/core-modules/health/indicators/connected-account.health';
-import { DatabaseHealthIndicator } from 'src/engine/core-modules/health/indicators/database.health';
-import { RedisHealthIndicator } from 'src/engine/core-modules/health/indicators/redis.health';
-import { WorkerHealthIndicator } from 'src/engine/core-modules/health/indicators/worker.health';
-import { WorkerQueueHealth } from 'src/engine/core-modules/health/types/worker-queue-health.type';
-import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { HealthIndicatorId } from 'src/engine/core-modules/admin-panel/enums/health-indicator-id.enum';
+import { AppHealthIndicator } from 'src/engine/core-modules/admin-panel/indicators/app.health';
+import { ConnectedAccountHealth } from 'src/engine/core-modules/admin-panel/indicators/connected-account.health';
+import { DatabaseHealthIndicator } from 'src/engine/core-modules/admin-panel/indicators/database.health';
+import { RedisHealthIndicator } from 'src/engine/core-modules/admin-panel/indicators/redis.health';
+import { WorkerHealthIndicator } from 'src/engine/core-modules/admin-panel/indicators/worker.health';
+import { type WorkerQueueHealth } from 'src/engine/core-modules/admin-panel/types/worker-queue-health.type';
+import { type MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { RedisClientService } from 'src/engine/core-modules/redis-client/redis-client.service';
+
+type SyncDetails = { status: string };
+
+type ServiceDetails = {
+  details?: {
+    messageSync?: SyncDetails;
+    calendarSync?: SyncDetails;
+  };
+};
 
 @Injectable()
 export class AdminPanelHealthService {
@@ -40,15 +52,16 @@ export class AdminPanelHealthService {
     [HealthIndicatorId.app]: this.appHealth,
   };
 
-  private transformStatus(status: HealthIndicatorStatus) {
+  private transformStatus(status: HealthIndicatorStatus | string) {
     return status === 'up'
       ? AdminPanelHealthServiceStatus.OPERATIONAL
       : AdminPanelHealthServiceStatus.OUTAGE;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private transformServiceDetails(details: any) {
-    if (!details) return details;
+  private transformServiceDetails(details: ServiceDetails) {
+    if (!details) {
+      return details;
+    }
 
     if (details.details) {
       if (details.details.messageSync) {
@@ -114,7 +127,7 @@ export class AdminPanelHealthService {
 
   async getIndicatorHealthStatus(
     indicatorId: HealthIndicatorId,
-  ): Promise<AdminPanelHealthServiceData> {
+  ): Promise<AdminPanelHealthServiceDataDTO> {
     const healthIndicator = this.healthIndicators[indicatorId];
 
     if (!healthIndicator) {
@@ -125,10 +138,12 @@ export class AdminPanelHealthService {
     const indicatorStatus = this.getServiceStatus(result[0], indicatorId);
 
     if (indicatorId === HealthIndicatorId.worker) {
+      const workerQueues: WorkerQueueHealth[] =
+        'queues' in indicatorStatus ? (indicatorStatus.queues ?? []) : [];
+
       return {
         ...indicatorStatus,
-        // @ts-expect-error legacy noImplicitAny
-        queues: (indicatorStatus?.queues ?? []).map((queue) => ({
+        queues: workerQueues.map((queue) => ({
           id: `${indicatorId}-${queue.queueName}`,
           queueName: queue.queueName,
           status:
@@ -142,7 +157,7 @@ export class AdminPanelHealthService {
     return indicatorStatus;
   }
 
-  async getSystemHealthStatus(): Promise<SystemHealth> {
+  async getSystemHealthStatus(): Promise<SystemHealthDTO> {
     const [
       databaseResult,
       redisResult,
@@ -195,9 +210,12 @@ export class AdminPanelHealthService {
   async getQueueMetrics(
     queueName: MessageQueue,
     timeRange: QueueMetricsTimeRange = QueueMetricsTimeRange.OneDay,
-  ): Promise<QueueMetricsData> {
-    const redis = this.redisClient.getClient();
-    const queue = new Queue(queueName, { connection: redis });
+  ): Promise<QueueMetricsDataDTO> {
+    const redis = this.redisClient.getQueueClient();
+    const queue = new Queue(queueName, {
+      connection: redis,
+      prefix: this.redisClient.getQueuePrefix(),
+    });
 
     try {
       const { pointsNeeded, samplingFactor } =
@@ -250,23 +268,23 @@ export class AdminPanelHealthService {
 
     switch (timeRange) {
       case QueueMetricsTimeRange.OneHour:
-        pointsNeeded = 60; // 60 points (1 hour)
+        pointsNeeded = 60;
         break;
       case QueueMetricsTimeRange.FourHours:
-        pointsNeeded = 4 * 60; // 240 points (4 hours)
+        pointsNeeded = 4 * 60;
         break;
       case QueueMetricsTimeRange.TwelveHours:
-        pointsNeeded = 12 * 60; // 720 points (12 hours)
+        pointsNeeded = 12 * 60;
         break;
       case QueueMetricsTimeRange.OneDay:
-        pointsNeeded = 24 * 60; // 1440 points (24 hours)
+        pointsNeeded = 24 * 60;
         break;
       case QueueMetricsTimeRange.SevenDays:
-        pointsNeeded = 7 * 24 * 60; // 10080 points (7 days)
+        pointsNeeded = 7 * 24 * 60;
         break;
 
       default:
-        pointsNeeded = 24 * 60; // Default to 1 day
+        pointsNeeded = 24 * 60;
     }
 
     const samplingFactor =
@@ -322,7 +340,7 @@ export class AdminPanelHealthService {
     timeRange: QueueMetricsTimeRange,
     queueName: MessageQueue,
     queueDetails: WorkerQueueHealth | null,
-  ): QueueMetricsData {
+  ): QueueMetricsDataDTO {
     try {
       return {
         queueName,

@@ -1,37 +1,25 @@
-import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { useObjectPermissionsForObject } from '@/object-record/hooks/useObjectPermissionsForObject';
-import {
-  SingleRecordPickerMenuItems,
-  SingleRecordPickerMenuItemsProps,
-} from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerMenuItems';
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { type SingleRecordPickerMenuItemsWithSearchProps } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerMenuItemsWithSearchProps';
+import { ToastOnQueryErrorEffect } from '@/apollo/components/ToastOnQueryErrorEffect';
+import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
+import { useObjectPermissions } from '@/object-record/hooks/useObjectPermissions';
+import { SingleRecordPickerLoadingEffect } from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerLoadingEffect';
+import { SingleRecordPickerMenuItems } from '@/object-record/record-picker/single-record-picker/components/SingleRecordPickerMenuItems';
 import { useSingleRecordPickerRecords } from '@/object-record/record-picker/single-record-picker/hooks/useSingleRecordPickerRecords';
 import { useSingleRecordPickerSearch } from '@/object-record/record-picker/single-record-picker/hooks/useSingleRecordPickerSearch';
 import { SingleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/single-record-picker/states/contexts/SingleRecordPickerComponentInstanceContext';
 import { singleRecordPickerSearchFilterComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSearchFilterComponentState';
-import { RecordPickerLayoutDirection } from '@/object-record/record-picker/types/RecordPickerLayoutDirection';
-import { CreateNewButton } from '@/ui/input/relation-picker/components/CreateNewButton';
+import { getSingleRecordPickerSelectableListId } from '@/object-record/record-picker/single-record-picker/utils/getSingleRecordPickerSelectableListId';
+import { canCreateRecordsForObjectMetadataItem } from '@/object-record/utils/canCreateRecordsForObjectMetadataItem';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
+import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { isDefined } from 'twenty-shared/utils';
-import { IconPlus } from 'twenty-ui/display';
-
-export type SingleRecordPickerMenuItemsWithSearchProps = {
-  excludedRecordIds?: string[];
-  onCreate?: ((searchInput?: string) => void) | (() => void);
-  objectNameSingular: string;
-  recordPickerInstanceId?: string;
-  layoutDirection?: RecordPickerLayoutDirection;
-} & Pick<
-  SingleRecordPickerMenuItemsProps,
-  | 'EmptyIcon'
-  | 'emptyLabel'
-  | 'onCancel'
-  | 'onRecordSelected'
-  | 'selectedRecord'
->;
+import { IconPlus } from 'twenty-ui/icon';
+import { useLingui } from '@lingui/react/macro';
 
 export const SingleRecordPickerMenuItemsWithSearch = ({
   EmptyIcon,
@@ -39,96 +27,142 @@ export const SingleRecordPickerMenuItemsWithSearch = ({
   excludedRecordIds,
   onCancel,
   onCreate,
-  onRecordSelected,
-  objectNameSingular,
+  onMorphItemSelected,
+  objectNameSingulars,
   layoutDirection = 'search-bar-on-top',
+  focusId,
 }: SingleRecordPickerMenuItemsWithSearchProps) => {
+  const { t } = useLingui();
   const { handleSearchFilterChange } = useSingleRecordPickerSearch();
 
   const recordPickerInstanceId = useAvailableComponentInstanceIdOrThrow(
     SingleRecordPickerComponentInstanceContext,
   );
 
-  const recordPickerSearchFilter = useRecoilComponentValueV2(
+  const singleRecordPickerSearchFilter = useAtomComponentStateValue(
     singleRecordPickerSearchFilterComponentState,
     recordPickerInstanceId,
   );
 
-  const { records } = useSingleRecordPickerRecords({
-    objectNameSingular,
+  const {
+    pickableMorphItems,
+    loading,
+    selectedRecordsError,
+    filteredSelectedRecordsError,
+    recordsToSelectError,
+  } = useSingleRecordPickerRecords({
+    objectNameSingulars,
     excludedRecordIds,
   });
 
-  const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular,
+  const { objectMetadataItems: allObjectMetadataItems } =
+    useObjectMetadataItems();
+  const objectMetadataItems = allObjectMetadataItems.filter(
+    (objectMetadataItem) =>
+      objectNameSingulars.includes(objectMetadataItem.nameSingular),
+  );
+
+  const { objectPermissionsByObjectMetadataId } = useObjectPermissions();
+
+  const canCreateRecords = objectMetadataItems.every((objectMetadataItem) => {
+    const objectPermissions =
+      objectPermissionsByObjectMetadataId[objectMetadataItem.id];
+
+    return (
+      isDefined(objectPermissions) &&
+      canCreateRecordsForObjectMetadataItem({
+        objectPermissions,
+        objectMetadataItem,
+      })
+    );
   });
 
-  const objectPermissions = useObjectPermissionsForObject(
-    objectMetadataItem.id,
+  const { resetSelectedItem } = useSelectableList(
+    getSingleRecordPickerSelectableListId(recordPickerInstanceId),
   );
 
-  const hasObjectUpdatePermissions = objectPermissions.canUpdateObjectRecords;
+  const handleSearchInputChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    if (isDefined(emptyLabel)) {
+      resetSelectedItem();
+    }
 
-  const createNewButton = isDefined(onCreate) && (
-    <CreateNewButton
-      onClick={() => onCreate?.(recordPickerSearchFilter)}
-      LeftIcon={IconPlus}
-      text="Add New"
-    />
-  );
+    handleSearchFilterChange(event);
+  };
+
+  const handleCreateNew = () => {
+    onCreate?.(singleRecordPickerSearchFilter);
+  };
 
   return (
     <>
+      <ToastOnQueryErrorEffect error={selectedRecordsError} />
+      <ToastOnQueryErrorEffect error={filteredSelectedRecordsError} />
+      <ToastOnQueryErrorEffect error={recordsToSelectError} />
+
+      <SingleRecordPickerLoadingEffect loading={loading} />
       {layoutDirection === 'search-bar-on-bottom' && (
         <>
-          {isDefined(onCreate) && !hasObjectUpdatePermissions && (
-            <DropdownMenuItemsContainer scrollable={false}>
-              {createNewButton}
-            </DropdownMenuItemsContainer>
+          {isDefined(onCreate) && canCreateRecords && (
+            <>
+              <DropdownMenuItemsContainer scrollable={false}>
+                <ListItemButton
+                  onClick={handleCreateNew}
+                  startIcon={<IconPlus />}
+                >{t`Add New`}</ListItemButton>
+              </DropdownMenuItemsContainer>
+              <DropdownMenuSeparator />
+            </>
           )}
-          {records.recordsToSelect.length > 0 && <DropdownMenuSeparator />}
-          <SingleRecordPickerMenuItems
-            recordsToSelect={records.recordsToSelect}
-            loading={records.loading}
-            selectedRecord={records.selectedRecords?.[0]}
-            isFiltered={!!recordPickerSearchFilter}
-            {...{
-              EmptyIcon,
-              emptyLabel,
-              onCancel,
-              onRecordSelected,
-            }}
-          />
+
+          <DropdownMenuItemsContainer hasMaxHeight>
+            <SingleRecordPickerMenuItems
+              focusId={focusId}
+              pickableMorphItems={pickableMorphItems}
+              onMorphItemSelected={onMorphItemSelected}
+              isSearchLoading={loading}
+              {...{
+                EmptyIcon,
+                emptyLabel,
+                onCancel,
+              }}
+            />
+          </DropdownMenuItemsContainer>
           <DropdownMenuSeparator />
         </>
       )}
       <DropdownMenuSearchInput
-        onChange={handleSearchFilterChange}
+        onChange={handleSearchInputChange}
         autoFocus
         role="combobox"
       />
       {layoutDirection === 'search-bar-on-top' && (
         <>
           <DropdownMenuSeparator />
-          <SingleRecordPickerMenuItems
-            recordsToSelect={records.recordsToSelect}
-            loading={records.loading}
-            selectedRecord={records.selectedRecords?.[0]}
-            isFiltered={!!recordPickerSearchFilter}
-            {...{
-              EmptyIcon,
-              emptyLabel,
-              onCancel,
-              onRecordSelected,
-            }}
-          />
-          {records.recordsToSelect.length > 0 && isDefined(onCreate) && (
-            <DropdownMenuSeparator />
-          )}
-          {isDefined(onCreate) && !hasObjectUpdatePermissions && (
-            <DropdownMenuItemsContainer scrollable={false}>
-              {createNewButton}
-            </DropdownMenuItemsContainer>
+          <DropdownMenuItemsContainer hasMaxHeight>
+            <SingleRecordPickerMenuItems
+              focusId={focusId}
+              pickableMorphItems={pickableMorphItems}
+              onMorphItemSelected={onMorphItemSelected}
+              isSearchLoading={loading}
+              {...{
+                EmptyIcon,
+                emptyLabel,
+                onCancel,
+              }}
+            />
+          </DropdownMenuItemsContainer>
+          {isDefined(onCreate) && canCreateRecords && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItemsContainer scrollable={false}>
+                <ListItemButton
+                  onClick={handleCreateNew}
+                  startIcon={<IconPlus />}
+                >{t`Add New`}</ListItemButton>
+              </DropdownMenuItemsContainer>
+            </>
           )}
         </>
       )}

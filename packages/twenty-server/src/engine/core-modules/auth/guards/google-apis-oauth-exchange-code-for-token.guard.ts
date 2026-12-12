@@ -1,9 +1,8 @@
-import { ExecutionContext, Injectable } from '@nestjs/common';
+import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import { Repository } from 'typeorm';
-
 import {
   AuthException,
   AuthExceptionCode,
@@ -11,10 +10,10 @@ import {
 import { GoogleAPIsOauthExchangeCodeForTokenStrategy } from 'src/engine/core-modules/auth/strategies/google-apis-oauth-exchange-code-for-token.auth.strategy';
 import { TransientTokenService } from 'src/engine/core-modules/auth/token/services/transient-token.service';
 import { setRequestExtraParams } from 'src/engine/core-modules/auth/utils/google-apis-set-request-extra-params.util';
-import { DomainManagerService } from 'src/engine/core-modules/domain-manager/services/domain-manager.service';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { GuardRedirectService } from 'src/engine/core-modules/guard-redirect/services/guard-redirect.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 
 @Injectable()
 export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
@@ -24,9 +23,9 @@ export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
     private readonly guardRedirectService: GuardRedirectService,
     private readonly twentyConfigService: TwentyConfigService,
     private readonly transientTokenService: TransientTokenService,
-    private readonly domainManagerService: DomainManagerService,
-    @InjectRepository(Workspace, 'core')
-    private readonly workspaceRepository: Repository<Workspace>,
+    @InjectRepository(WorkspaceEntity)
+    private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
   ) {
     super();
   }
@@ -46,6 +45,10 @@ export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
         );
       }
 
+      await this.transientTokenService.verifyTransientToken(
+        state.transientToken,
+      );
+
       new GoogleAPIsOauthExchangeCodeForTokenStrategy(this.twentyConfigService);
 
       setRequestExtraParams(request, {
@@ -53,6 +56,7 @@ export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
         redirectLocation: state.redirectLocation,
         calendarVisibility: state.calendarVisibility,
         messageVisibility: state.messageVisibility,
+        skipMessageChannelConfiguration: state.skipMessageChannelConfiguration,
       });
 
       return (await super.canActivate(context)) as boolean;
@@ -66,15 +70,16 @@ export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
         );
 
         const redirectErrorUrl =
-          this.domainManagerService.computeRedirectErrorUrl(
-            'We cannot connect to your Google account, please try again with more permissions, or a valid account',
-            {
+          this.workspaceDomainsService.computeWorkspaceRedirectErrorUrl({
+            errorMessage:
+              'We cannot connect to your Google account, please try again with more permissions, or a valid account',
+            workspace: {
               subdomain: workspace.subdomain,
               customDomain: workspace.customDomain,
               isCustomDomainEnabled: workspace.isCustomDomainEnabled ?? false,
             },
-            '/settings/accounts',
-          );
+            pathname: '/settings/app-preferences',
+          });
 
         context.switchToHttp().getResponse().redirect(redirectErrorUrl);
 
@@ -95,7 +100,7 @@ export class GoogleAPIsOauthExchangeCodeForTokenGuard extends AuthGuard(
 
   private async getWorkspaceFromTransientToken(
     transientToken: string,
-  ): Promise<Workspace> {
+  ): Promise<WorkspaceEntity> {
     const { workspaceId } =
       await this.transientTokenService.verifyTransientToken(transientToken);
 

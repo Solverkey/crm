@@ -1,41 +1,51 @@
-import { InMemoryCache, NormalizedCacheObject } from '@apollo/client';
+import { InMemoryCache } from '@apollo/client';
 import { useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useRecoilState, useSetRecoilState } from 'recoil';
 
+import { ApolloFactory, type Options } from '@/apollo/services/ApolloFactory';
+import { ONGOING_USER_CREATION_PATHS } from '@/auth/constants/OngoingUserCreationPaths';
 import { currentUserState } from '@/auth/states/currentUserState';
+import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
 import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
-import { previousUrlState } from '@/auth/states/previousUrlState';
-import { tokenPairState } from '@/auth/states/tokenPairState';
-import { workspacesState } from '@/auth/states/workspaces';
+import { isCookieAuthActiveState } from '@/auth/states/isCookieAuthActiveState';
+import { returnToPathState } from '@/auth/states/returnToPathState';
+import { clearSessionGeneration } from '@/auth/utils/clearSessionGeneration';
+import { isValidReturnToPath } from '@/auth/utils/isValidReturnToPath';
+import { appVersionState } from '@/client-config/states/appVersionState';
+import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { AppPath } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 import { useUpdateEffect } from '~/hooks/useUpdateEffect';
 import { isMatchingLocation } from '~/utils/isMatchingLocation';
 
-import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
-import { AppPath } from '@/types/AppPath';
-import { isDefined } from 'twenty-shared/utils';
-import { ApolloFactory, Options } from '../services/apollo.factory';
-
-export const useApolloFactory = (options: Partial<Options<any>> = {}) => {
-  // eslint-disable-next-line @nx/workspace-no-state-useref
-  const apolloRef = useRef<ApolloFactory<NormalizedCacheObject> | null>(null);
+export const useApolloFactory = (options: Partial<Options> = {}) => {
+  // oxlint-disable-next-line twenty/no-state-useref
+  const apolloRef = useRef<ApolloFactory | null>(null);
 
   const navigate = useNavigate();
-  const setTokenPair = useSetRecoilState(tokenPairState);
-  const [currentWorkspace, setCurrentWorkspace] = useRecoilState(
+  const setIsCookieAuthActive = useSetAtomState(isCookieAuthActiveState);
+  const [currentWorkspace, setCurrentWorkspace] = useAtomState(
     currentWorkspaceState,
   );
-  const [currentWorkspaceMember, setCurrentWorkspaceMember] = useRecoilState(
+  const appVersion = useAtomStateValue(appVersionState);
+  const [currentWorkspaceMember, setCurrentWorkspaceMember] = useAtomState(
     currentWorkspaceMemberState,
   );
-  const setCurrentUser = useSetRecoilState(currentUserState);
-  const setCurrentUserWorkspace = useSetRecoilState(currentUserWorkspaceState);
+  const setCurrentUser = useSetAtomState(currentUserState);
+  const setCurrentUserWorkspace = useSetAtomState(currentUserWorkspaceState);
 
-  const setWorkspaces = useSetRecoilState(workspacesState);
-  const [, setPreviousUrl] = useRecoilState(previousUrlState);
+  const setReturnToPath = useSetAtomState(returnToPathState);
   const location = useLocation();
+  // oxlint-disable-next-line twenty/no-state-useref
+  const locationRef = useRef(location);
+  locationRef.current = location;
+
+  const { enqueueToast } = useToast();
 
   const apolloClient = useMemo(() => {
     apolloRef.current = new ApolloFactory({
@@ -53,44 +63,57 @@ export const useApolloFactory = (options: Partial<Options<any>> = {}) => {
           fetchPolicy: 'cache-and-network',
         },
       },
-      connectToDevTools: process.env.IS_DEBUG_MODE === 'true',
+      devtools: { enabled: process.env.IS_DEBUG_MODE === 'true' },
       currentWorkspaceMember: currentWorkspaceMember,
       currentWorkspace: currentWorkspace,
-      onTokenPairChange: (tokenPair) => {
-        setTokenPair(tokenPair);
-      },
+      appVersion,
       onUnauthenticatedError: () => {
-        setTokenPair(null);
+        clearSessionGeneration();
+        setIsCookieAuthActive(false);
         setCurrentUser(null);
         setCurrentWorkspaceMember(null);
         setCurrentWorkspace(null);
         setCurrentUserWorkspace(null);
-        setWorkspaces([]);
         if (
-          !isMatchingLocation(location, AppPath.Verify) &&
-          !isMatchingLocation(location, AppPath.SignInUp) &&
-          !isMatchingLocation(location, AppPath.Invite) &&
-          !isMatchingLocation(location, AppPath.ResetPassword)
+          ![...ONGOING_USER_CREATION_PATHS, AppPath.ResetPassword].some(
+            (path) => isMatchingLocation(locationRef.current, path),
+          )
         ) {
-          setPreviousUrl(`${location.pathname}${location.search}`);
+          const path = `${locationRef.current.pathname}${locationRef.current.search}${locationRef.current.hash}`;
+
+          if (isValidReturnToPath(path)) {
+            setReturnToPath(path);
+          }
           navigate(AppPath.SignInUp);
         }
       },
+      onAppVersionMismatch: (message) => {
+        enqueueToast({
+          status: 'error',
+          children: message,
+          dedupeKey: 'app-version-mismatch',
+        });
+      },
+      onPayloadTooLarge: (message) => {
+        enqueueToast({
+          status: 'error',
+          children: message,
+          dedupeKey: 'payload-too-large',
+        });
+      },
       extraLinks: [],
       isDebugMode: process.env.IS_DEBUG_MODE === 'true',
-      // Override options
       ...options,
     });
 
     return apolloRef.current.getClient();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    setTokenPair,
     setCurrentUser,
     setCurrentWorkspaceMember,
     setCurrentWorkspace,
-    setWorkspaces,
-    setPreviousUrl,
+    setReturnToPath,
+    enqueueToast,
   ]);
 
   useUpdateEffect(() => {
@@ -104,6 +127,12 @@ export const useApolloFactory = (options: Partial<Options<any>> = {}) => {
       apolloRef.current.updateCurrentWorkspace(currentWorkspace);
     }
   }, [currentWorkspace]);
+
+  useUpdateEffect(() => {
+    if (isDefined(apolloRef.current)) {
+      apolloRef.current.updateAppVersion(appVersion);
+    }
+  }, [appVersion]);
 
   return apolloClient;
 };

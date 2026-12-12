@@ -2,20 +2,18 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { z } from 'zod';
 
 import { validateCustomDateFormat } from '@/localization/utils/validateCustomDateFormat';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { FieldDateDisplayFormat } from '@/object-record/record-field/types/FieldMetadata';
-import { isDateFieldCustomDisplayFormat } from '@/object-record/record-field/types/guards/isDateFIeldCustomDisplayFormat';
+import { FieldDateDisplayFormat } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { isDateFieldCustomDisplayFormat } from '@/object-record/record-field/ui/types/guards/isDateFieldCustomDisplayFormat';
 import { SettingsOptionCardContentSelect } from '@/settings/components/SettingsOptions/SettingsOptionCardContentSelect';
-import { ADVANCED_SETTINGS_ANIMATION_DURATION } from '@/settings/constants/AdvancedSettingsAnimationDurations';
 import { useDateSettingsFormInitialValues } from '@/settings/data-model/fields/forms/date/hooks/useDateSettingsFormInitialValues';
 import { getDisplayFormatLabel } from '@/settings/data-model/fields/forms/date/utils/getDisplayFormatLabel';
-import { getDisplayFormatSelectDescription } from '@/settings/data-model/fields/forms/date/utils/getDisplayFormatSelectDescription';
 import { Select } from '@/ui/input/components/Select';
-import { TextInput } from '@/ui/input/components/TextInput';
-import styled from '@emotion/styled';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
-import { IconSlash } from 'twenty-ui/display';
-import { AnimatedExpandableContainer } from 'twenty-ui/layout';
+import { IconSlash } from 'twenty-ui/icon';
+import { Collapsible } from 'twenty-ui/primitives/layout';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const fieldDateSettings = z.discriminatedUnion('displayFormat', [
   z.object({
@@ -34,8 +32,8 @@ export const settingsDataModelFieldDateFormSchema = z.object({
   settings: fieldDateSettings.optional(),
 });
 
-const StyledTextInput = styled(TextInput)`
-  padding: ${({ theme }) => theme.spacing(4)};
+const StyledTextInputContainer = styled.div`
+  padding: ${themeCssVariables.spacing[4]};
   padding-top: 0;
 `;
 
@@ -45,12 +43,12 @@ export type SettingsDataModelFieldDateFormValues = z.infer<
 
 type SettingsDataModelFieldDateFormProps = {
   disabled?: boolean;
-  fieldMetadataItem: Pick<FieldMetadataItem, 'settings'>;
+  existingFieldMetadataId: string;
 };
 
 export const SettingsDataModelFieldDateForm = ({
   disabled,
-  fieldMetadataItem,
+  existingFieldMetadataId,
 }: SettingsDataModelFieldDateFormProps) => {
   const { t } = useLingui();
 
@@ -59,7 +57,7 @@ export const SettingsDataModelFieldDateForm = ({
 
   const { initialDisplayFormat, initialCustomUnicodeDateFormat } =
     useDateSettingsFormInitialValues({
-      fieldMetadataItem,
+      fieldMetadataId: existingFieldMetadataId,
     });
 
   const displayFormatFromForm = watch('settings.displayFormat');
@@ -72,7 +70,9 @@ export const SettingsDataModelFieldDateForm = ({
     isDateFieldCustomDisplayFormat(activeDisplayFormat);
 
   const displayFormatSelectDescription =
-    getDisplayFormatSelectDescription(activeDisplayFormat);
+    activeDisplayFormat === FieldDateDisplayFormat.CUSTOM
+      ? t`Enter in Unicode format`
+      : t`Choose the format used to display date value`;
 
   return (
     <>
@@ -84,7 +84,6 @@ export const SettingsDataModelFieldDateForm = ({
           <SettingsOptionCardContentSelect
             Icon={IconSlash}
             title={t`Display Format`}
-            disabled={disabled}
             description={displayFormatSelectDescription}
           >
             <Select<FieldDateDisplayFormat>
@@ -104,28 +103,27 @@ export const SettingsDataModelFieldDateForm = ({
           </SettingsOptionCardContentSelect>
         )}
       />
-      <AnimatedExpandableContainer
-        isExpanded={showCustomFormatTextInput}
-        dimension={'height'}
-        animationDurations={ADVANCED_SETTINGS_ANIMATION_DURATION}
-        mode="scroll-height"
-        containAnimation={false}
-      >
-        <Controller
-          name="settings.customUnicodeDateFormat"
-          control={control}
-          defaultValue={initialCustomUnicodeDateFormat}
-          render={({ field: { onChange, value } }) => (
-            <StyledTextInput
-              placeholder={t`Format e.g. d-MMM-y (qqq''yy)`}
-              value={value}
-              onChange={(value) => onChange(value)}
-              disabled={false}
-              fullWidth
-            />
-          )}
-        />
-      </AnimatedExpandableContainer>
+      <Collapsible.Root open={showCustomFormatTextInput}>
+        <Collapsible.Panel dimension="height" containAnimation={false}>
+          <Controller
+            name="settings.customUnicodeDateFormat"
+            control={control}
+            defaultValue={initialCustomUnicodeDateFormat}
+            render={({ field: { onChange, value } }) => (
+              <StyledTextInputContainer>
+                <SettingsTextInput
+                  instanceId="custom-date-format-input"
+                  placeholder={t`Format e.g. d-MMM-y (qqq''yy)`}
+                  value={value}
+                  onChange={(value) => onChange(value)}
+                  disabled={false}
+                  fullWidth
+                />
+              </StyledTextInputContainer>
+            )}
+          />
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </>
   );
 };

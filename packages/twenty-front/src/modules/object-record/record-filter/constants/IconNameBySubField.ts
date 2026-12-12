@@ -1,4 +1,4 @@
-import { CompositeFieldSubFieldName } from '@/settings/data-model/types/CompositeFieldSubFieldName';
+import { type CompositeFieldSubFieldName } from '@/settings/data-model/types/CompositeFieldSubFieldName';
 
 export const ICON_NAME_BY_SUB_FIELD: Partial<
   Record<CompositeFieldSubFieldName, string>
@@ -7,6 +7,7 @@ export const ICON_NAME_BY_SUB_FIELD: Partial<
   amountMicros: 'IconNumber95Small',
   name: 'IconTextSize',
   source: 'IconTransferIn',
+  workspaceMemberId: 'IconUserCircle',
   primaryEmail: 'IconMail',
   additionalEmails: 'IconMailPlus',
   primaryLinkLabel: 'IconTextSize',

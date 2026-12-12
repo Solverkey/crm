@@ -1,50 +1,29 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
-import { TwentyConfigModule } from 'src/engine/core-modules/twenty-config/twenty-config.module';
-import { DataSourceModule } from 'src/engine/metadata-modules/data-source/data-source.module';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { PermissionsModule } from 'src/engine/metadata-modules/permissions/permissions.module';
-import { UserWorkspaceRoleEntity } from 'src/engine/metadata-modules/role/user-workspace-role.entity';
+import { TypeORMModule } from 'src/database/typeorm/typeorm.module';
+import { WorkspaceBillingEntitlementsCacheModule } from 'src/engine/core-modules/billing/workspace-billing-entitlements-cache.module';
+import { EnterpriseModule } from 'src/engine/core-modules/enterprise/enterprise.module';
+import { UsageLimitModule } from 'src/engine/core-modules/usage-limit/usage-limit.module';
 import { WorkspaceFeatureFlagsMapCacheModule } from 'src/engine/metadata-modules/workspace-feature-flags-map-cache/workspace-feature-flags-map-cache.module';
-import { WorkspaceMetadataCacheModule } from 'src/engine/metadata-modules/workspace-metadata-cache/workspace-metadata-cache.module';
-import { WorkspacePermissionsCacheModule } from 'src/engine/metadata-modules/workspace-permissions-cache/workspace-permissions-cache.module';
-import { entitySchemaFactories } from 'src/engine/twenty-orm/factories';
-import { EntitySchemaFactory } from 'src/engine/twenty-orm/factories/entity-schema.factory';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { TwentyORMManager } from 'src/engine/twenty-orm/twenty-orm.manager';
-import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/workspace-cache-storage.module';
-
-import { PgPoolSharedModule } from './pg-shared-pool/pg-shared-pool.module';
+import { PermissionsModule } from 'src/engine/permissions/permissions.module';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { WorkspaceDataSourceService } from 'src/engine/twenty-orm/datasource/workspace-data-source.service';
+import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
+import { WorkspaceQueryExecutorModule } from 'src/engine/workspace-query-executor/workspace-query-executor.module';
 
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature(
-      [ObjectMetadataEntity, UserWorkspaceRoleEntity],
-      'core',
-    ),
-    DataSourceModule,
-    WorkspaceCacheStorageModule,
-    WorkspaceMetadataCacheModule,
-    PermissionsModule,
+    TypeORMModule,
     WorkspaceFeatureFlagsMapCacheModule,
-    WorkspacePermissionsCacheModule,
-    FeatureFlagModule,
-    TwentyConfigModule,
-    PgPoolSharedModule,
+    WorkspaceBillingEntitlementsCacheModule,
+    EnterpriseModule,
+    UsageLimitModule,
+    WorkspaceCacheModule,
+    WorkspaceQueryExecutorModule,
+    PermissionsModule,
   ],
-  providers: [
-    ...entitySchemaFactories,
-    TwentyORMManager,
-    TwentyORMGlobalManager,
-  ],
-  exports: [
-    EntitySchemaFactory,
-    TwentyORMManager,
-    TwentyORMGlobalManager,
-    PgPoolSharedModule,
-  ],
+  providers: [WorkspaceOrmManager, WorkspaceDataSourceService],
+  exports: [WorkspaceOrmManager],
 })
-export class TwentyORMModule {}
+export class TwentyOrmModule {}

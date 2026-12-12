@@ -1,10 +1,11 @@
-import { Meta, StoryObj } from '@storybook/react';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 
-import { Table } from '../Table';
-import { TableCell } from '../TableCell';
-import { TableHeader } from '../TableHeader';
-import { TableRow } from '../TableRow';
-import { TableSection } from '../TableSection';
+import { Table } from '@/ui/layout/table/components/Table';
+import { TableCell } from '@/ui/layout/table/components/TableCell';
+import { TableHeader } from '@/ui/layout/table/components/TableHeader';
+import { TableRow } from '@/ui/layout/table/components/TableRow';
+import { TableSection } from '@/ui/layout/table/components/TableSection';
+import { TableSkeletonRows } from '@/ui/layout/table/components/TableSkeletonRows';
 import { ComponentDecorator } from 'twenty-ui/testing';
 
 const meta: Meta<typeof Table> = {
@@ -13,7 +14,6 @@ const meta: Meta<typeof Table> = {
   decorators: [ComponentDecorator],
   argTypes: {
     as: { table: { disable: true } },
-    theme: { table: { disable: true } },
   },
 };
 
@@ -47,6 +47,25 @@ export const Default: Story = {
           <TableCell align="right">42</TableCell>
         </TableRow>
       </TableSection>
+    </Table>
+  ),
+};
+
+const LOADING_GRID_TEMPLATE_COLUMNS = '110px 150px minmax(0, 1fr) 90px';
+
+export const Loading: Story = {
+  render: () => (
+    <Table>
+      <TableRow gridTemplateColumns={LOADING_GRID_TEMPLATE_COLUMNS}>
+        <TableHeader>Status</TableHeader>
+        <TableHeader>Started</TableHeader>
+        <TableHeader>Input</TableHeader>
+        <TableHeader align="right">Tokens</TableHeader>
+      </TableRow>
+      <TableSkeletonRows
+        gridTemplateColumns={LOADING_GRID_TEMPLATE_COLUMNS}
+        columnCount={4}
+      />
     </Table>
   ),
 };

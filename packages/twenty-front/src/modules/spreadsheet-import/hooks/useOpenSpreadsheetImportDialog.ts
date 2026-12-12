@@ -1,20 +1,23 @@
-import { useSetRecoilState } from 'recoil';
-
 import { SPREADSHEET_IMPORT_MODAL_ID } from '@/spreadsheet-import/constants/SpreadsheetImportModalId';
 import { spreadsheetImportDialogState } from '@/spreadsheet-import/states/spreadsheetImportDialogState';
-import { SpreadsheetImportDialogOptions } from '@/spreadsheet-import/types';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-export const useOpenSpreadsheetImportDialog = <T extends string>() => {
-  const setSpreadSheetImport = useSetRecoilState(spreadsheetImportDialogState);
+import { type SpreadsheetImportDialogOptions } from '@/spreadsheet-import/types';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 
-  const { openModal } = useModal();
+export const useOpenSpreadsheetImportDialog = () => {
+  const setSpreadsheetImportDialog = useSetAtomState(
+    spreadsheetImportDialogState,
+  );
+
+  const { openDialog } = useDialog();
 
   const openSpreadsheetImportDialog = (
-    options: Omit<SpreadsheetImportDialogOptions<T>, 'isOpen' | 'onClose'>,
+    options: Omit<SpreadsheetImportDialogOptions, 'isOpen' | 'onClose'>,
   ) => {
-    openModal(SPREADSHEET_IMPORT_MODAL_ID);
-    setSpreadSheetImport({
+    openDialog(SPREADSHEET_IMPORT_MODAL_ID);
+    setSpreadsheetImportDialog({
       isOpen: true,
+      isStepBarVisible: true,
       options,
     });
   };

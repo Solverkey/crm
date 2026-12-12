@@ -1,26 +1,41 @@
 import { ConfigService } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 
-import { ConnectedAccountProvider } from 'twenty-shared/types';
+import {
+  ConnectedAccountProvider,
+  MessageFolderImportPolicy,
+  MessageFolderPendingSyncAction,
+} from 'twenty-shared/types';
 
 import { TwentyConfigModule } from 'src/engine/core-modules/twenty-config/twenty-config.module';
-import { MicrosoftOAuth2ClientManagerService } from 'src/modules/connected-account/oauth2-client-manager/drivers/microsoft/microsoft-oauth2-client-manager.service';
-import { MessageChannelWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-channel.workspace-entity';
-import { MessageFolderWorkspaceEntity } from 'src/modules/messaging/common/standard-objects/message-folder.workspace-entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { ConnectedAccountTokenEncryptionService } from 'src/engine/metadata-modules/connected-account/services/connected-account-token-encryption.service';
+import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
+import { MessageFolderEntity } from 'src/engine/metadata-modules/message-folder/entities/message-folder.entity';
+import { MicrosoftOAuth2ClientProvider } from 'src/modules/connected-account/oauth2-client-manager/drivers/microsoft/microsoft-oauth2-client.provider';
 import { microsoftGraphWithMessagesDeltaLink } from 'src/modules/messaging/message-import-manager/drivers/microsoft/mocks/microsoft-api-examples';
-import { MicrosoftClientProvider } from 'src/modules/messaging/message-import-manager/drivers/microsoft/providers/microsoft-client.provider';
-import { MessageFolderName } from 'src/modules/messaging/message-import-manager/drivers/microsoft/types/folders';
+import { MessageFolderName } from 'src/modules/messaging/message-import-manager/drivers/microsoft/types/folders.type';
 
 import { MicrosoftGetMessageListService } from './microsoft-get-message-list.service';
-import { MicrosoftHandleErrorService } from './microsoft-handle-error.service';
+import { MicrosoftMessageListFetchErrorHandler } from './microsoft-message-list-fetch-error-handler.service';
 
-// in case you have "Please provide a valid token" it may be because you need to pass the env varible to the .env.test file
-const refreshToken = 'replace-with-your-refresh-token';
 const syncCursor = `replace-with-your-sync-cursor`;
-const mockConnectedAccount = {
+const mockConnectedAccount: Pick<
+  ConnectedAccountEntity,
+  'provider' | 'id' | 'handle'
+> = {
   id: 'connected-account-id',
   provider: ConnectedAccountProvider.MICROSOFT,
-  refreshToken: refreshToken,
+  handle: 'test@outlook.com',
+};
+
+const mockMessageChannel: Pick<
+  MessageChannelEntity,
+  'id' | 'syncCursor' | 'messageFolderImportPolicy'
+> = {
+  id: 'message-channel-id',
+  syncCursor: '', // Should be empty for Microsoft as cursors are stored at the folder level
+  messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
 };
 
 xdescribe('Microsoft dev tests : get message list service', () => {
@@ -31,10 +46,16 @@ xdescribe('Microsoft dev tests : get message list service', () => {
       imports: [TwentyConfigModule.forRoot()],
       providers: [
         MicrosoftGetMessageListService,
-        MicrosoftClientProvider,
-        MicrosoftHandleErrorService,
-        MicrosoftOAuth2ClientManagerService,
+        {
+          provide: MicrosoftOAuth2ClientProvider,
+          useValue: { getClient: jest.fn() },
+        },
+        {
+          provide: MicrosoftMessageListFetchErrorHandler,
+          useValue: { handleError: jest.fn() },
+        },
         ConfigService,
+        { provide: ConnectedAccountTokenEncryptionService, useValue: {} },
       ],
     }).compile();
 
@@ -44,176 +65,142 @@ xdescribe('Microsoft dev tests : get message list service', () => {
   });
 
   it('Should fetch and return message list successfully', async () => {
-    const result = await service.getFullMessageList(
-      mockConnectedAccount,
-      MessageFolderName.INBOX,
-    );
+    const result = await service.getMessageLists({
+      connectedAccount: mockConnectedAccount,
+      messageChannel: mockMessageChannel,
+      messageFolders: [
+        {
+          id: 'inbox-folder-id',
+          name: MessageFolderName.INBOX,
+          syncCursor: 'inbox-sync-cursor',
+          isSynced: false,
+          isSentFolder: false,
+          externalId: null,
+          parentFolderId: null,
+          pendingSyncAction: MessageFolderPendingSyncAction.NONE,
+        },
+      ],
+    });
 
-    expect(result.messageExternalIds.length).toBeGreaterThan(0);
-  });
-
-  it('Should throw token error', async () => {
-    const mockConnectedAccountUnvalid = {
-      id: 'connected-account-id',
-      provider: ConnectedAccountProvider.MICROSOFT,
-      refreshToken: 'invalid-token',
-    };
-
-    await expect(
-      service.getFullMessageList(
-        mockConnectedAccountUnvalid,
-        MessageFolderName.INBOX,
-      ),
-    ).rejects.toThrowError('Access token is undefined or empty');
+    expect(result[0].messageExternalIds.length).toBeGreaterThan(0);
   });
 
   // if you need to run this test, you need to manually update the syncCursor to a valid one
   xit('Should fetch and return partial message list successfully', async () => {
-    const result = await service.getPartialMessageList(
-      mockConnectedAccount,
-      syncCursor,
-    );
+    const result = await service.getMessageLists({
+      connectedAccount: mockConnectedAccount,
+      messageChannel: mockMessageChannel,
+      messageFolders: [
+        {
+          id: 'inbox-folder-id',
+          name: MessageFolderName.INBOX,
+          syncCursor: syncCursor,
+          isSynced: false,
+          isSentFolder: false,
+          externalId: null,
+          parentFolderId: null,
+          pendingSyncAction: MessageFolderPendingSyncAction.NONE,
+        },
+      ],
+    });
 
-    expect(result.nextSyncCursor).toBeTruthy();
+    expect(result[0].nextSyncCursor).toBeTruthy();
   });
 
   it('Should fail partial message if syncCursor is invalid', async () => {
     await expect(
-      service.getPartialMessageList(mockConnectedAccount, 'invalid-syncCursor'),
+      service.getMessageLists({
+        messageChannel: {
+          id: 'message-channel-id',
+          syncCursor: '',
+          messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
+        },
+        connectedAccount: mockConnectedAccount,
+        messageFolders: [
+          {
+            id: 'inbox-folder-id',
+            name: MessageFolderName.INBOX,
+            syncCursor: 'invalid-syncCursor',
+            isSynced: false,
+            isSentFolder: false,
+            externalId: null,
+            parentFolderId: null,
+            pendingSyncAction: MessageFolderPendingSyncAction.NONE,
+          },
+        ],
+      }),
     ).rejects.toThrowError(
       /Resource not found for the segment|Badly formed content/g,
     );
   });
-
-  it('Should fail partial message if syncCursor is missing', async () => {
-    await expect(
-      service.getPartialMessageList(mockConnectedAccount, ''),
-    ).rejects.toThrowError(/Missing SyncCursor/g);
-  });
 });
 
-xdescribe('Microsoft dev tests : get full message list service for folders', () => {
+xdescribe('Microsoft dev tests : get message list service for folders', () => {
   let service: MicrosoftGetMessageListService;
 
-  const inboxFolder = new MessageFolderWorkspaceEntity();
+  const inboxFolder = new MessageFolderEntity();
 
   inboxFolder.id = 'inbox-folder-id';
   inboxFolder.name = MessageFolderName.INBOX;
   inboxFolder.syncCursor = 'inbox-sync-cursor';
   inboxFolder.messageChannelId = 'message-channel-1';
+  inboxFolder.parentFolderId = null;
 
-  const sentFolder = new MessageFolderWorkspaceEntity();
-
-  sentFolder.id = 'sent-folder-id';
-  sentFolder.name = MessageFolderName.SENT_ITEMS;
-  sentFolder.syncCursor = 'sent-sync-cursor';
-  sentFolder.messageChannelId = 'message-channel-1';
-
-  const otherFolder = new MessageFolderWorkspaceEntity();
-
-  otherFolder.id = 'other-folder-id';
-  otherFolder.name = 'other';
-  otherFolder.syncCursor = 'other-sync-cursor';
-  otherFolder.messageChannelId = 'message-channel-2';
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      imports: [TwentyConfigModule.forRoot()],
-      providers: [
-        MicrosoftGetMessageListService,
-        MicrosoftClientProvider,
-        MicrosoftHandleErrorService,
-        MicrosoftOAuth2ClientManagerService,
-        ConfigService,
-      ],
-    }).compile();
-
-    service = module.get<MicrosoftGetMessageListService>(
-      MicrosoftGetMessageListService,
-    );
-  });
-
-  it('Should return empty array', async () => {
-    const result = await service.getFullMessageListForFolders(
-      mockConnectedAccount,
-      [],
-    );
-
-    expect(result.length).toBe(0);
-  });
-
-  it('Should return an array of one item', async () => {
-    const result = await service.getFullMessageListForFolders(
-      mockConnectedAccount,
-      [inboxFolder],
-    );
-
-    expect(result.length).toBe(1);
-    expect(result[0].folderId).toBe(inboxFolder.id);
-    expect(result[0].messageExternalIds.length).toBeGreaterThan(0);
-  });
-
-  it('Should return an array of two items', async () => {
-    const result = await service.getFullMessageListForFolders(
-      mockConnectedAccount,
-      [inboxFolder, sentFolder],
-    );
-
-    expect(result.length).toBe(2);
-  });
-});
-
-xdescribe('Microsoft dev tests : get partial message list service for folders', () => {
-  let service: MicrosoftGetMessageListService;
-
-  const inboxFolder = new MessageFolderWorkspaceEntity();
-
-  inboxFolder.id = 'inbox-folder-id';
-  inboxFolder.name = MessageFolderName.INBOX;
-  inboxFolder.syncCursor = 'inbox-sync-cursor';
-  inboxFolder.messageChannelId = 'message-channel-1';
-
-  const sentFolder = new MessageFolderWorkspaceEntity();
+  const sentFolder = new MessageFolderEntity();
 
   sentFolder.id = 'sent-folder-id';
   sentFolder.name = MessageFolderName.SENT_ITEMS;
   sentFolder.syncCursor = 'sent-sync-cursor';
   sentFolder.messageChannelId = 'message-channel-1';
+  sentFolder.parentFolderId = null;
 
-  const otherFolder = new MessageFolderWorkspaceEntity();
+  const otherFolder = new MessageFolderEntity();
 
   otherFolder.id = 'other-folder-id';
   otherFolder.name = 'other';
   otherFolder.syncCursor = 'other-sync-cursor';
   otherFolder.messageChannelId = 'message-channel-2';
+  otherFolder.parentFolderId = null;
 
-  const messageChannelNoFolders = new MessageChannelWorkspaceEntity();
+  const messageChannelNoFolders = new MessageChannelEntity();
 
   messageChannelNoFolders.id = 'message-channel-0';
   messageChannelNoFolders.messageFolders = [];
   messageChannelNoFolders.syncCursor = '';
+  messageChannelNoFolders.messageFolderImportPolicy =
+    MessageFolderImportPolicy.SELECTED_FOLDERS;
 
-  const messageChannelMicrosoftOneFolder = new MessageChannelWorkspaceEntity();
+  const messageChannelMicrosoftOneFolder = new MessageChannelEntity();
 
   messageChannelMicrosoftOneFolder.id = 'message-channel-1';
   messageChannelMicrosoftOneFolder.messageFolders = [inboxFolder];
   messageChannelMicrosoftOneFolder.syncCursor = '';
+  messageChannelMicrosoftOneFolder.messageFolderImportPolicy =
+    MessageFolderImportPolicy.SELECTED_FOLDERS;
 
-  const messageChannelMicrosoft = new MessageChannelWorkspaceEntity();
+  const messageChannelMicrosoft = new MessageChannelEntity();
 
   messageChannelMicrosoft.id = 'message-channel-2';
   messageChannelMicrosoft.messageFolders = [inboxFolder, sentFolder];
   messageChannelMicrosoft.syncCursor = '';
+  messageChannelMicrosoft.messageFolderImportPolicy =
+    MessageFolderImportPolicy.SELECTED_FOLDERS;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       imports: [TwentyConfigModule.forRoot()],
       providers: [
         MicrosoftGetMessageListService,
-        MicrosoftClientProvider,
-        MicrosoftHandleErrorService,
-        MicrosoftOAuth2ClientManagerService,
+        {
+          provide: MicrosoftOAuth2ClientProvider,
+          useValue: { getClient: jest.fn() },
+        },
+        {
+          provide: MicrosoftMessageListFetchErrorHandler,
+          useValue: { handleError: jest.fn() },
+        },
         ConfigService,
+        { provide: ConnectedAccountTokenEncryptionService, useValue: {} },
       ],
     }).compile();
 
@@ -229,24 +216,26 @@ xdescribe('Microsoft dev tests : get partial message list service for folders', 
     };
 
     jest
-      .spyOn(MicrosoftClientProvider.prototype, 'getMicrosoftClient')
+      .spyOn(MicrosoftOAuth2ClientProvider.prototype, 'getClient')
       .mockResolvedValue(mockMicrosoftClient as any);
   });
 
   it('Should return empty array', async () => {
-    const result = await service.getPartialMessageListForFolders(
-      mockConnectedAccount,
-      messageChannelNoFolders,
-    );
+    const result = await service.getMessageLists({
+      messageChannel: messageChannelNoFolders,
+      connectedAccount: mockConnectedAccount,
+      messageFolders: [],
+    });
 
     expect(result.length).toBe(0);
   });
 
   it('Should return an array of one items', async () => {
-    const result = await service.getPartialMessageListForFolders(
-      mockConnectedAccount,
-      messageChannelMicrosoftOneFolder,
-    );
+    const result = await service.getMessageLists({
+      messageChannel: messageChannelMicrosoftOneFolder,
+      connectedAccount: mockConnectedAccount,
+      messageFolders: [inboxFolder],
+    });
 
     expect(result.length).toBe(1);
     expect(result[0].folderId).toBe(inboxFolder.id);
@@ -254,10 +243,11 @@ xdescribe('Microsoft dev tests : get partial message list service for folders', 
   });
 
   it('Should return an array of two items', async () => {
-    const result = await service.getPartialMessageListForFolders(
-      mockConnectedAccount,
-      messageChannelMicrosoft,
-    );
+    const result = await service.getMessageLists({
+      messageChannel: messageChannelMicrosoft,
+      connectedAccount: mockConnectedAccount,
+      messageFolders: [inboxFolder, sentFolder],
+    });
 
     expect(result.length).toBe(2);
   });

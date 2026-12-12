@@ -1,55 +1,51 @@
 import { hasRecordGroupsComponentSelector } from '@/object-record/record-group/states/selectors/hasRecordGroupsComponentSelector';
-import { RECORD_TABLE_TD_WIDTH } from '@/object-record/record-table/record-table-cell/components/RecordTableTd';
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidth';
+
 import { RecordTableColumnAggregateFooterCellContext } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterCellContext';
 import { RecordTableColumnAggregateFooterValue } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterValue';
 import { hasAggregateOperationForViewFieldFamilySelector } from '@/object-record/record-table/record-table-footer/states/hasAggregateOperationForViewFieldFamilySelector';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { isDropdownOpenComponentState } from '@/ui/layout/dropdown/states/isDropdownOpenComponentState';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { styled } from '@linaria/react';
 import { useContext, useState } from 'react';
-import { useRecoilValue } from 'recoil';
-import { IconChevronDown } from 'twenty-ui/display';
+import { IconChevronDown } from 'twenty-ui/icon';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
 const StyledCell = styled.div<{ isUnfolded: boolean; isFirstCell: boolean }>`
   align-items: center;
+  background: ${({ isUnfolded }) =>
+    isUnfolded ? themeCssVariables.background.tertiary : 'none'};
+  cursor: pointer;
   display: flex;
   flex-direction: row;
-  flex-shrink: 0;
-  font-weight: ${({ theme }) => theme.font.weight.medium};
 
-  gap: ${({ theme }) => theme.spacing(1)};
-  height: ${({ theme }) => theme.spacing(8)};
-  justify-content: space-between;
-  min-width: ${({ theme }) => theme.spacing(7)};
   flex-grow: 1;
+  flex-shrink: 0;
+  font-weight: ${themeCssVariables.font.weight.medium};
+  gap: ${themeCssVariables.spacing[1]};
+  height: ${themeCssVariables.spacing[8]};
+  justify-content: space-between;
+
   max-width: 100%;
 
-  background: ${({ theme, isUnfolded }) =>
-    isUnfolded ? theme.background.transparent.light : theme.background.primary};
+  min-width: ${themeCssVariables.spacing[7]};
 
-  &:hover {
-    background: ${({ theme, isUnfolded }) =>
-      isUnfolded
-        ? theme.background.transparent.medium
-        : theme.background.transparent.light};
-  }
-
-  ${({ isFirstCell }) =>
-    isFirstCell &&
-    `
-    padding-left: ${RECORD_TABLE_TD_WIDTH};
-  `}
+  padding-left: ${({ isFirstCell }) =>
+    isFirstCell
+      ? `calc(${RECORD_TABLE_COLUMN_CHECKBOX_WIDTH} + ${themeCssVariables.spacing[1]})`
+      : '0'};
 `;
 
-const StyledIcon = styled(IconChevronDown)`
+const StyledIconContainer = styled.div`
   align-items: center;
   display: flex;
-  height: 20px;
-  justify-content: center;
   flex-grow: 0;
   flex-shrink: 0;
-  padding-right: ${({ theme }) => theme.spacing(2)};
+  height: 20px;
+  justify-content: center;
+  padding-right: ${themeCssVariables.spacing[2]};
 `;
 
 export const RecordTableColumnAggregateFooterValueCell = ({
@@ -60,19 +56,23 @@ export const RecordTableColumnAggregateFooterValueCell = ({
   isFirstCell: boolean;
 }) => {
   const [isHovered, setIsHovered] = useState(false);
-  const { isDropdownOpen } = useDropdown(dropdownId);
+
+  const isDropdownOpen = useAtomComponentStateValue(
+    isDropdownOpenComponentState,
+    dropdownId,
+  );
+
   const theme = useTheme();
   const { viewFieldId, fieldMetadataId } = useContext(
     RecordTableColumnAggregateFooterCellContext,
   );
 
-  const hasAggregateOperationForViewField = useRecoilValue(
-    hasAggregateOperationForViewFieldFamilySelector({
-      viewFieldId,
-    }),
+  const hasAggregateOperationForViewField = useAtomFamilySelectorValue(
+    hasAggregateOperationForViewFieldFamilySelector,
+    { viewFieldId },
   );
 
-  const hasRecordGroups = useRecoilComponentValueV2(
+  const hasRecordGroups = useAtomComponentSelectorValue(
     hasRecordGroupsComponentSelector,
   );
 
@@ -94,7 +94,9 @@ export const RecordTableColumnAggregateFooterValueCell = ({
               dropdownId={dropdownId}
             />
             {!hasAggregateOperationForViewField && (
-              <StyledIcon fontWeight={'light'} size={theme.icon.size.sm} />
+              <StyledIconContainer>
+                <IconChevronDown fontWeight="light" size={theme.icon.size.sm} />
+              </StyledIconContainer>
             )}
           </>
         ) : (

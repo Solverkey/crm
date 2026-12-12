@@ -1,191 +1,419 @@
-/* eslint-disable @nx/workspace-inject-workspace-repository */
+import { Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { TypeOrmQueryService } from '@ptc-org/nestjs-query-typeorm';
-import { APP_LOCALES, SOURCE_LOCALE } from 'twenty-shared/translations';
-import { isDefined } from 'twenty-shared/utils';
-import { IsNull, Not, Repository } from 'typeorm';
+import {
+  type InboxAttentionPreferences,
+  type InboxPreferenceScope,
+  parseInboxAttentionPreferences,
+} from 'twenty-shared/ai';
+import { type APP_LOCALES, SOURCE_LOCALE } from 'twenty-shared/translations';
+import { FileFolder, OpenRecordIn } from 'twenty-shared/types';
+import {
+  assertIsDefinedOrThrow,
+  isDefined,
+  typedObjectEntries,
+} from 'twenty-shared/utils';
+import { In, IsNull, type QueryRunner, type Repository } from 'typeorm';
 
-import { FileFolder } from 'src/engine/core-modules/file/interfaces/file-folder.interface';
+import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
+import { FileStorageExceptionCode } from 'src/engine/core-modules/file-storage/interfaces/file-storage-exception';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
-import { USER_SIGNUP_EVENT_NAME } from 'src/engine/api/graphql/workspace-query-runner/constants/user-signup-event-name.constants';
+import { type AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
+import { ApprovedAccessDomainService } from 'src/engine/core-modules/approved-access-domain/services/approved-access-domain.service';
+import { getJoinableWorkspacesFromApprovedAccessDomains } from 'src/engine/core-modules/approved-access-domain/utils/get-joinable-workspaces-from-approved-access-domains.util';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
-import { AvailableWorkspaceOutput } from 'src/engine/core-modules/auth/dto/available-workspaces.output';
-import { DomainManagerService } from 'src/engine/core-modules/domain-manager/services/domain-manager.service';
-import { FileUploadService } from 'src/engine/core-modules/file/file-upload/services/file-upload.service';
-import { FileService } from 'src/engine/core-modules/file/services/file.service';
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { userValidator } from 'src/engine/core-modules/user/user.validate';
+import { type AvailableWorkspace } from 'src/engine/core-modules/auth/dto/available-workspaces.dto';
+import { LoginTokenService } from 'src/engine/core-modules/auth/token/services/login-token.service';
+import { BillingSeatService } from 'src/engine/core-modules/billing/services/billing-seat.service';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
+import { FileCorePictureService } from 'src/engine/core-modules/file/file-core-picture/services/file-core-picture.service';
+import { FileUrlService } from 'src/engine/core-modules/file/file-url/file-url.service';
+import { OnboardingService } from 'src/engine/core-modules/onboarding/onboarding.service';
+import { type InboxNotificationSettings } from 'src/engine/core-modules/user-workspace/types/inbox-notification-settings.type';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { UserEntity } from 'src/engine/core-modules/user/user.entity';
 import { WorkspaceInvitationService } from 'src/engine/core-modules/workspace-invitation/services/workspace-invitation.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceDiscoverability } from 'src/engine/core-modules/workspace/types/workspace-discoverability.type';
+import { AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
+import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { workspaceValidator } from 'src/engine/core-modules/workspace/workspace.validate';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
 import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
-import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
+} from 'src/engine/permissions/permissions.exception';
+import { RoleTargetEntity } from 'src/engine/metadata-modules/role-target/role-target.entity';
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+import { getMetadataFlatEntityMapsKey } from 'src/engine/metadata-modules/flat-entity/utils/get-metadata-flat-entity-maps-key.util';
+import { RoleAssignmentWriteService } from 'src/engine/permissions/role-assignment/role-assignment-write.service';
+import { PRIVATABLE_METADATA_NAMES } from 'src/engine/permissions/metadata-permissions/constants/privatable-metadata-names.constant';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { type WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 import { assert } from 'src/utils/assert';
+import { getDomainFromEmailOrThrow } from 'src/utils/get-domain-from-email-or-throw';
 
-export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
+export class UserWorkspaceService {
+  private readonly logger = new Logger(UserWorkspaceService.name);
+
   constructor(
-    @InjectRepository(UserWorkspace, 'core')
-    private readonly userWorkspaceRepository: Repository<UserWorkspace>,
-    @InjectRepository(User, 'core')
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
-
+    @InjectRepository(UserWorkspaceEntity)
+    private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectWorkspaceScopedRepository(RoleTargetEntity)
+    private readonly roleTargetRepository: WorkspaceScopedRepository<RoleTargetEntity>,
     private readonly workspaceInvitationService: WorkspaceInvitationService,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
-    private readonly domainManagerService: DomainManagerService,
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly userRoleService: UserRoleService,
-    private readonly fileUploadService: FileUploadService,
-    private readonly fileService: FileService,
-  ) {
-    super(userWorkspaceRepository);
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
+    private readonly loginTokenService: LoginTokenService,
+    private readonly approvedAccessDomainService: ApprovedAccessDomainService,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    private readonly roleAssignmentWriteService: RoleAssignmentWriteService,
+    private readonly fileCorePictureService: FileCorePictureService,
+    private readonly fileUrlService: FileUrlService,
+    private readonly onboardingService: OnboardingService,
+    private readonly coreEntityCacheService: CoreEntityCacheService,
+    private readonly twentyConfigService: TwentyConfigService,
+    private readonly workspaceCacheService: WorkspaceCacheService,
+    private readonly billingSeatService: BillingSeatService,
+  ) {}
+
+  async findById(id: string): Promise<UserWorkspaceEntity | null> {
+    return this.userWorkspaceRepository.findOne({ where: { id } });
   }
 
-  async create({
+  async isWorkspaceCreator({
     userId,
     workspaceId,
-    isExistingUser,
-    pictureUrl,
   }: {
     userId: string;
     workspaceId: string;
-    isExistingUser: boolean;
-    pictureUrl?: string;
-  }): Promise<UserWorkspace> {
-    const defaultAvatarUrl = await this.computeDefaultAvatarUrl(
+  }): Promise<boolean> {
+    const earliestUserWorkspace = await this.userWorkspaceRepository.findOne({
+      where: { workspaceId },
+      order: { createdAt: 'ASC' },
+      withDeleted: true,
+    });
+
+    return earliestUserWorkspace?.userId === userId;
+  }
+
+  async updateUserWorkspaceLocaleForUserWorkspace({
+    locale,
+    userWorkspaceId,
+  }: {
+    locale: UserWorkspaceEntity['locale'];
+    userWorkspaceId: string;
+  }): Promise<void> {
+    const userWorkspace = await this.userWorkspaceRepository.findOne({
+      where: {
+        id: userWorkspaceId,
+      },
+    });
+
+    if (!isDefined(userWorkspace)) {
+      return;
+    }
+
+    userWorkspace.locale = locale;
+    await this.userWorkspaceRepository.save(userWorkspace);
+
+    await this.coreEntityCacheService.invalidate(
+      'userWorkspaceEntity',
+      userWorkspaceId,
+    );
+  }
+
+  async updateInboxNotificationSettings({
+    workspaceId,
+    userWorkspaceId,
+    isInboxNotificationPreviewEnabled,
+  }: InboxNotificationSettings & {
+    workspaceId: string;
+    userWorkspaceId: string;
+  }): Promise<UserWorkspaceEntity> {
+    await this.userWorkspaceRepository.update(
+      { id: userWorkspaceId, workspaceId },
+      { isInboxNotificationPreviewEnabled },
+    );
+
+    return this.userWorkspaceRepository.findOneOrFail({
+      where: { id: userWorkspaceId, workspaceId },
+    });
+  }
+
+  getInboxAttentionPreferences(
+    userWorkspace: Pick<
+      UserWorkspaceEntity,
+      'id' | 'inboxAttentionPreferences'
+    >,
+  ): InboxAttentionPreferences {
+    const storedPreferences = parseInboxAttentionPreferences(
+      userWorkspace.inboxAttentionPreferences,
+    );
+
+    if (
+      isDefined(userWorkspace.inboxAttentionPreferences) &&
+      !isDefined(storedPreferences)
+    ) {
+      this.logger.warn(
+        `Ignoring corrupt inbox attention preferences of user workspace ${userWorkspace.id}`,
+      );
+    }
+
+    return storedPreferences ?? {};
+  }
+
+  async setInboxAttentionPreferences({
+    workspaceId,
+    userWorkspaceId,
+    memberPreferences,
+  }: {
+    workspaceId: string;
+    userWorkspaceId: string;
+    memberPreferences: InboxPreferenceScope;
+  }): Promise<UserWorkspaceEntity> {
+    await this.userWorkspaceRepository.update(
+      { id: userWorkspaceId, workspaceId },
+      { inboxAttentionPreferences: { member: memberPreferences } },
+    );
+
+    return this.userWorkspaceRepository.findOneOrFail({
+      where: { id: userWorkspaceId, workspaceId },
+    });
+  }
+
+  async findInboxNotificationSettingsByUserId({
+    workspaceId,
+    userIds,
+  }: {
+    workspaceId: string;
+    userIds: string[];
+  }): Promise<
+    Partial<
+      Record<
+        string,
+        InboxNotificationSettings &
+          Pick<UserWorkspaceEntity, 'inboxAttentionPreferences'>
+      >
+    >
+  > {
+    if (userIds.length === 0) {
+      return {};
+    }
+
+    const userWorkspaces = await this.userWorkspaceRepository.find({
+      select: {
+        id: true,
+        userId: true,
+        isInboxNotificationPreviewEnabled: true,
+        inboxAttentionPreferences: true,
+      },
+      where: { workspaceId, userId: In(userIds) },
+    });
+
+    return Object.fromEntries(
+      userWorkspaces.map((userWorkspace) => [
+        userWorkspace.userId,
+        {
+          ...userWorkspace,
+          inboxAttentionPreferences:
+            this.getInboxAttentionPreferences(userWorkspace),
+        },
+      ]),
+    );
+  }
+
+  async create(
+    {
       userId,
       workspaceId,
       isExistingUser,
       pictureUrl,
-    );
+      applicationUniversalIdentifier,
+      locale,
+    }: {
+      userId: string;
+      workspaceId: string;
+      isExistingUser: boolean;
+      pictureUrl?: string;
+      applicationUniversalIdentifier?: string;
+      locale?: UserWorkspaceEntity['locale'];
+    },
+    queryRunner?: QueryRunner,
+  ): Promise<UserWorkspaceEntity> {
+    const defaultAvatarFileId = await this.computeDefaultAvatarFileId({
+      userId,
+      workspaceId,
+      isExistingUser,
+      pictureUrl,
+      applicationUniversalIdentifier,
+      queryRunner,
+    });
 
     const userWorkspace = this.userWorkspaceRepository.create({
       userId,
       workspaceId,
-      defaultAvatarUrl,
+      defaultAvatarFileId,
+      locale: locale ?? SOURCE_LOCALE,
     });
 
-    this.workspaceEventEmitter.emitCustomBatchEvent(
-      USER_SIGNUP_EVENT_NAME,
-      [{ userId }],
-      workspaceId,
-    );
-
-    return this.userWorkspaceRepository.save(userWorkspace);
+    return queryRunner
+      ? queryRunner.manager.save(UserWorkspaceEntity, userWorkspace)
+      : this.userWorkspaceRepository.save(userWorkspace);
   }
 
-  async createWorkspaceMember(workspaceId: string, user: User) {
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspaceId,
-        'workspaceMember',
-      );
+  async createWorkspaceMember(
+    workspaceId: string,
+    user: Pick<
+      UserEntity,
+      'id' | 'firstName' | 'lastName' | 'email' | 'locale'
+    >,
+  ) {
+    const authContext = buildSystemAuthContext(workspaceId);
 
-    const userWorkspace = await this.userWorkspaceRepository.findOneOrFail({
-      where: {
-        userId: user.id,
-        workspaceId,
-      },
-    });
+    await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
 
-    await workspaceMemberRepository.insert({
-      name: {
-        firstName: user.firstName,
-        lastName: user.lastName,
-      },
-      colorScheme: 'System',
-      userId: user.id,
-      userEmail: user.email,
-      avatarUrl: userWorkspace.defaultAvatarUrl ?? '',
-      locale: (user.locale ?? SOURCE_LOCALE) as keyof typeof APP_LOCALES,
-    });
+      const existingWorkspaceMembers = await workspaceMemberRepository.find({
+        where: { userId: user.id },
+      });
 
-    const workspaceMember = await workspaceMemberRepository.find({
-      where: {
-        userId: user.id,
-      },
-    });
+      if (existingWorkspaceMembers.length > 0) {
+        return;
+      }
 
-    assert(
-      workspaceMember?.length === 1,
-      `Error while creating workspace member ${user.email} on workspace ${workspaceId}`,
-    );
-    const objectMetadata = await this.objectMetadataRepository.findOneOrFail({
-      where: {
-        nameSingular: 'workspaceMember',
-        workspaceId,
-      },
-    });
-
-    this.workspaceEventEmitter.emitDatabaseBatchEvent({
-      objectMetadataNameSingular: 'workspaceMember',
-      action: DatabaseEventAction.CREATED,
-      events: [
-        {
-          recordId: workspaceMember[0].id,
-          objectMetadata,
-          properties: {
-            after: workspaceMember[0],
-          },
+      const userWorkspace = await this.userWorkspaceRepository.findOneOrFail({
+        where: {
+          userId: user.id,
+          workspaceId,
         },
-      ],
-      workspaceId,
-    });
+      });
+
+      await workspaceMemberRepository.insert({
+        name: {
+          firstName: user.firstName,
+          lastName: user.lastName,
+        },
+        colorScheme: 'System',
+        uiScale: 'Default',
+        openRecordIn: OpenRecordIn.SIDE_PANEL,
+        userId: user.id,
+        userEmail: user.email,
+        avatarUrl: isDefined(userWorkspace.defaultAvatarFileId)
+          ? this.fileUrlService.getLegacyWorkspaceMemberAvatarUrl({
+              fileId: userWorkspace.defaultAvatarFileId,
+              fileFolder: FileFolder.CorePicture,
+            })
+          : null,
+        locale: (user.locale ?? SOURCE_LOCALE) as keyof typeof APP_LOCALES,
+      });
+
+      const workspaceMember = await workspaceMemberRepository.find({
+        where: {
+          userId: user.id,
+        },
+      });
+
+      assert(
+        workspaceMember?.length === 1,
+        `Error while creating workspace member ${user.email} on workspace ${workspaceId}`,
+      );
+    }, authContext);
   }
 
   async addUserToWorkspaceIfUserNotInWorkspace(
-    user: User,
-    workspace: Workspace,
+    user: UserEntity,
+    workspace: WorkspaceEntity,
+    roleId?: string | null,
   ) {
-    let userWorkspace = await this.checkUserWorkspaceExists(
+    const existingUserWorkspace = await this.checkUserWorkspaceExists(
       user.id,
       workspace.id,
     );
 
-    if (!userWorkspace) {
-      userWorkspace = await this.create({
-        userId: user.id,
-        workspaceId: workspace.id,
-        isExistingUser: true,
-      });
+    if (existingUserWorkspace) {
+      return;
+    }
 
-      await this.createWorkspaceMember(workspace.id, user);
+    const resolvedRoleId = await this.resolveRoleIdForNewMember(
+      roleId,
+      workspace,
+    );
 
-      const defaultRoleId = workspace.defaultRoleId;
+    await this.billingSeatService.addMemberWithinSeatLimit({
+      workspaceId: workspace.id,
+      addMember: async () => {
+        const userWorkspace = await this.create({
+          userId: user.id,
+          workspaceId: workspace.id,
+          isExistingUser: true,
+          locale: user.locale,
+        });
 
-      if (!isDefined(defaultRoleId)) {
-        throw new PermissionsException(
-          PermissionsExceptionMessage.DEFAULT_ROLE_NOT_FOUND,
-          PermissionsExceptionCode.DEFAULT_ROLE_NOT_FOUND,
-        );
-      }
+        try {
+          await this.roleAssignmentWriteService.assignRoleToUserWorkspaces({
+            workspaceId: workspace.id,
+            userWorkspaceIds: [userWorkspace.id],
+            roleId: resolvedRoleId,
+          });
 
-      await this.userRoleService.assignRoleToUserWorkspace({
-        workspaceId: workspace.id,
-        userWorkspaceId: userWorkspace.id,
-        roleId: defaultRoleId,
-      });
+          await this.createWorkspaceMember(workspace.id, user);
+        } catch (error) {
+          await this.deleteUserWorkspace({
+            userWorkspaceId: userWorkspace.id,
+            workspaceId: workspace.id,
+          });
 
-      await this.workspaceInvitationService.invalidateWorkspaceInvitation(
-        workspace.id,
-        user.email,
+          throw error;
+        }
+      },
+    });
+
+    await this.workspaceCacheService.invalidateAndRecompute(workspace.id, [
+      'flatWorkspaceMemberMaps',
+    ]);
+
+    await this.workspaceInvitationService.invalidateWorkspaceInvitation(
+      workspace.id,
+      user.email,
+    );
+
+    await this.onboardingService.setOnboardingCreateProfilePending({
+      userId: user.id,
+      workspaceId: workspace.id,
+      value: true,
+    });
+  }
+
+  private async resolveRoleIdForNewMember(
+    roleId: string | null | undefined,
+    workspace: WorkspaceEntity,
+  ): Promise<string> {
+    const resolvedRoleId = roleId ?? workspace.defaultRoleId;
+
+    if (!isDefined(resolvedRoleId)) {
+      throw new PermissionsException(
+        PermissionsExceptionMessage.DEFAULT_ROLE_NOT_FOUND,
+        PermissionsExceptionCode.DEFAULT_ROLE_NOT_FOUND,
       );
     }
+
+    await this.roleAssignmentWriteService.assertRoleAssignableToUsersOrThrow({
+      roleId: resolvedRoleId,
+      workspaceId: workspace.id,
+    });
+
+    return resolvedRoleId;
   }
 
   public async getUserCount(workspaceId: string): Promise<number | undefined> {
@@ -197,7 +425,7 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
   async checkUserWorkspaceExists(
     userId: string,
     workspaceId: string,
-  ): Promise<UserWorkspace | null> {
+  ): Promise<UserWorkspaceEntity | null> {
     return this.userWorkspaceRepository.findOneBy({
       userId,
       workspaceId,
@@ -223,9 +451,9 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
       where: {
         id: userId,
       },
-      relations: ['workspaces', 'workspaces.workspace'],
+      relations: { userWorkspaces: { workspace: true } },
       order: {
-        workspaces: {
+        userWorkspaces: {
           workspace: {
             createdAt: 'ASC',
           },
@@ -233,9 +461,9 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
       },
     });
 
-    const workspace = user?.workspaces?.[0]?.workspace;
+    const workspace = user?.userWorkspaces?.[0]?.workspace;
 
-    workspaceValidator.assertIsDefinedOrThrow(
+    assertIsDefinedOrThrow(
       workspace,
       new AuthException(
         'Workspace not found',
@@ -246,62 +474,143 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
     return workspace;
   }
 
+  async countUserWorkspaces(userId: string): Promise<number> {
+    return await this.userWorkspaceRepository.count({ where: { userId } });
+  }
+
+  async deleteUserWorkspace({
+    userWorkspaceId,
+    workspaceId,
+    softDelete = false,
+  }: {
+    userWorkspaceId: string;
+    workspaceId: string;
+    softDelete?: boolean;
+  }): Promise<void> {
+    if (softDelete) {
+      // roleTarget has no deletedAt column, so its rows stay and access is gated by the soft-deleted userWorkspace.
+      await this.userWorkspaceRepository.softDelete({ id: userWorkspaceId });
+    } else {
+      await this.roleTargetRepository.delete(workspaceId, { userWorkspaceId }); // TODO remove once userWorkspace foreign key is added on roleTarget
+      await this.userWorkspaceRepository.delete({ id: userWorkspaceId });
+      await this.workspaceCacheService.invalidateAndRecompute(workspaceId, [
+        'flatRoleTargetMaps',
+        'userApplicationVariableValueMaps',
+        ...typedObjectEntries(PRIVATABLE_METADATA_NAMES).map(([metadataName]) =>
+          getMetadataFlatEntityMapsKey(metadataName),
+        ),
+      ]);
+    }
+
+    await this.workspaceCacheService.flush(workspaceId, [
+      'flatWorkspaceMemberMaps',
+    ]);
+  }
+
   async findAvailableWorkspacesByEmail(email: string) {
     const user = await this.userRepository.findOne({
       where: {
         email,
       },
-      relations: [
-        'workspaces',
-        'workspaces.workspace',
-        'workspaces.workspace.workspaceSSOIdentityProviders',
-      ],
+      relations: {
+        userWorkspaces: {
+          workspace: {
+            workspaceSsoIdentityProviders: true,
+            approvedAccessDomains: true,
+          },
+        },
+      },
     });
 
-    userValidator.assertIsDefinedOrThrow(
-      user,
-      new AuthException('User not found', AuthExceptionCode.USER_NOT_FOUND),
+    // HIDDEN workspaces are never advertised in the root-domain picker, even to members: they sign in from the workspace URL.
+    const alreadyMemberWorkspaces = user
+      ? user.userWorkspaces
+          .map(({ workspace }) => ({ workspace }))
+          .filter(
+            ({ workspace }) =>
+              workspace.workspaceDiscoverability !==
+              WorkspaceDiscoverability.HIDDEN,
+          )
+      : [];
+
+    const alreadyMemberWorkspacesIds = alreadyMemberWorkspaces.map(
+      ({ workspace }) => workspace.id,
     );
 
-    return user.workspaces.map<AvailableWorkspaceOutput>((userWorkspace) => ({
-      id: userWorkspace.workspaceId,
-      displayName: userWorkspace.workspace.displayName,
-      workspaceUrls: this.domainManagerService.getWorkspaceUrls(
-        userWorkspace.workspace,
-      ),
-      logo: userWorkspace.workspace.logo,
-      sso: userWorkspace.workspace.workspaceSSOIdentityProviders.reduce(
-        (acc, identityProvider) =>
-          acc.concat(
-            identityProvider.status === 'Inactive'
-              ? []
-              : [
-                  {
-                    id: identityProvider.id,
-                    name: identityProvider.name,
-                    issuer: identityProvider.issuer,
-                    type: identityProvider.type,
-                    status: identityProvider.status,
-                  },
-                ],
-          ),
-        [] as AvailableWorkspaceOutput['sso'],
-      ),
-    }));
+    // Email-domain discovery is the only "listing" source: PUBLIC only.
+    const workspacesFromApprovedAccessDomain = this.twentyConfigService.get(
+      'IS_EMAIL_VERIFICATION_REQUIRED',
+    )
+      ? getJoinableWorkspacesFromApprovedAccessDomains({
+          approvedAccessDomains:
+            await this.approvedAccessDomainService.findValidatedApprovedAccessDomainWithWorkspacesAndSsoIdentityProvidersDomain(
+              getDomainFromEmailOrThrow(email),
+            ),
+          alreadyMemberWorkspaceIds: alreadyMemberWorkspacesIds,
+        })
+      : [];
+
+    const workspacesFromApprovedAccessDomainIds =
+      workspacesFromApprovedAccessDomain.map(({ workspace }) => workspace.id);
+
+    // HIDDEN only removes the picker; invitation links carry their own token.
+    const workspacesFromInvitations = (
+      await this.workspaceInvitationService.findInvitationsByEmail(email)
+    )
+      .filter(
+        ({ workspace }) =>
+          ![
+            ...alreadyMemberWorkspacesIds,
+            ...workspacesFromApprovedAccessDomainIds,
+          ].includes(workspace.id) &&
+          workspace.workspaceDiscoverability !==
+            WorkspaceDiscoverability.HIDDEN,
+      )
+      .map((appToken) => ({
+        workspace: appToken.workspace,
+        appToken,
+      }));
+
+    return {
+      availableWorkspacesForSignIn: alreadyMemberWorkspaces,
+      availableWorkspacesForSignUp: [
+        ...workspacesFromApprovedAccessDomain,
+        ...workspacesFromInvitations,
+      ],
+    };
+  }
+
+  async getUserWorkspaceForUser({
+    userId,
+    workspaceId,
+    relations = ['twoFactorAuthenticationMethods'],
+  }: {
+    userId: string;
+    workspaceId: string;
+    relations?: string[];
+  }): Promise<UserWorkspaceEntity | null> {
+    return this.userWorkspaceRepository.findOne({
+      where: {
+        userId,
+        workspaceId,
+      },
+      relations,
+    });
   }
 
   async getUserWorkspaceForUserOrThrow({
     userId,
     workspaceId,
+    relations = ['twoFactorAuthenticationMethods'],
   }: {
     userId: string;
     workspaceId: string;
-  }): Promise<UserWorkspace> {
-    const userWorkspace = await this.userWorkspaceRepository.findOne({
-      where: {
-        userId,
-        workspaceId,
-      },
+    relations?: string[];
+  }): Promise<UserWorkspaceEntity> {
+    const userWorkspace = await this.getUserWorkspaceForUser({
+      userId,
+      workspaceId,
+      relations,
     });
 
     if (!isDefined(userWorkspace)) {
@@ -311,6 +620,29 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
     return userWorkspace;
   }
 
+  async getWorkspaceMember({
+    workspaceMemberId,
+    workspaceId,
+  }: {
+    workspaceMemberId: string;
+    workspaceId: string;
+  }): Promise<WorkspaceMemberWorkspaceEntity | null> {
+    const authContext = buildSystemAuthContext(workspaceId);
+
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
+
+      return workspaceMemberRepository.findOne({
+        where: {
+          id: workspaceMemberId,
+        },
+      });
+    }, authContext);
+  }
+
   async getWorkspaceMemberOrThrow({
     workspaceMemberId,
     workspaceId,
@@ -318,16 +650,9 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
     workspaceMemberId: string;
     workspaceId: string;
   }): Promise<WorkspaceMemberWorkspaceEntity> {
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspaceId,
-        'workspaceMember',
-      );
-
-    const workspaceMember = await workspaceMemberRepository.findOne({
-      where: {
-        id: workspaceMemberId,
-      },
+    const workspaceMember = await this.getWorkspaceMember({
+      workspaceMemberId,
+      workspaceId,
     });
 
     if (!isDefined(workspaceMember)) {
@@ -337,47 +662,176 @@ export class UserWorkspaceService extends TypeOrmQueryService<UserWorkspace> {
     return workspaceMember;
   }
 
-  private async computeDefaultAvatarUrl(
-    userId: string,
-    workspaceId: string,
-    isExistingUser: boolean,
-    pictureUrl?: string,
-  ) {
+  private async computeDefaultAvatarFileId({
+    userId,
+    workspaceId,
+    isExistingUser,
+    pictureUrl,
+    applicationUniversalIdentifier,
+    queryRunner,
+  }: {
+    userId: string;
+    workspaceId: string;
+    isExistingUser: boolean;
+    pictureUrl?: string;
+    applicationUniversalIdentifier?: string;
+    queryRunner?: QueryRunner;
+  }): Promise<string | undefined> {
     if (isExistingUser) {
-      const userWorkspace = await this.userWorkspaceRepository.findOne({
-        where: {
-          userId,
-          defaultAvatarUrl: Not(IsNull()),
-        },
-        order: {
-          createdAt: 'ASC',
-        },
+      // No filter on defaultAvatarFileId: the column is hidden from the entity until its slow upgrade has run
+      const userWorkspaces = await this.userWorkspaceRepository.find({
+        where: { userId },
+        order: { createdAt: 'ASC' },
       });
 
-      if (!isDefined(userWorkspace?.defaultAvatarUrl)) return;
+      const userWorkspace = userWorkspaces.find((candidate) =>
+        isDefined(candidate.defaultAvatarFileId),
+      );
 
-      const [_, subFolder, filename] =
-        await this.fileService.copyFileFromWorkspaceToWorkspace(
-          userWorkspace.workspaceId,
-          userWorkspace.defaultAvatarUrl,
-          workspaceId,
-        );
+      if (!isDefined(userWorkspace?.defaultAvatarFileId)) {
+        return;
+      }
 
-      return `${subFolder}/${filename}`;
+      try {
+        const savedFile =
+          await this.fileCorePictureService.copyWorkspaceMemberProfilePicture({
+            sourceWorkspaceId: userWorkspace.workspaceId,
+            sourceFileId: userWorkspace.defaultAvatarFileId,
+            targetWorkspaceId: workspaceId,
+            targetApplicationUniversalIdentifier:
+              applicationUniversalIdentifier,
+            queryRunner,
+          });
+
+        return savedFile.id;
+      } catch (error) {
+        if (error.code === FileStorageExceptionCode.FILE_NOT_FOUND) {
+          return;
+        }
+        throw error;
+      }
     }
 
-    if (!isDefined(pictureUrl)) return;
+    if (!isDefined(pictureUrl) || pictureUrl === '') {
+      return;
+    }
 
-    const { files } = await this.fileUploadService.uploadImageFromUrl({
-      imageUrl: pictureUrl,
-      fileFolder: FileFolder.ProfilePicture,
-      workspaceId,
+    const savedFile =
+      await this.fileCorePictureService.uploadWorkspaceMemberProfilePictureFromUrl(
+        {
+          imageUrl: pictureUrl,
+          workspaceId,
+          applicationUniversalIdentifier,
+          queryRunner,
+        },
+      );
+
+    return savedFile?.id;
+  }
+
+  async castWorkspaceToAvailableWorkspace(workspace: WorkspaceEntity) {
+    return {
+      id: workspace.id,
+      displayName: workspace.displayName,
+      workspaceUrls: this.workspaceDomainsService.getWorkspaceUrls(workspace),
+      logo: isDefined(workspace.logoFileId)
+        ? await this.fileUrlService.signFileByIdUrl({
+            fileId: workspace.logoFileId,
+            workspaceId: workspace.id,
+            fileFolder: FileFolder.CorePicture,
+          })
+        : '',
+      sso:
+        workspace.workspaceSsoIdentityProviders?.reduce(
+          (acc, identityProvider) =>
+            acc.concat(
+              identityProvider.status === 'Inactive'
+                ? []
+                : [
+                    {
+                      id: identityProvider.id,
+                      name: identityProvider.name,
+                      issuer: identityProvider.issuer,
+                      type: identityProvider.type,
+                      status: identityProvider.status,
+                    },
+                  ],
+            ),
+          [] as AvailableWorkspace['sso'],
+        ) ?? [],
+    };
+  }
+
+  async setLoginTokenToAvailableWorkspacesWhenAuthProviderMatch(
+    availableWorkspaces: {
+      availableWorkspacesForSignUp: Array<{
+        workspace: WorkspaceEntity;
+        appToken?: AppTokenEntity;
+      }>;
+      availableWorkspacesForSignIn: Array<{
+        workspace: WorkspaceEntity;
+        appToken?: AppTokenEntity;
+      }>;
+    },
+    user: Pick<UserEntity, 'email' | 'isEmailVerified'>,
+    authProvider: AuthProviderEnum,
+    canAutoLoginIntoWorkspaces = true,
+  ) {
+    const shouldHideInvitations =
+      this.twentyConfigService.get('IS_EMAIL_VERIFICATION_REQUIRED') &&
+      !user.isEmailVerified;
+
+    const availableWorkspacesForSignUpToList = shouldHideInvitations
+      ? availableWorkspaces.availableWorkspacesForSignUp.filter(
+          ({ appToken }) => !isDefined(appToken),
+        )
+      : availableWorkspaces.availableWorkspacesForSignUp;
+
+    const [availableWorkspacesForSignUp, availableWorkspacesForSignIn] =
+      await Promise.all([
+        Promise.all(
+          availableWorkspacesForSignUpToList.map(
+            async ({ workspace, appToken }) => {
+              return {
+                ...(await this.castWorkspaceToAvailableWorkspace(workspace)),
+                ...(appToken ? { personalInviteToken: appToken.value } : {}),
+              };
+            },
+          ),
+        ),
+        Promise.all(
+          availableWorkspaces.availableWorkspacesForSignIn.map(
+            async ({ workspace }) => {
+              return {
+                ...(await this.castWorkspaceToAvailableWorkspace(workspace)),
+                loginToken:
+                  canAutoLoginIntoWorkspaces &&
+                  workspaceValidator.isAuthEnabled(authProvider, workspace)
+                    ? (
+                        await this.loginTokenService.generateLoginToken(
+                          user.email,
+                          workspace.id,
+                          authProvider,
+                        )
+                      ).token
+                    : undefined,
+              };
+            },
+          ),
+        ),
+      ]);
+
+    return {
+      availableWorkspacesForSignUp,
+      availableWorkspacesForSignIn,
+    };
+  }
+
+  public async getActiveUserWorkspaceCountTotal(): Promise<number> {
+    const count = await this.userWorkspaceRepository.count({
+      where: { deletedAt: IsNull() },
     });
 
-    if (!files.length) {
-      throw new Error('Failed to upload avatar');
-    }
-
-    return files[0].path;
+    return Math.max(1, count);
   }
 }

@@ -1,37 +1,15 @@
-import { FieldActorValue } from '@/object-record/record-field/types/FieldMetadata';
+import { AppChip } from '@/applications/components/AppChip';
+import { type FieldActorValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { getChipLabel } from '@/ui/field/display/utils/getChipLabel';
 
-import { useMemo } from 'react';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
-import { AvatarChip } from 'twenty-ui/components';
-import {
-  IconApi,
-  IconCalendar,
-  IconCsv,
-  IconGmail,
-  IconGoogleCalendar,
-  IconMail,
-  IconMicrosoftCalendar,
-  IconMicrosoftOutlook,
-  IconRobot,
-  IconSettingsAutomation,
-  IconWebhook,
-} from 'twenty-ui/display';
+import { AvatarOrIcon } from '@/ui/field/display/components/internal/AvatarOrIcon/AvatarOrIcon';
+import { getActorSourceIcon } from '@/ui/field/display/utils/getActorSourceIcon';
+import { isDefined } from 'twenty-shared/utils';
+import { Chip } from 'twenty-ui/primitives/data-display';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
 type ActorDisplayProps = Partial<FieldActorValue> & {
   avatarUrl?: string | null;
-};
-
-const PROVIDORS_ICON_MAPPING = {
-  EMAIL: {
-    [ConnectedAccountProvider.MICROSOFT]: IconMicrosoftOutlook,
-    [ConnectedAccountProvider.GOOGLE]: IconGmail,
-    default: IconMail,
-  },
-  CALENDAR: {
-    [ConnectedAccountProvider.MICROSOFT]: IconMicrosoftCalendar,
-    [ConnectedAccountProvider.GOOGLE]: IconGoogleCalendar,
-    default: IconCalendar,
-  },
 };
 
 export const ActorDisplay = ({
@@ -41,38 +19,31 @@ export const ActorDisplay = ({
   avatarUrl,
   context,
 }: ActorDisplayProps) => {
-  const LeftIcon = useMemo(() => {
-    switch (source) {
-      case 'API':
-        return IconApi;
-      case 'IMPORT':
-        return IconCsv;
-      case 'EMAIL':
-        return PROVIDORS_ICON_MAPPING.EMAIL[context?.provider ?? 'default'];
-      case 'CALENDAR':
-        return PROVIDORS_ICON_MAPPING.CALENDAR[context?.provider ?? 'default'];
-      case 'SYSTEM':
-        return IconRobot;
-      case 'WORKFLOW':
-        return IconSettingsAutomation;
-      case 'WEBHOOK':
-        return IconWebhook;
-      default:
-        return undefined;
-    }
-  }, [source, context?.provider]);
-
-  const isIconInverted =
-    source === 'API' || source === 'IMPORT' || source === 'SYSTEM';
+  const LeftIcon = getActorSourceIcon({ source, context });
 
   return (
-    <AvatarChip
-      placeholderColorSeed={workspaceMemberId ?? undefined}
-      name={name ?? ''}
-      avatarType={workspaceMemberId ? 'rounded' : 'squared'}
-      LeftIcon={LeftIcon}
-      avatarUrl={avatarUrl ?? undefined}
-      isIconInverted={isIconInverted}
-    />
+    <Chip
+      variant="plain"
+      startElement={
+        source === 'APPLICATION' && isDefined(context?.applicationId) ? (
+          <AppChip
+            applicationId={context.applicationId}
+            fallbackApplicationData={{ name }}
+            size="sm"
+            chipOnly
+          />
+        ) : (
+          <AvatarOrIcon
+            colorSeed={workspaceMemberId ?? undefined}
+            shape={workspaceMemberId ? 'circle' : 'square'}
+            name={name}
+            Icon={LeftIcon}
+            src={getAbsoluteImageUrl(avatarUrl ?? undefined)}
+          />
+        )
+      }
+    >
+      {getChipLabel(name).content}
+    </Chip>
   );
 };

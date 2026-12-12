@@ -1,140 +1,68 @@
-import { useUpdateOneObjectMetadataItem } from '@/object-metadata/hooks/useUpdateOneObjectMetadataItem';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { SettingsDataModelObjectAboutForm } from '@/settings/data-model/objects/forms/components/SettingsDataModelObjectAboutForm';
+import { Button } from 'twenty-ui/primitives/input';
+import { isDDLLockedState } from '@/client-config/states/isDDLLockedState';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { isObjectMetadataReadOnly } from '@/object-record/read-only/utils/isObjectMetadataReadOnly';
 import {
-  SettingsDataModelObjectAboutFormValues,
-  settingsDataModelObjectAboutFormSchema,
-} from '@/settings/data-model/validation-schemas/settingsDataModelObjectAboutFormSchema';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useForm } from 'react-hook-form';
-import { useSetRecoilState } from 'recoil';
-import { ZodError } from 'zod';
-import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { updatedObjectNamePluralState } from '~/pages/settings/data-model/states/updatedObjectNamePluralState';
+  TRANSLATION_INTENT_MODAL_ID,
+  type useSaveUpdateDataModelObjectAboutForm,
+} from '@/settings/data-model/object-details/hooks/useSaveUpdateDataModelObjectAboutForm';
+import { SettingsDataModelObjectAboutForm } from '@/settings/data-model/objects/forms/components/SettingsDataModelObjectAboutForm';
+import { type SettingsDataModelObjectAboutFormValues } from '@/settings/data-model/validation-schemas/settingsDataModelObjectAboutFormSchema';
+import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useLingui } from '@lingui/react/macro';
+import { FormProvider, type UseFormReturn } from 'react-hook-form';
 
 type SettingsUpdateDataModelObjectAboutFormProps = {
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  formConfig: UseFormReturn<SettingsDataModelObjectAboutFormValues>;
+  saveForm: ReturnType<typeof useSaveUpdateDataModelObjectAboutForm>;
 };
 
 export const SettingsUpdateDataModelObjectAboutForm = ({
   objectMetadataItem,
+  formConfig,
+  saveForm,
 }: SettingsUpdateDataModelObjectAboutFormProps) => {
-  const navigate = useNavigateSettings();
-  const { enqueueSnackBar } = useSnackBar();
-  const setUpdatedObjectNamePlural = useSetRecoilState(
-    updatedObjectNamePluralState,
-  );
-  const { updateOneObjectMetadataItem } = useUpdateOneObjectMetadataItem();
+  const { t } = useLingui();
+  const isDDLLocked = useAtomStateValue(isDDLLockedState);
+  const readonly =
+    isObjectMetadataReadOnly({
+      objectMetadataItem,
+    }) || isDDLLocked;
+
   const {
-    description,
-    icon,
-    isLabelSyncedWithName,
-    labelPlural,
-    labelSingular,
-    namePlural,
-    nameSingular,
-  } = objectMetadataItem;
-  const formConfig = useForm<SettingsDataModelObjectAboutFormValues>({
-    mode: 'onTouched',
-    resolver: zodResolver(settingsDataModelObjectAboutFormSchema),
-    defaultValues: {
-      description,
-      icon: icon ?? undefined,
-      isLabelSyncedWithName,
-      labelPlural,
-      labelSingular,
-      namePlural,
-      nameSingular,
-    },
-  });
-
-  const handleSave = async (
-    formValues: SettingsDataModelObjectAboutFormValues,
-  ) => {
-    if (!(Object.keys(formConfig.formState.dirtyFields).length > 0)) {
-      return;
-    }
-
-    const objectNamePluralForRedirection =
-      formValues.namePlural ?? objectMetadataItem.namePlural;
-
-    try {
-      setUpdatedObjectNamePlural(objectNamePluralForRedirection);
-
-      const updatedObject = await updateObjectMetadata(formValues);
-
-      if (formValues.isLabelSyncedWithName !== isLabelSyncedWithName) {
-        formConfig.reset({
-          description,
-          icon: icon ?? undefined,
-          isLabelSyncedWithName: formValues.isLabelSyncedWithName,
-          labelPlural: updatedObject.data?.updateOneObject.labelPlural,
-          labelSingular: updatedObject.data?.updateOneObject.labelSingular,
-          namePlural: updatedObject.data?.updateOneObject.namePlural,
-          nameSingular: updatedObject.data?.updateOneObject.nameSingular,
-        });
-      } else {
-        formConfig.reset(undefined, { keepValues: true });
-      }
-
-      navigate(SettingsPath.ObjectDetail, {
-        objectNamePlural: objectNamePluralForRedirection,
-      });
-    } catch (error) {
-      handleError(error);
-    }
-  };
-
-  const updateObjectMetadata = async (
-    formValues: SettingsDataModelObjectAboutFormValues,
-  ) => {
-    const updatePayload = { ...formValues };
-
-    if (!objectMetadataItem.isCustom) {
-      const {
-        nameSingular: _,
-        namePlural: __,
-        ...payloadWithoutNames
-      } = updatePayload;
-
-      return await updateOneObjectMetadataItem({
-        idToUpdate: objectMetadataItem.id,
-        updatePayload: payloadWithoutNames,
-      });
-    }
-
-    return await updateOneObjectMetadataItem({
-      idToUpdate: objectMetadataItem.id,
-      updatePayload,
-    });
-  };
-
-  const handleError = (error: unknown) => {
-    // eslint-disable-next-line no-console
-    console.error(error);
-
-    if (error instanceof ZodError) {
-      enqueueSnackBar(error.issues[0].message, {
-        variant: SnackBarVariant.Error,
-      });
-      return;
-    }
-
-    enqueueSnackBar((error as Error).message, {
-      variant: SnackBarVariant.Error,
-    });
-  };
+    handleSave,
+    saveAsTranslation,
+    handleRenameForAllLanguages,
+    cancelPendingSave,
+    currentLanguageLabel,
+  } = saveForm;
 
   return (
-    // eslint-disable-next-line react/jsx-props-no-spreading
+    // oxlint-disable-next-line react/jsx-props-no-spreading
     <FormProvider {...formConfig}>
       <SettingsDataModelObjectAboutForm
         onNewDirtyField={() => formConfig.handleSubmit(handleSave)()}
-        disableEdition={!objectMetadataItem.isCustom}
+        disableEdition={readonly}
         objectMetadataItem={objectMetadataItem}
+      />
+      <ConfirmationDialog
+        dialogId={TRANSLATION_INTENT_MODAL_ID}
+        title={t`Translate or rename?`}
+        subtitle={t`You are editing the ${currentLanguageLabel} translation. Renaming instead changes the source label, for every language.`}
+        confirmButtonText={t`Only in ${currentLanguageLabel}`}
+        confirmButtonColor="accent"
+        hideCancelButton
+        onConfirmClick={saveAsTranslation}
+        onClose={cancelPendingSave}
+        AdditionalButtons={
+          <Button
+            fullWidth
+            onClick={handleRenameForAllLanguages}
+            variant="outline"
+          >{t`Rename for all languages`}</Button>
+        }
       />
     </FormProvider>
   );

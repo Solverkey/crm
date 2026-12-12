@@ -1,117 +1,88 @@
-import { Scope } from '@nestjs/common';
+import { Logger, Scope } from '@nestjs/common';
 
-import { isDefined } from 'class-validator';
-import isEmpty from 'lodash.isempty';
+import { isDefined } from 'twenty-shared/utils';
 
-import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import { Process } from 'src/engine/core-modules/message-queue/decorators/process.decorator';
 import { Processor } from 'src/engine/core-modules/message-queue/decorators/processor.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
-import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
-import { handleWorkflowTriggerException } from 'src/engine/core-modules/workflow/filters/workflow-trigger-graphql-api-exception.filter';
-import { FieldActorSource } from 'src/engine/metadata-modules/field-metadata/composite-types/actor.composite-type';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import {
-  WorkflowVersionStatus,
-  WorkflowVersionWorkspaceEntity,
-} from 'src/modules/workflow/common/standard-objects/workflow-version.workspace-entity';
-import { WorkflowWorkspaceEntity } from 'src/modules/workflow/common/standard-objects/workflow.workspace-entity';
-import { WorkflowRunnerWorkspaceService } from 'src/modules/workflow/workflow-runner/workspace-services/workflow-runner.workspace-service';
-import {
-  WorkflowTriggerException,
-  WorkflowTriggerExceptionCode,
-} from 'src/modules/workflow/workflow-trigger/exceptions/workflow-trigger.exception';
+import { WorkflowVersionStatus as CoreWorkflowVersionStatus } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
+import { CoreWorkflowTriggerService } from 'src/engine/core-modules/workflow/services/core-workflow-trigger.service';
+import { CoreWorkflowRunnerService } from 'src/modules/workflow/workflow-runner/services/core-workflow-runner.service';
+import { buildCreatedByFromWorkflow } from 'src/engine/core-modules/actor/utils/build-created-by-from-workflow.util';
 
 export type WorkflowTriggerJobData = {
   workspaceId: string;
   workflowId: string;
+  coreWorkflowVersionId: string;
   payload: object;
 };
 
-const DEFAULT_WORKFLOW_NAME = 'Workflow';
-
 @Processor({ queueName: MessageQueue.workflowQueue, scope: Scope.REQUEST })
 export class WorkflowTriggerJob {
+  private readonly logger = new Logger(WorkflowTriggerJob.name);
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly workflowRunnerWorkspaceService: WorkflowRunnerWorkspaceService,
-    @InjectMessageQueue(MessageQueue.workflowQueue)
-    private readonly messageQueueService: MessageQueueService,
+    private readonly coreWorkflowRunnerService: CoreWorkflowRunnerService,
+    private readonly coreWorkflowTriggerService: CoreWorkflowTriggerService,
+    private readonly exceptionHandlerService: ExceptionHandlerService,
   ) {}
 
   @Process(WorkflowTriggerJob.name)
-  async handle(data: WorkflowTriggerJobData): Promise<void> {
-    try {
-      const workflowRepository =
-        await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkflowWorkspaceEntity>(
-          data.workspaceId,
-          'workflow',
-          { shouldBypassPermissionChecks: true },
-        );
+  async handle({
+    workflowId,
+    workspaceId,
+    coreWorkflowVersionId,
+    payload,
+  }: WorkflowTriggerJobData): Promise<void> {
+    const coreWorkflowVersion =
+      await this.coreWorkflowTriggerService.findCoreVersionById(
+        workspaceId,
+        coreWorkflowVersionId,
+      );
 
-      const workflow = await workflowRepository.findOneBy({
-        id: data.workflowId,
-      });
-
-      if (!workflow) {
-        throw new WorkflowTriggerException(
-          `Workflow ${data.workflowId} not found in workspace ${data.workspaceId}`,
-          WorkflowTriggerExceptionCode.NOT_FOUND,
-        );
-      }
-
-      if (!workflow.lastPublishedVersionId) {
-        throw new WorkflowTriggerException(
-          `Workflow ${data.workflowId} has no published version in workspace ${data.workspaceId}`,
-          WorkflowTriggerExceptionCode.INTERNAL_ERROR,
-        );
-      }
-
-      const workflowVersionRepository =
-        await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkflowVersionWorkspaceEntity>(
-          data.workspaceId,
-          'workflowVersion',
-          { shouldBypassPermissionChecks: true },
-        );
-
-      const workflowVersion = await workflowVersionRepository.findOneBy({
-        id: workflow.lastPublishedVersionId,
-      });
-
-      if (!workflowVersion) {
-        throw new WorkflowTriggerException(
-          `Workflow version ${workflow.lastPublishedVersionId} not found in workspace ${data.workspaceId}`,
-          WorkflowTriggerExceptionCode.NOT_FOUND,
-        );
-      }
-      if (workflowVersion.status !== WorkflowVersionStatus.ACTIVE) {
-        throw new WorkflowTriggerException(
-          `Workflow version ${workflowVersion.id} is not active in workspace ${data.workspaceId}`,
-          WorkflowTriggerExceptionCode.INTERNAL_ERROR,
-        );
-      }
-
-      await this.workflowRunnerWorkspaceService.run({
-        workspaceId: data.workspaceId,
-        workflowVersionId: workflow.lastPublishedVersionId,
-        payload: data.payload,
-        source: {
-          source: FieldActorSource.WORKFLOW,
-          name:
-            isDefined(workflow.name) && !isEmpty(workflow.name)
-              ? workflow.name
-              : DEFAULT_WORKFLOW_NAME,
-          context: {},
-          workspaceMemberId: null,
-        },
-      });
-    } catch (e) {
-      // We remove cron if it exists when no valid workflowVersion exists
-      await this.messageQueueService.removeCron({
-        jobName: WorkflowTriggerJob.name,
-        jobId: data.workflowId,
-      });
-      handleWorkflowTriggerException(e);
+    if (!isDefined(coreWorkflowVersion)) {
+      this.captureDroppedDispatch(
+        `Core workflow version ${coreWorkflowVersionId} not found in workspace ${workspaceId}`,
+      );
+      return;
     }
+
+    const droppedDispatchMessage = `Core workflow version ${coreWorkflowVersionId} does not belong to workflow ${workflowId} in workspace ${workspaceId}`;
+
+    if (!isDefined(coreWorkflowVersion.coreWorkflowId)) {
+      this.captureDroppedDispatch(droppedDispatchMessage);
+      return;
+    }
+
+    const coreWorkflow =
+      await this.coreWorkflowTriggerService.findCoreWorkflowById({
+        workspaceId,
+        coreWorkflowId: coreWorkflowVersion.coreWorkflowId,
+      });
+
+    if (
+      !isDefined(coreWorkflow) ||
+      (workflowId !== coreWorkflow.id &&
+        workflowId !== coreWorkflow.workspaceWorkflowId)
+    ) {
+      this.captureDroppedDispatch(droppedDispatchMessage);
+      return;
+    }
+
+    if (coreWorkflowVersion.status !== CoreWorkflowVersionStatus.ACTIVE) {
+      return;
+    }
+
+    await this.coreWorkflowRunnerService.run({
+      workspaceId,
+      coreWorkflowVersionId,
+      payload,
+      source: buildCreatedByFromWorkflow({ workflow: coreWorkflow }),
+    });
+  }
+
+  private captureDroppedDispatch(message: string): void {
+    this.logger.error(message);
+    this.exceptionHandlerService.captureExceptions([new Error(message)]);
   }
 }

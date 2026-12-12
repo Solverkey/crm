@@ -1,224 +1,320 @@
-import styled from '@emotion/styled';
+import { currentUserState } from '@/auth/states/currentUserState';
+import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
+import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersState';
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { OnboardingProfilePictureUploader } from '@/onboarding/components/OnboardingProfilePictureUploader';
+import { OnboardingRewardMainButton } from '@/onboarding/components/OnboardingRewardMainButton';
+import { OnboardingStepAnimatedItem } from '@/onboarding/components/OnboardingStepAnimatedItem';
+import { StyledOnboardingStepHeading } from '@/onboarding/components/StyledOnboardingStepHeading';
+import { StyledOnboardingStepPage } from '@/onboarding/components/StyledOnboardingStepPage';
+import { StyledOnboardingStepSubtitle } from '@/onboarding/components/StyledOnboardingStepSubtitle';
+import { StyledOnboardingStepTitle } from '@/onboarding/components/StyledOnboardingStepTitle';
+import { ONBOARDING_CONTENT_BLOCK_WIDTH } from '@/onboarding/constants/OnboardingContentBlockWidth';
+import { usePrefetchInviteSuggestions } from '@/onboarding/hooks/usePrefetchInviteSuggestions';
+import { useSetNextOnboardingStatus } from '@/onboarding/hooks/useSetNextOnboardingStatus';
+import { useSetOnboardingStepFreeCredits } from '@/onboarding/hooks/useSetOnboardingStepFreeCredits';
+import { useOnboardingStepEnterHotkey } from '@/onboarding/hooks/useOnboardingStepEnterHotkey';
+import { onboardingCreateProfileDraftState } from '@/onboarding/states/onboardingCreateProfileDraftState';
+import { onboardingCreditsProgressSelector } from '@/onboarding/states/selectors/onboardingCreditsProgressSelector';
+import { useUpdateWorkspaceMemberSettings } from '@/workspace-member/hooks/useUpdateWorkspaceMemberSettings';
+import { PageFocusId } from '@/types/PageFocusId';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { styled } from '@linaria/react';
+import { i18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
+import { useStore } from 'jotai';
 import { useCallback, useState } from 'react';
-import { Controller, SubmitHandler, useForm } from 'react-hook-form';
-import { useRecoilState } from 'recoil';
-import { Key } from 'ts-key-enum';
+import { Controller, type SubmitHandler, useForm } from 'react-hook-form';
+import { WORKSPACE_MEMBER_NAME_MAX_LENGTH } from 'twenty-shared/constants';
+import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { useToast } from 'twenty-ui/components/feedback';
+import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 import { z } from 'zod';
 
-import { SubTitle } from '@/auth/components/SubTitle';
-import { Title } from '@/auth/components/Title';
-import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
-import { useSetNextOnboardingStatus } from '@/onboarding/hooks/useSetNextOnboardingStatus';
-import { ProfilePictureUploader } from '@/settings/profile/components/ProfilePictureUploader';
-import { PageHotkeyScope } from '@/types/PageHotkeyScope';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import { Modal } from '@/ui/layout/modal/components/Modal';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { WorkspaceMember } from '@/workspace-member/types/WorkspaceMember';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { isDefined } from 'twenty-shared/utils';
-import { H2Title } from 'twenty-ui/display';
-import { MainButton } from 'twenty-ui/input';
-
-const StyledContentContainer = styled.div`
-  width: 100%;
-`;
-
-const StyledSectionContainer = styled.div`
-  margin-top: ${({ theme }) => theme.spacing(8)};
-`;
-
-const StyledButtonContainer = styled.div`
-  margin-top: ${({ theme }) => theme.spacing(8)};
-  width: 200px;
-`;
-
-const StyledComboInputContainer = styled.div`
+const StyledForm = styled.div`
   display: flex;
-  flex-direction: row;
-  > * + * {
-    margin-left: ${({ theme }) => theme.spacing(4)};
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[8]};
+  max-width: 100%;
+  padding-bottom: ${themeCssVariables.spacing[4]};
+  width: ${ONBOARDING_CONTENT_BLOCK_WIDTH}px;
+`;
+
+const StyledNameRow = styled.div`
+  align-items: flex-end;
+  display: flex;
+  gap: ${themeCssVariables.spacing[2]};
+  width: 100%;
+
+  @media (max-width: ${MOBILE_VIEWPORT}px) {
+    align-items: stretch;
+    flex-direction: column;
   }
 `;
 
-const validationSchema = z
-  .object({
-    firstName: z.string().min(1, { message: 'First name can not be empty' }),
-    lastName: z.string().min(1, { message: 'Last name can not be empty' }),
-  })
-  .required();
+const StyledNameField = styled.div`
+  flex: 1 1 0;
+  min-width: 0;
+`;
+
+const StyledButtonContainer = styled.div`
+  display: flex;
+  max-width: 100%;
+  width: ${ONBOARDING_CONTENT_BLOCK_WIDTH}px;
+`;
+
+const firstNameErrorMessage = msg`First name can not be empty`;
+const lastNameErrorMessage = msg`Last name can not be empty`;
+
+const validationSchema = z.object({
+  firstName: z.string().min(1, {
+    error: i18n._(firstNameErrorMessage),
+  }),
+  lastName: z.string().min(1, {
+    error: i18n._(lastNameErrorMessage),
+  }),
+  jobTitle: z.string(),
+});
 
 type Form = z.infer<typeof validationSchema>;
 
 export const CreateProfile = () => {
   const { t } = useLingui();
   const setNextOnboardingStatus = useSetNextOnboardingStatus();
-  const { enqueueSnackBar } = useSnackBar();
-  const [currentWorkspaceMember, setCurrentWorkspaceMember] = useRecoilState(
-    currentWorkspaceMemberState,
-  );
-  const { updateOneRecord } = useUpdateOneRecord<WorkspaceMember>({
-    objectNameSingular: CoreObjectNameSingular.WorkspaceMember,
-  });
+  const setOnboardingStepFreeCredits = useSetOnboardingStepFreeCredits();
 
-  // Form
+  usePrefetchInviteSuggestions();
+
+  const { enqueueToast } = useToast();
+  const currentWorkspaceMember = useAtomStateValue(currentWorkspaceMemberState);
+  const store = useStore();
+  const onboardingCreditsProgress = useAtomStateValue(
+    onboardingCreditsProgressSelector,
+  );
+  const setOnboardingCreateProfileDraft = useSetAtomState(
+    onboardingCreateProfileDraftState,
+  );
+  const [initialCreateProfileDraft] = useState(() =>
+    store.get(onboardingCreateProfileDraftState.atom),
+  );
+  const setCurrentUser = useSetAtomState(currentUserState);
+  const setCurrentWorkspaceMembers = useSetAtomState(
+    currentWorkspaceMembersState,
+  );
+  const { updateWorkspaceMemberSettings } = useUpdateWorkspaceMemberSettings();
+
+  const [isNavigating, setIsNavigating] = useState(false);
+
   const {
     control,
     handleSubmit,
-    formState: { isValid, isSubmitting },
     getValues,
+    formState: { isValid, isSubmitting },
   } = useForm<Form>({
     mode: 'onChange',
     defaultValues: {
-      firstName: currentWorkspaceMember?.name?.firstName ?? '',
-      lastName: currentWorkspaceMember?.name?.lastName ?? '',
+      firstName:
+        initialCreateProfileDraft?.firstName ??
+        currentWorkspaceMember?.name?.firstName ??
+        '',
+      lastName:
+        initialCreateProfileDraft?.lastName ??
+        currentWorkspaceMember?.name?.lastName ??
+        '',
+      jobTitle: currentWorkspaceMember?.jobTitle ?? '',
     },
     resolver: zodResolver(validationSchema),
   });
+
+  const setCreateProfileDraftFromForm = () =>
+    setOnboardingCreateProfileDraft({
+      firstName: getValues('firstName'),
+      lastName: getValues('lastName'),
+    });
 
   const onSubmit: SubmitHandler<Form> = useCallback(
     async (data) => {
       try {
         if (!currentWorkspaceMember?.id) {
-          throw new Error('User is not logged in');
+          throw new Error(doNotTranslate('User is not logged in'));
         }
         if (!data.firstName || !data.lastName) {
-          throw new Error('First name or last name is missing');
+          throw new Error(doNotTranslate('First name or last name is missing'));
         }
 
-        await updateOneRecord({
-          idToUpdate: currentWorkspaceMember?.id,
-          updateOneRecordInput: {
+        await updateWorkspaceMemberSettings({
+          workspaceMemberId: currentWorkspaceMember.id,
+          update: {
             name: {
               firstName: data.firstName,
               lastName: data.lastName,
             },
-            colorScheme: 'System',
+            jobTitle: data.jobTitle,
+            colorScheme: doNotTranslate('System'),
           },
         });
 
-        setCurrentWorkspaceMember((current) => {
+        setCurrentWorkspaceMembers((members) =>
+          members.map((member) =>
+            member.id === currentWorkspaceMember?.id
+              ? {
+                  ...member,
+                  name: {
+                    firstName: data.firstName,
+                    lastName: data.lastName,
+                  },
+                  jobTitle: data.jobTitle,
+                  colorScheme: doNotTranslate('System'),
+                }
+              : member,
+          ),
+        );
+
+        setCurrentUser((current) => {
           if (isDefined(current)) {
             return {
               ...current,
-              name: {
-                firstName: data.firstName,
-                lastName: data.lastName,
-              },
-              colorScheme: 'System',
+              firstName: data.firstName,
+              lastName: data.lastName,
             };
           }
           return current;
         });
-        setNextOnboardingStatus();
+
+        setOnboardingStepFreeCredits(
+          'createProfile',
+          store.get(onboardingCreditsProgressSelector.atom).rewardCreditsByStep
+            .createProfile,
+        );
+        setNextOnboardingStatus({ stepHistoryEffect: 'recordAsReversible' });
+        setIsNavigating(true);
       } catch (error: any) {
-        enqueueSnackBar(error?.message, {
-          variant: SnackBarVariant.Error,
-        });
+        setIsNavigating(false);
+        enqueueToast(getToastOptionsFromError({ error }));
       }
     },
     [
       currentWorkspaceMember?.id,
+      store,
       setNextOnboardingStatus,
-      enqueueSnackBar,
-      setCurrentWorkspaceMember,
-      updateOneRecord,
+      setOnboardingStepFreeCredits,
+      enqueueToast,
+      setCurrentWorkspaceMembers,
+      setCurrentUser,
+      updateWorkspaceMemberSettings,
     ],
   );
 
-  const [isEditingMode, setIsEditingMode] = useState(false);
-
-  useScopedHotkeys(
-    Key.Enter,
-    () => {
-      if (isEditingMode) {
-        onSubmit(getValues());
-      }
-    },
-    PageHotkeyScope.CreateProfile,
-  );
+  useOnboardingStepEnterHotkey({
+    focusId: PageFocusId.CreateProfile,
+    onEnter: handleSubmit(onSubmit),
+  });
 
   return (
-    <Modal.Content isVerticalCentered isHorizontalCentered>
-      <Title noMarginTop>
-        <Trans>Create profile</Trans>
-      </Title>
-      <SubTitle>
-        <Trans>How you'll be identified on the app.</Trans>
-      </SubTitle>
-      <StyledContentContainer>
-        <StyledSectionContainer>
-          <H2Title title="Picture" />
-          <ProfilePictureUploader />
-        </StyledSectionContainer>
-        <StyledSectionContainer>
-          <H2Title
-            title={t`Name`}
-            description={t`Your name as it will be displayed on the app`}
+    <StyledOnboardingStepPage data-testid="onboarding-create-profile-step">
+      <StyledOnboardingStepHeading>
+        <OnboardingStepAnimatedItem index={0}>
+          <StyledOnboardingStepTitle>{t`Create profile`}</StyledOnboardingStepTitle>
+        </OnboardingStepAnimatedItem>
+        <OnboardingStepAnimatedItem index={1}>
+          <StyledOnboardingStepSubtitle>
+            {t`How you'll appear to teammates and agents.`}
+          </StyledOnboardingStepSubtitle>
+        </OnboardingStepAnimatedItem>
+      </StyledOnboardingStepHeading>
+
+      <OnboardingStepAnimatedItem index={2}>
+        <StyledForm>
+          <StyledNameRow>
+            {isDefined(currentWorkspaceMember?.id) && (
+              <OnboardingProfilePictureUploader
+                workspaceMemberId={currentWorkspaceMember.id}
+              />
+            )}
+            <StyledNameField>
+              <Controller
+                name="firstName"
+                control={control}
+                render={({
+                  field: { onChange, onBlur, value },
+                  fieldState: { error },
+                }) => (
+                  <TextInput
+                    autoFocus
+                    label={t`First Name`}
+                    value={value}
+                    onBlur={onBlur}
+                    onChange={(firstName) => {
+                      onChange(firstName);
+                      setCreateProfileDraftFromForm();
+                    }}
+                    placeholder={t`Tim`}
+                    error={error?.message}
+                    maxLength={WORKSPACE_MEMBER_NAME_MAX_LENGTH}
+                    fullWidth
+                  />
+                )}
+              />
+            </StyledNameField>
+            <StyledNameField>
+              <Controller
+                name="lastName"
+                control={control}
+                render={({
+                  field: { onChange, onBlur, value },
+                  fieldState: { error },
+                }) => (
+                  <TextInput
+                    label={t`Last name`}
+                    value={value}
+                    onBlur={onBlur}
+                    onChange={(lastName) => {
+                      onChange(lastName);
+                      setCreateProfileDraftFromForm();
+                    }}
+                    placeholder={t`Apple`}
+                    error={error?.message}
+                    maxLength={WORKSPACE_MEMBER_NAME_MAX_LENGTH}
+                    fullWidth
+                  />
+                )}
+              />
+            </StyledNameField>
+          </StyledNameRow>
+          <Controller
+            name="jobTitle"
+            control={control}
+            render={({ field: { onChange, onBlur, value } }) => (
+              <TextInput
+                label={t`Job Title`}
+                value={value}
+                onBlur={onBlur}
+                onChange={onChange}
+                placeholder={t`Head of Partnerships`}
+                fullWidth
+              />
+            )}
           />
-          {/* TODO: When react-web-hook-form is added to edit page we should create a dedicated component with context */}
-          <StyledComboInputContainer>
-            <Controller
-              name="firstName"
-              control={control}
-              render={({
-                field: { onChange, onBlur, value },
-                fieldState: { error },
-              }) => (
-                <TextInputV2
-                  autoFocus
-                  label={t`First Name`}
-                  value={value}
-                  onFocus={() => setIsEditingMode(true)}
-                  onBlur={() => {
-                    onBlur();
-                    setIsEditingMode(false);
-                  }}
-                  onChange={onChange}
-                  placeholder="Tim"
-                  error={error?.message}
-                  fullWidth
-                />
-              )}
-            />
-            <Controller
-              name="lastName"
-              control={control}
-              render={({
-                field: { onChange, onBlur, value },
-                fieldState: { error },
-              }) => (
-                <TextInputV2
-                  label={t`Last Name`}
-                  value={value}
-                  onFocus={() => setIsEditingMode(true)}
-                  onBlur={() => {
-                    onBlur();
-                    setIsEditingMode(false);
-                  }}
-                  onChange={onChange}
-                  placeholder="Cook"
-                  error={error?.message}
-                  fullWidth
-                />
-              )}
-            />
-          </StyledComboInputContainer>
-        </StyledSectionContainer>
-      </StyledContentContainer>
-      <StyledButtonContainer>
-        <MainButton
-          title={t`Continue`}
-          onClick={handleSubmit(onSubmit)}
-          disabled={!isValid || isSubmitting}
-          fullWidth
-        />
-      </StyledButtonContainer>
-    </Modal.Content>
+        </StyledForm>
+      </OnboardingStepAnimatedItem>
+
+      <OnboardingStepAnimatedItem index={3}>
+        <StyledButtonContainer>
+          <OnboardingRewardMainButton
+            label={t`Continue`}
+            creditsReward={
+              onboardingCreditsProgress.rewardCreditsByStep.createProfile
+            }
+            disabled={!isValid || isSubmitting || isNavigating}
+            onClick={handleSubmit(onSubmit)}
+          />
+        </StyledButtonContainer>
+      </OnboardingStepAnimatedItem>
+    </StyledOnboardingStepPage>
   );
 };

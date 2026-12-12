@@ -1,14 +1,16 @@
 import { gql } from '@apollo/client';
 import { renderHook, waitFor } from '@testing-library/react';
-import { useSetRecoilState } from 'recoil';
 
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { RecordGqlFields } from '@/object-record/graphql/types/RecordGqlFields';
-import { RecordGqlOperationSignature } from '@/object-record/graphql/types/RecordGqlOperationSignature';
+import {
+  type RecordGqlFields,
+  type RecordGqlOperationSignature,
+} from 'twenty-shared/types';
+import { setTestObjectMetadataItemsInMetadataStore } from '~/testing/utils/setTestObjectMetadataItemsInMetadataStore';
 import { useCombinedFindManyRecords } from '@/object-record/multiple-objects/hooks/useCombinedFindManyRecords';
 import { useGenerateCombinedFindManyRecordsQuery } from '@/object-record/multiple-objects/hooks/useGenerateCombinedFindManyRecordsQuery';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
 
 jest.mock(
   '@/object-record/multiple-objects/hooks/useGenerateCombinedFindManyRecordsQuery',
@@ -123,18 +125,17 @@ const renderUseCombinedFindManyRecordsHook = async ({
     },
   ];
 
-  const { result } = renderHook(
-    () => {
-      const setObjectMetadataItems = useSetRecoilState(
-        objectMetadataItemsState,
-      );
-      setObjectMetadataItems(generatedMockObjectMetadataItems);
+  setTestObjectMetadataItemsInMetadataStore(
+    jotaiStore,
+    getTestEnrichedObjectMetadataItemsMock(),
+  );
 
-      return useCombinedFindManyRecords({
+  const { result } = renderHook(
+    () =>
+      useCombinedFindManyRecords({
         operationSignatures,
         skip,
-      });
-    },
+      }),
     {
       wrapper: getJestMetadataAndApolloMocksWrapper({ apolloMocks: mocks }),
     },
@@ -549,6 +550,37 @@ describe('useCombinedFindManyRecords', () => {
       mockResponseData: {},
       expectedResult: {},
     });
+  });
+
+  it('should not query when no requested object is readable', () => {
+    (useGenerateCombinedFindManyRecordsQuery as jest.Mock).mockReturnValue(
+      null,
+    );
+
+    setTestObjectMetadataItemsInMetadataStore(
+      jotaiStore,
+      getTestEnrichedObjectMetadataItemsMock(),
+    );
+
+    const { result } = renderHook(
+      () =>
+        useCombinedFindManyRecords({
+          operationSignatures: [
+            {
+              objectNameSingular: 'person',
+              fields: {
+                id: true,
+              } satisfies RecordGqlFields,
+              variables: {},
+            },
+          ],
+        }),
+      {
+        wrapper: getJestMetadataAndApolloMocksWrapper({ apolloMocks: [] }),
+      },
+    );
+
+    expect(result.current.loading).toBe(false);
   });
 
   it('should handle skip flag', async () => {

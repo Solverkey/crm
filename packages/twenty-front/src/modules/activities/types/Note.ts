@@ -1,7 +1,5 @@
-import { Activity } from '@/activities/types/Activity';
-import { NoteTarget } from '@/activities/types/NoteTarget';
+import { type Activity } from '@/activities/types/Activity';
 
 export type Note = Activity & {
-  noteTargets?: NoteTarget[];
   __typename: 'Note';
 };

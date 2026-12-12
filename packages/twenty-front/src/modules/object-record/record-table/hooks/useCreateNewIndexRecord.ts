@@ -1,83 +1,99 @@
-import { useOpenRecordInCommandMenu } from '@/command-menu/hooks/useOpenRecordInCommandMenu';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
-import { recordIndexOpenRecordInState } from '@/object-record/record-index/states/recordIndexOpenRecordInState';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { getFieldMetadataItemGqlFieldName } from '@/object-metadata/utils/getFieldMetadataItemGqlFieldName';
+import { useCreateNewRecord } from '@/object-record/hooks/useCreateNewRecord';
+import { recordGroupDefinitionsComponentSelector } from '@/object-record/record-group/states/selectors/recordGroupDefinitionsComponentSelector';
+import { recordIndexGroupFieldMetadataItemComponentState } from '@/object-record/record-index/states/recordIndexGroupFieldMetadataComponentState';
+import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
 import { useBuildRecordInputFromFilters } from '@/object-record/record-table/hooks/useBuildRecordInputFromFilters';
-import { useRecordTitleCell } from '@/object-record/record-title-cell/hooks/useRecordTitleCell';
-import { RecordTitleCellContainerType } from '@/object-record/record-title-cell/types/RecordTitleCellContainerType';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
-import { AppPath } from '@/types/AppPath';
-import { ViewOpenRecordInType } from '@/views/types/ViewOpenRecordInType';
-import { useRecoilCallback } from 'recoil';
-import { v4 } from 'uuid';
-import { useNavigateApp } from '~/hooks/useNavigateApp';
+import { type OnRecordCreated } from '@/object-record/types/OnRecordCreated';
+import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
+import { findByProperty, isDefined } from 'twenty-shared/utils';
+
+type UseCreateNewIndexRecordProps = {
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  instanceId?: string;
+};
 
 export const useCreateNewIndexRecord = ({
   objectMetadataItem,
-}: {
-  objectMetadataItem: ObjectMetadataItem;
-}) => {
-  const { openRecordInCommandMenu } = useOpenRecordInCommandMenu();
+  instanceId,
+}: UseCreateNewIndexRecordProps) => {
+  const recordGroupDefinitions = useAtomComponentSelectorValue(
+    recordGroupDefinitionsComponentSelector,
+    instanceId,
+  );
 
-  const { createOneRecord } = useCreateOneRecord({
-    objectNameSingular: objectMetadataItem.nameSingular,
-    shouldMatchRootQueryFilter: true,
-  });
+  const store = useStore();
+  const recordIndexRecordIdsByGroupCallbackState =
+    useAtomComponentFamilyStateCallbackState(
+      recordIndexRecordIdsByGroupComponentFamilyState,
+      instanceId,
+    );
 
-  const navigate = useNavigateApp();
-
-  const { openRecordTitleCell } = useRecordTitleCell();
+  const recordIndexGroupFieldMetadataItem = useAtomComponentStateValue(
+    recordIndexGroupFieldMetadataItemComponentState,
+    instanceId,
+  );
 
   const { buildRecordInputFromFilters } = useBuildRecordInputFromFilters({
     objectMetadataItem,
+    instanceId,
   });
 
-  const createNewIndexRecord = useRecoilCallback(
-    ({ snapshot }) =>
-      async (recordInput?: Partial<ObjectRecord>) => {
-        const recordId = v4();
-        const recordInputFromFilters = buildRecordInputFromFilters();
+  const onRecordCreated = useCallback<OnRecordCreated>(
+    ({ record: createdRecord, recordInput }) => {
+      if (isDefined(recordIndexGroupFieldMetadataItem)) {
+        const recordGroup = recordGroupDefinitions.find(
+          findByProperty(
+            'value',
+            createdRecord[
+              getFieldMetadataItemGqlFieldName(
+                recordIndexGroupFieldMetadataItem,
+              )
+            ],
+          ),
+        );
 
-        const recordIndexOpenRecordIn = snapshot
-          .getLoadable(recordIndexOpenRecordInState)
-          .getValue();
+        if (isDefined(recordGroup)) {
+          const currentRecordIds = store
+            .get(recordIndexRecordIdsByGroupCallbackState(recordGroup.id))
+            .filter((recordId) => recordId !== createdRecord.id);
 
-        await createOneRecord({
-          id: recordId,
-          ...recordInputFromFilters,
-          ...recordInput,
-        });
-        if (recordIndexOpenRecordIn === ViewOpenRecordInType.SIDE_PANEL) {
-          openRecordInCommandMenu({
-            recordId,
-            objectNameSingular: objectMetadataItem.nameSingular,
-            isNewRecord: true,
-          });
+          if (recordInput?.position === 'first') {
+            const newRecordIds = [createdRecord.id, ...currentRecordIds];
 
-          openRecordTitleCell({
-            recordId,
-            fieldMetadataId: objectMetadataItem.labelIdentifierFieldMetadataId,
-            containerType: RecordTitleCellContainerType.ShowPage,
-          });
-        } else {
-          navigate(AppPath.RecordShowPage, {
-            objectNameSingular: objectMetadataItem.nameSingular,
-            objectRecordId: recordId,
-          });
+            store.set(
+              recordIndexRecordIdsByGroupCallbackState(recordGroup.id),
+              newRecordIds,
+            );
+          } else {
+            const newRecordIds = [...currentRecordIds, createdRecord.id];
+
+            store.set(
+              recordIndexRecordIdsByGroupCallbackState(recordGroup.id),
+              newRecordIds,
+            );
+          }
         }
-      },
+      }
+    },
     [
-      buildRecordInputFromFilters,
-      createOneRecord,
-      navigate,
-      objectMetadataItem.labelIdentifierFieldMetadataId,
-      objectMetadataItem.nameSingular,
-      openRecordInCommandMenu,
-      openRecordTitleCell,
+      store,
+      recordGroupDefinitions,
+      recordIndexGroupFieldMetadataItem,
+      recordIndexRecordIdsByGroupCallbackState,
     ],
   );
 
-  return {
-    createNewIndexRecord,
-  };
+  const { createNewRecord } = useCreateNewRecord({
+    objectMetadataItem,
+    buildRecordInput: buildRecordInputFromFilters,
+    onRecordCreated,
+  });
+
+  return { createNewIndexRecord: createNewRecord };
 };

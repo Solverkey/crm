@@ -1,28 +1,45 @@
+import { useCallback } from 'react';
+
+import { DEBUG_FOCUS_STACK } from '@/ui/utilities/focus/constants/DebugFocusStack';
 import { focusStackState } from '@/ui/utilities/focus/states/focusStackState';
-import { FocusStackItem } from '@/ui/utilities/focus/types/FocusStackItem';
-import { currentHotkeyScopeState } from '@/ui/utilities/hotkey/states/internal/currentHotkeyScopeState';
-import { previousHotkeyScopeFamilyState } from '@/ui/utilities/hotkey/states/internal/previousHotkeyScopeFamilyState';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
-import { useRecoilCallback } from 'recoil';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { type FocusStackItem } from '@/ui/utilities/focus/types/FocusStackItem';
+import { useStore } from 'jotai';
+import { logDebug } from '~/utils/logDebug';
 
 export const useResetFocusStackToFocusItem = () => {
-  return useRecoilCallback(
-    ({ set }) =>
-      ({
-        focusStackItem,
-        hotkeyScope,
-        memoizeKey,
-      }: {
-        focusStackItem: FocusStackItem;
-        hotkeyScope: HotkeyScope;
-        memoizeKey: string;
-      }) => {
-        set(focusStackState, [focusStackItem]);
+  const store = useStore();
 
-        // TODO: Remove this once we've migrated hotkey scopes to the new api
-        set(previousHotkeyScopeFamilyState(memoizeKey), null);
-        set(currentHotkeyScopeState, hotkeyScope);
-      },
-    [],
+  const resetFocusStackToFocusItem = useCallback(
+    ({
+      focusStackItem,
+      shouldKeepItemsAbovePage = false,
+    }: {
+      focusStackItem: FocusStackItem;
+      shouldKeepItemsAbovePage?: boolean;
+    }) => {
+      const focusStackItemsAbovePage = shouldKeepItemsAbovePage
+        ? store
+            .get(focusStackState.atom)
+            .filter(
+              ({ componentInstance }) =>
+                componentInstance.componentType !== FocusComponentType.PAGE,
+            )
+        : [];
+
+      store.set(focusStackState.atom, [
+        focusStackItem,
+        ...focusStackItemsAbovePage,
+      ]);
+
+      if (DEBUG_FOCUS_STACK) {
+        logDebug(`DEBUG: reset focus stack to focus item`, {
+          focusStackItem,
+        });
+      }
+    },
+    [store],
   );
+
+  return { resetFocusStackToFocusItem };
 };

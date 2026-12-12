@@ -1,33 +1,63 @@
-import { JestConfigWithTsJest } from 'ts-jest';
+import dns from 'node:dns';
+import net from 'node:net';
+
+import nodeFetch from 'node-fetch';
+import { type JestConfigWithTsJest } from 'ts-jest';
 import 'tsconfig-paths/register';
 
 import { rawDataSource } from 'src/database/typeorm/raw/raw.datasource';
-import { TypeORMService } from 'src/database/typeorm/typeorm.service';
-import { DataSourceService } from 'src/engine/metadata-modules/data-source/data-source.service';
-import { DataSeedWorkspaceCommand } from 'src/database/commands/data-seed-dev-workspace.command';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
+import { getWorkflowPrefillIds } from 'src/engine/workspace-manager/standard-objects-prefill-data/utils/prefill-workflows.util';
 
 import { createApp } from './create-app';
+import { createWorkflowTestServices } from './create-workflow-test-services';
+import { waitForTestDatabaseReset } from './wait-for-test-database-reset.util';
 
-// @ts-expect-error legacy noImplicitAny
-export default async (_, projectConfig: JestConfigWithTsJest) => {
+const deactivateSeededCreateCompanyWorkflowVersion = async () => {
+  const { coreCreateCompanyWorkflowVersionId } = getWorkflowPrefillIds(
+    SEED_APPLE_WORKSPACE_ID,
+  );
+
+  await rawDataSource.query(
+    `UPDATE core."workflowVersion" SET status = 'DEACTIVATED' WHERE id = $1 AND status = 'ACTIVE'`,
+    [coreCreateCompanyWorkflowVersionId],
+  );
+};
+
+export default async (_: unknown, projectConfig: JestConfigWithTsJest) => {
+  // Happy Eyeballs swaps the TCP handle under a connecting localhost socket and
+  // msw's passthrough keeps the stale one (mswjs/interceptors#753): read EINVAL.
+  // Resolving IPv4 first keeps localhost reachable without the fallback.
+  dns.setDefaultResultOrder('ipv4first');
+  net.setDefaultAutoSelectFamily(false);
+
+  // node-fetch rides node:http, which msw patches; native undici fetch
+  // escapes interception.
+  // @ts-expect-error node-fetch's types differ from the lib.dom fetch it replaces at runtime
+  globalThis.fetch = nodeFetch;
+
+  await waitForTestDatabaseReset();
+  await rawDataSource.initialize();
+  await deactivateSeededCreateCompanyWorkflowVersion();
+
   const app = await createApp({});
 
   if (!projectConfig.globals) {
     throw new Error('No globals found in project config');
   }
 
-  await rawDataSource.initialize();
+  await app
+    .get(WorkspaceCacheService)
+    .invalidateAndRecompute(SEED_APPLE_WORKSPACE_ID, [
+      'flatWorkflowVersionMaps',
+      'workflowAutomatedTriggerMaps',
+    ]);
 
-  await app.listen(projectConfig.globals.APP_PORT);
+  await app.listen(projectConfig.globals.APP_PORT as number);
 
-  // @ts-expect-error legacy noImplicitAny
   global.app = app;
-  // @ts-expect-error legacy noImplicitAny
+  global.workflowTestServices = createWorkflowTestServices(app);
   global.testDataSource = rawDataSource;
-  // @ts-expect-error legacy noImplicitAny
-  global.typeOrmService = app.get(TypeORMService);
-  // @ts-expect-error legacy noImplicitAny
-  global.dataSourceService = app.get(DataSourceService);
-  // @ts-expect-error legacy noImplicitAny
-  global.dataSeedWorkspaceCommand = app.get(DataSeedWorkspaceCommand);
+  global.jobDrainState = { lastStalledFingerprint: null };
 };

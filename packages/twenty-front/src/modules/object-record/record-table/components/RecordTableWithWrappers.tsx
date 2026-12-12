@@ -1,108 +1,80 @@
-import styled from '@emotion/styled';
-import { useRecoilCallback } from 'recoil';
-
 import { useDeleteOneRecord } from '@/object-record/hooks/useDeleteOneRecord';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
+import { useOpenRecordFromIndexView } from '@/object-record/record-index/hooks/useOpenRecordFromIndexView';
 import { RecordTable } from '@/object-record/record-table/components/RecordTable';
-import { EntityDeleteContext } from '@/object-record/record-table/contexts/EntityDeleteHookContext';
-import { ColumnDefinition } from '@/object-record/record-table/types/ColumnDefinition';
-import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
-import { useSaveCurrentViewFields } from '@/views/hooks/useSaveCurrentViewFields';
-import { mapColumnDefinitionsToViewFields } from '@/views/utils/mapColumnDefinitionToViewField';
-
-import { RecordIndexHotkeyScope } from '@/object-record/record-index/types/RecordIndexHotkeyScope';
 import { RecordTableComponentInstance } from '@/object-record/record-table/components/RecordTableComponentInstance';
 import { RecordTableContextProvider } from '@/object-record/record-table/components/RecordTableContextProvider';
-import { TableHotkeyScope } from '@/object-record/record-table/types/TableHotkeyScope';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { RecordUpdateContext } from '../contexts/EntityUpdateMutationHookContext';
-import { useRecordTable } from '../hooks/useRecordTable';
+import { EntityDeleteContext } from '@/object-record/record-table/contexts/EntityDeleteHookContext';
+import { useRecordTableSelectAllHotkeys } from '@/object-record/record-table/hooks/useRecordTableSelectAllHotkeys';
+import { useActiveRecordTableRow } from '@/object-record/record-table/hooks/useActiveRecordTableRow';
+import { useFocusedRecordTableRow } from '@/object-record/record-table/hooks/useFocusedRecordTableRow';
+import { RecordTableRecordLimitReloadEffect } from '@/object-record/record-table/virtualization/components/RecordTableRecordLimitReloadEffect';
+import { usePanePageScopedId } from '@/pane-page/hooks/usePanePageScopedId';
+import { PageFocusId } from '@/types/PageFocusId';
+import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
+import { styled } from '@linaria/react';
 
-const StyledTableContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  width: 100%;
-  height: 100%;
+const StyledRecordTablePrintBoundary = styled.div`
+  display: contents;
+
+  // Otherwise swiping back to the first column triggers iOS back navigation.
+  .scroll-wrapper-x-enabled {
+    overscroll-behavior-x: contain;
+  }
+
+  @media print {
+    display: block;
+    max-height: calc(100vh / var(--t-zoom, 1));
+    overflow: hidden;
+  }
 `;
 
 type RecordTableWithWrappersProps = {
   objectNameSingular: string;
   recordTableId: string;
   viewBarId: string;
-  updateRecordMutation: (params: any) => void;
 };
 
 export const RecordTableWithWrappers = ({
-  updateRecordMutation,
   objectNameSingular,
   recordTableId,
   viewBarId,
 }: RecordTableWithWrappersProps) => {
-  const { selectAllRows, setHasUserSelectedAllRows } = useRecordTable({
+  const recordIndexFocusId = usePanePageScopedId(PageFocusId.RecordIndex);
+
+  useRecordTableSelectAllHotkeys({
     recordTableId,
+    focusId: recordIndexFocusId,
   });
 
-  const handleSelectAllRows = () => {
-    setHasUserSelectedAllRows(true);
-    selectAllRows();
+  const { activateRecordTableRow } = useActiveRecordTableRow(recordTableId);
+  const { unfocusRecordTableRow } = useFocusedRecordTableRow(recordTableId);
+  const { openRecordFromIndexView } = useOpenRecordFromIndexView();
+
+  const handleRecordIdentifierClick = (rowIndex: number, recordId: string) => {
+    activateRecordTableRow(rowIndex);
+    unfocusRecordTableRow();
+    openRecordFromIndexView({ recordId });
   };
-
-  useScopedHotkeys(
-    'ctrl+a,meta+a',
-    handleSelectAllRows,
-    RecordIndexHotkeyScope.RecordIndex,
-    [],
-    {
-      enableOnFormTags: false,
-    },
-  );
-
-  useScopedHotkeys(
-    'ctrl+a,meta+a',
-    handleSelectAllRows,
-    TableHotkeyScope.TableFocus,
-    [],
-    {
-      enableOnFormTags: false,
-    },
-  );
-
-  const { saveViewFields } = useSaveCurrentViewFields();
 
   const { deleteOneRecord } = useDeleteOneRecord({ objectNameSingular });
 
-  const handleColumnsChange = useRecoilCallback(
-    () => (columns) => {
-      saveViewFields(
-        mapColumnDefinitionsToViewFields(
-          columns as ColumnDefinition<FieldMetadata>[],
-        ),
-      );
-    },
-    [saveViewFields],
-  );
-
   return (
-    <RecordTableComponentInstance
-      recordTableId={recordTableId}
-      onColumnsChange={handleColumnsChange}
-    >
+    <RecordTableComponentInstance recordTableId={recordTableId}>
       <RecordTableContextProvider
         recordTableId={recordTableId}
         viewBarId={viewBarId}
         objectNameSingular={objectNameSingular}
+        onRecordIdentifierClick={handleRecordIdentifierClick}
       >
         <EntityDeleteContext.Provider value={deleteOneRecord}>
-          <ScrollWrapper
-            componentInstanceId={`record-table-scroll-${recordTableId}`}
-          >
-            <RecordUpdateContext.Provider value={updateRecordMutation}>
-              <StyledTableContainer>
-                <RecordTable />
-              </StyledTableContainer>
-            </RecordUpdateContext.Provider>
-          </ScrollWrapper>
+          <StyledRecordTablePrintBoundary>
+            <ScrollWrapper
+              componentInstanceId={`record-table-scroll-${recordTableId}`}
+            >
+              <RecordTableRecordLimitReloadEffect />
+              <RecordTable />
+            </ScrollWrapper>
+          </StyledRecordTablePrintBoundary>
         </EntityDeleteContext.Provider>
       </RecordTableContextProvider>
     </RecordTableComponentInstance>

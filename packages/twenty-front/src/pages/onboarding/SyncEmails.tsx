@@ -1,153 +1,161 @@
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { useState } from 'react';
-import { useRecoilValue } from 'recoil';
-import { Key } from 'ts-key-enum';
-
-import { SubTitle } from '@/auth/components/SubTitle';
-import { Title } from '@/auth/components/Title';
-import { OnboardingSyncEmailsSettingsCard } from '@/onboarding/components/OnboardingSyncEmailsSettingsCard';
-import { useSetNextOnboardingStatus } from '@/onboarding/hooks/useSetNextOnboardingStatus';
-import { PageHotkeyScope } from '@/types/PageHotkeyScope';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-
+import { isCurrentUserLoadedState } from '@/auth/states/isCurrentUserLoadedState';
+import { clientConfigApiStatusState } from '@/client-config/states/clientConfigApiStatusState';
 import { isGoogleCalendarEnabledState } from '@/client-config/states/isGoogleCalendarEnabledState';
 import { isGoogleMessagingEnabledState } from '@/client-config/states/isGoogleMessagingEnabledState';
 import { isMicrosoftCalendarEnabledState } from '@/client-config/states/isMicrosoftCalendarEnabledState';
 import { isMicrosoftMessagingEnabledState } from '@/client-config/states/isMicrosoftMessagingEnabledState';
+import { OnboardingSkipDialog } from '@/onboarding/components/OnboardingSkipDialog';
+import { OnboardingSkipDialogAvatars } from '@/onboarding/components/OnboardingSkipDialogAvatars';
+import { ONBOARDING_NETWORK_PREVIEW_PEOPLE } from '@/onboarding/constants/OnboardingNetworkPreviewPeople';
+import { ONBOARDING_SKIP_DIALOG_IDS } from '@/onboarding/constants/OnboardingSkipDialogIds';
+import { SyncEmailsAutoSkipEffect } from '@/onboarding/effect-components/SyncEmailsAutoSkipEffect';
+import { useOnboardingStepEnterHotkey } from '@/onboarding/hooks/useOnboardingStepEnterHotkey';
+import { useSetOnboardingStepFreeCredits } from '@/onboarding/hooks/useSetOnboardingStepFreeCredits';
+import { useSkipSyncEmailOnboardingStep } from '@/onboarding/hooks/useSkipSyncEmailOnboardingStep';
+import { onboardingCreditsProgressSelector } from '@/onboarding/states/selectors/onboardingCreditsProgressSelector';
 import { useTriggerApisOAuth } from '@/settings/accounts/hooks/useTriggerApiOAuth';
-import { AppPath } from '@/types/AppPath';
-import { Modal } from '@/ui/layout/modal/components/Modal';
-import { ConnectedAccountProvider } from 'twenty-shared/types';
-import { IconGoogle, IconMicrosoft } from 'twenty-ui/display';
-import { MainButton } from 'twenty-ui/input';
-import { ClickToActionLink } from 'twenty-ui/navigation';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { PageFocusId } from '@/types/PageFocusId';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useLingui } from '@lingui/react/macro';
+import { useCallback, useState } from 'react';
+import { AppPath, ConnectedAccountProvider } from 'twenty-shared/types';
 import {
   CalendarChannelVisibility,
   MessageChannelVisibility,
-  useSkipSyncEmailOnboardingStepMutation,
-} from '~/generated/graphql';
-
-const StyledSyncEmailsContainer = styled.div`
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  margin: ${({ theme }) => theme.spacing(8)} 0;
-  gap: ${({ theme }) => theme.spacing(2)};
-`;
-
-const StyledActionLinkContainer = styled.div`
-  display: flex;
-  flex-direction: row;
-  margin: ${({ theme }) => theme.spacing(3)} 0 0;
-  padding-top: ${({ theme }) => theme.spacing(2)};
-`;
-
-const StyledProviderContainer = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(3)};
-`;
+  PermissionFlagType,
+} from '~/generated-metadata/graphql';
+import { IconGoogle, IconMicrosoft } from 'twenty-ui/icon';
+import { ImportContacts } from '~/pages/onboarding/ImportContacts';
 
 export const SyncEmails = () => {
-  const theme = useTheme();
+  const { t } = useLingui();
+  const { openDialog } = useDialog();
+  const importContactsCreditsReward = useAtomStateValue(
+    onboardingCreditsProgressSelector,
+  ).rewardCreditsByStep.importContacts;
   const { triggerApisOAuth } = useTriggerApisOAuth();
-  const setNextOnboardingStatus = useSetNextOnboardingStatus();
-  const [visibility, setVisibility] = useState<MessageChannelVisibility>(
-    MessageChannelVisibility.SHARE_EVERYTHING,
+  const skipSyncEmailOnboardingStep = useSkipSyncEmailOnboardingStep();
+  const setOnboardingStepFreeCredits = useSetOnboardingStepFreeCredits();
+  const [hasAutoSkipFailed, setHasAutoSkipFailed] = useState(false);
+  const isCurrentUserLoaded = useAtomStateValue(isCurrentUserLoadedState);
+  const hasConnectedAccountsPermission = useHasPermissionFlag(
+    PermissionFlagType.CONNECTED_ACCOUNTS,
   );
-  const [skipSyncEmailOnboardingStatusMutation] =
-    useSkipSyncEmailOnboardingStepMutation();
 
-  const handleButtonClick = async (provider: ConnectedAccountProvider) => {
-    const calendarChannelVisibility =
-      visibility === MessageChannelVisibility.SHARE_EVERYTHING
-        ? CalendarChannelVisibility.SHARE_EVERYTHING
-        : CalendarChannelVisibility.METADATA;
-
-    await triggerApisOAuth(provider, {
-      redirectLocation: AppPath.Index,
-      messageVisibility: visibility,
-      calendarVisibility: calendarChannelVisibility,
-    });
-  };
-
-  const continueWithoutSync = async () => {
-    await skipSyncEmailOnboardingStatusMutation();
-    setNextOnboardingStatus();
-  };
-
-  const isGoogleMessagingEnabled = useRecoilValue(
+  const isGoogleMessagingEnabled = useAtomStateValue(
     isGoogleMessagingEnabledState,
   );
-  const isMicrosoftMessagingEnabled = useRecoilValue(
+  const isMicrosoftMessagingEnabled = useAtomStateValue(
     isMicrosoftMessagingEnabledState,
   );
-
-  const isGoogleCalendarEnabled = useRecoilValue(isGoogleCalendarEnabledState);
-
-  const isMicrosoftCalendarEnabled = useRecoilValue(
+  const isGoogleCalendarEnabled = useAtomStateValue(
+    isGoogleCalendarEnabledState,
+  );
+  const isMicrosoftCalendarEnabled = useAtomStateValue(
     isMicrosoftCalendarEnabledState,
   );
 
   const isGoogleProviderEnabled =
-    isGoogleMessagingEnabled || isGoogleCalendarEnabled;
+    hasConnectedAccountsPermission &&
+    (isGoogleMessagingEnabled || isGoogleCalendarEnabled);
   const isMicrosoftProviderEnabled =
-    isMicrosoftMessagingEnabled || isMicrosoftCalendarEnabled;
+    hasConnectedAccountsPermission &&
+    (isMicrosoftMessagingEnabled || isMicrosoftCalendarEnabled);
+  const hasProviderEnabled =
+    isGoogleProviderEnabled || isMicrosoftProviderEnabled;
+  const isClientConfigLoaded = useAtomStateValue(
+    clientConfigApiStatusState,
+  ).isLoadedOnce;
 
-  useScopedHotkeys(
-    [Key.Enter],
-    async () => {
-      await continueWithoutSync();
+  const connectWithProvider = async (provider: ConnectedAccountProvider) => {
+    setOnboardingStepFreeCredits('importContacts', importContactsCreditsReward);
+
+    try {
+      await triggerApisOAuth(provider, {
+        redirectLocation: AppPath.Index,
+        messageVisibility: MessageChannelVisibility.METADATA,
+        calendarVisibility: CalendarChannelVisibility.METADATA,
+        skipMessageChannelConfiguration: true,
+      });
+    } catch (error) {
+      setOnboardingStepFreeCredits('importContacts', 0);
+
+      throw error;
+    }
+  };
+
+  const providerActions = [
+    {
+      isEnabled: isMicrosoftProviderEnabled,
+      label: t`Continue with Microsoft`,
+      Icon: IconMicrosoft,
+      creditsReward: importContactsCreditsReward,
+      onClick: () => connectWithProvider(ConnectedAccountProvider.MICROSOFT),
     },
-    PageHotkeyScope.SyncEmail,
-    [continueWithoutSync],
-  );
+    {
+      isEnabled: isGoogleProviderEnabled,
+      label: t`Continue with Google`,
+      Icon: IconGoogle,
+      creditsReward: importContactsCreditsReward,
+      onClick: () => connectWithProvider(ConnectedAccountProvider.GOOGLE),
+    },
+  ].filter((providerAction) => providerAction.isEnabled);
+
+  const handleSkipConfirm = async () => {
+    await skipSyncEmailOnboardingStep({ isAutoSkipped: false });
+
+    setOnboardingStepFreeCredits('importContacts', 0);
+  };
+
+  const handleSkip = () => {
+    if (!hasProviderEnabled) {
+      void handleSkipConfirm();
+
+      return;
+    }
+
+    openDialog(ONBOARDING_SKIP_DIALOG_IDS.syncEmails);
+  };
+
+  useOnboardingStepEnterHotkey({
+    focusId: PageFocusId.SyncEmail,
+    onEnter: handleSkip,
+  });
+
+  const handleAutoSkipError = useCallback(() => {
+    setHasAutoSkipFailed(true);
+  }, []);
+
+  if (!isClientConfigLoaded || !isCurrentUserLoaded) {
+    return null;
+  }
+
+  if (!hasProviderEnabled && !hasAutoSkipFailed) {
+    return <SyncEmailsAutoSkipEffect onError={handleAutoSkipError} />;
+  }
 
   return (
-    <Modal.Content isVerticalCentered isHorizontalCentered>
-      <Title noMarginTop>Emails and Calendar</Title>
-      <SubTitle>
-        Sync your Emails and Calendar with Twenty. Choose your privacy settings.
-      </SubTitle>
-      <StyledSyncEmailsContainer>
-        <OnboardingSyncEmailsSettingsCard
-          value={visibility}
-          onChange={setVisibility}
-        />
-      </StyledSyncEmailsContainer>
-      <StyledProviderContainer>
-        {isGoogleProviderEnabled && (
-          <MainButton
-            title="Sync with Google"
-            onClick={() => handleButtonClick(ConnectedAccountProvider.GOOGLE)}
-            width={200}
-            Icon={() => <IconGoogle size={theme.icon.size.sm} />}
+    <>
+      <ImportContacts providerActions={providerActions} onSkip={handleSkip} />
+      <OnboardingSkipDialog
+        dialogId={ONBOARDING_SKIP_DIALOG_IDS.syncEmails}
+        visual={
+          <OnboardingSkipDialogAvatars
+            avatars={ONBOARDING_NETWORK_PREVIEW_PEOPLE.map((person) => ({
+              id: person.id,
+              name: '',
+              src: person.avatarUrl,
+              shape: 'circle',
+            }))}
           />
-        )}
-        {isMicrosoftProviderEnabled && (
-          <MainButton
-            title="Sync with Outlook"
-            onClick={() =>
-              handleButtonClick(ConnectedAccountProvider.MICROSOFT)
-            }
-            width={200}
-            Icon={() => <IconMicrosoft size={theme.icon.size.sm} />}
-          />
-        )}
-        {!isMicrosoftProviderEnabled && !isGoogleProviderEnabled && (
-          <MainButton
-            title="Continue"
-            onClick={continueWithoutSync}
-            width={144}
-          />
-        )}
-      </StyledProviderContainer>
-      <StyledActionLinkContainer>
-        <ClickToActionLink onClick={continueWithoutSync}>
-          Continue without sync
-        </ClickToActionLink>
-      </StyledActionLinkContainer>
-    </Modal.Content>
+        }
+        title={t`Start with your whole network`}
+        description={t`Twenty adds the people you email and meet, and keeps them up to date without manual data entry.`}
+        actions={providerActions}
+        onSkip={() => void handleSkipConfirm()}
+      />
+    </>
   );
 };

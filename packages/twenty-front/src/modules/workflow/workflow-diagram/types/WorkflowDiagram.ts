@@ -1,19 +1,35 @@
 import {
-  WorkflowActionType,
-  WorkflowTriggerType,
+  type WorkflowActionType,
+  type WorkflowRunStepStatus,
+  type WorkflowTriggerType,
 } from '@/workflow/types/Workflow';
-import { Edge, Node } from '@xyflow/react';
+import { type WorkflowStepConnectionOptions } from '@/workflow/workflow-diagram/types/WorkflowStepConnectionOptions';
+import { type MessageDescriptor } from '@lingui/core';
+import {
+  type Connection,
+  type Edge,
+  type Node,
+  type Position,
+} from '@xyflow/react';
+import { type StepStatus } from 'twenty-shared/workflow';
 
 export type WorkflowDiagramStepNode = Node<WorkflowDiagramStepNodeData>;
 export type WorkflowDiagramNode = Node<WorkflowDiagramNodeData>;
-export type WorkflowDiagramEdge = Edge<EdgeData>;
+export type WorkflowDiagramEdge = Edge<WorkflowDiagramEdgeData> & {
+  sourceHandle: string;
+  targetHandle: string;
+};
+
+export type WorkflowConnection = Connection & {
+  sourceHandle: string;
+  targetHandle: string;
+};
 
 export type WorkflowRunDiagramNode = Node<WorkflowRunDiagramNodeData>;
-export type WorkflowRunDiagramEdge = Edge<EdgeData>;
 
 export type WorkflowRunDiagram = {
   nodes: Array<WorkflowRunDiagramNode>;
-  edges: Array<WorkflowRunDiagramEdge>;
+  edges: Array<WorkflowDiagramEdge>;
 };
 
 export type WorkflowDiagram = {
@@ -21,37 +37,46 @@ export type WorkflowDiagram = {
   edges: Array<WorkflowDiagramEdge>;
 };
 
-export type WorkflowDiagramRunStatus =
-  | 'running'
-  | 'success'
-  | 'failure'
-  | 'not-executed';
+export type WorkflowDiagramNodeRightHandleOptions = {
+  id: string;
+};
+
+export type WorkflowDiagramNodeDefaultHandleOptions = {
+  label?: MessageDescriptor;
+};
 
 export type WorkflowDiagramStepNodeData =
   | {
       nodeType: 'trigger';
+      targetHandleIds?: string[];
       triggerType: WorkflowTriggerType;
       name: string;
       icon?: string;
-      runStatus?: WorkflowDiagramRunStatus;
+      eventUniversalIdentifier?: string;
+      runStatus?: WorkflowRunStepStatus;
+      hasNextStepIds: boolean;
+      stepId: string;
+      defaultHandleOptions?: WorkflowDiagramNodeDefaultHandleOptions;
+      rightHandleOptions?: WorkflowDiagramNodeRightHandleOptions;
     }
   | {
       nodeType: 'action';
+      targetHandleIds?: string[];
       actionType: WorkflowActionType;
       name: string;
-      runStatus?: WorkflowDiagramRunStatus;
+      logicFunctionId?: string;
+      runStatus?: WorkflowRunStepStatus;
+      hasNextStepIds: boolean;
+      stepId: string;
+      defaultHandleOptions?: WorkflowDiagramNodeDefaultHandleOptions;
+      rightHandleOptions?: WorkflowDiagramNodeRightHandleOptions;
     };
 
 export type WorkflowRunDiagramStepNodeData = Exclude<
   WorkflowDiagramStepNodeData,
   'runStatus'
 > & {
-  runStatus: WorkflowDiagramRunStatus;
-};
-
-export type WorkflowDiagramCreateStepNodeData = {
-  nodeType: 'create-step';
-  parentNodeId: string;
+  runStatus: WorkflowRunStepStatus;
 };
 
 export type WorkflowDiagramEmptyTriggerNodeData = {
@@ -60,21 +85,42 @@ export type WorkflowDiagramEmptyTriggerNodeData = {
 
 export type WorkflowDiagramNodeData =
   | WorkflowDiagramStepNodeData
-  | WorkflowDiagramCreateStepNodeData
   | WorkflowDiagramEmptyTriggerNodeData;
 
 export type WorkflowRunDiagramNodeData = Exclude<
   WorkflowDiagramStepNodeData,
   'runStatus'
-> & { runStatus: WorkflowDiagramRunStatus };
+> & { runStatus: WorkflowRunStepStatus };
 
-export type EdgeData = {
-  shouldDisplayEdgeOptions?: boolean;
+export type WorkflowDiagramEdgeLabelOptions = {
+  position: Position;
+  label: MessageDescriptor;
+  elseIfIndex?: number;
 };
 
-export type WorkflowDiagramNodeType =
-  | 'default'
-  | 'empty-trigger'
-  | 'create-step';
+export type WorkflowDiagramEdgePathStrategy =
+  | 'smooth-step-path-to-target'
+  | 'bypass-source-node-on-right-side'
+  | 'parallel-edge';
 
-export type WorkflowDiagramEdgeType = 'default' | 'success';
+export type WorkflowDiagramDefaultEdgeData = {
+  edgeType: 'default';
+  sourceConnectionOptions?: WorkflowStepConnectionOptions;
+  edgeExecutionStatus?: StepStatus;
+  labelOptions?: WorkflowDiagramEdgeLabelOptions;
+  edgePathStrategy?: WorkflowDiagramEdgePathStrategy;
+  parallelEdgeOffset?: number;
+};
+
+export type WorkflowDiagramEdgeData = WorkflowDiagramDefaultEdgeData;
+
+export type WorkflowDiagramNodeType = 'default' | 'empty-trigger' | 'empty';
+
+export type WorkflowDiagramEdgeType = 'blank' | 'editable' | 'readonly';
+
+export type StartNodeCreationParams = {
+  parentStepId?: string;
+  nextStepId?: string;
+  position?: { x: number; y: number };
+  connectionOptions?: WorkflowStepConnectionOptions;
+};

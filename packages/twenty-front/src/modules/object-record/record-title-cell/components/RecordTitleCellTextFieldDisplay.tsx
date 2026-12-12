@@ -1,68 +1,60 @@
-import { FieldContext } from '@/object-record/record-field/contexts/FieldContext';
-import { INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY } from '@/object-record/record-inline-cell/constants/InlineCellHotkeyScopeMemoizeKey';
-import { useInlineCell } from '@/object-record/record-inline-cell/hooks/useInlineCell';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
-import { TitleInputHotkeyScope } from '@/ui/input/types/TitleInputHotkeyScope';
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import { Theme, withTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { useRecordTitleCell } from '@/object-record/record-title-cell/hooks/useRecordTitleCell';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { styled } from '@linaria/react';
+import { isNonEmptyString } from '@sniptt/guards';
 import { useContext } from 'react';
-import { useRecoilValue } from 'recoil';
-import { OverflowingTextWithTooltip } from 'twenty-ui/display';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledDiv = styled.div`
+  align-items: center;
   background: inherit;
   border: none;
-  border-radius: ${({ theme }) => theme.border.radius.sm};
-  color: ${({ theme }) => theme.font.color.primary};
-  cursor: pointer;
-  overflow: hidden;
-  height: 28px;
-  padding: ${({ theme }) => theme.spacing(0, 1.25)};
+  border-radius: ${themeCssVariables.border.radius.md};
   box-sizing: border-box;
+  color: ${themeCssVariables.font.color.primary};
+  cursor: pointer;
   display: flex;
-  align-items: center;
+  height: 24px;
   justify-content: center;
-  :hover {
-    background: ${({ theme }) => theme.background.transparent.light};
+  overflow: hidden;
+  padding: ${themeCssVariables.spacing[0]} 5px;
+  &:hover {
+    background: ${themeCssVariables.background.transparent.light};
   }
 `;
 
-const StyledEmptyText = withTheme(styled.div<{ theme: Theme }>`
-  color: ${({ theme }) => theme.font.color.tertiary};
-`);
+const StyledEmptyText = styled.div`
+  color: ${themeCssVariables.font.color.tertiary};
+`;
 
 export const RecordTitleCellSingleTextDisplayMode = () => {
+  const { t } = useLingui();
   const { recordId, fieldDefinition } = useContext(FieldContext);
 
-  const recordValue = useRecoilValue(recordStoreFamilyState(recordId));
+  const recordStore = useAtomFamilyStateValue(recordStoreFamilyState, recordId);
 
-  const isEmpty =
-    recordValue?.[fieldDefinition.metadata.fieldName]?.trim() === '';
+  const fieldValue = recordStore?.[fieldDefinition.metadata.fieldName];
+  const isEmpty = !isNonEmptyString(fieldValue) || fieldValue.trim() === '';
 
-  const { openInlineCell } = useInlineCell();
-
-  const { setHotkeyScopeAndMemorizePreviousScope } = usePreviousHotkeyScope();
+  const { openRecordTitleCell } = useRecordTitleCell();
 
   return (
     <StyledDiv
       onClick={() => {
-        setHotkeyScopeAndMemorizePreviousScope({
-          scope: TitleInputHotkeyScope.TitleInput,
-          memoizeKey: INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY,
+        openRecordTitleCell({
+          recordId,
+          fieldMetadataItemId: fieldDefinition.fieldMetadataId,
         });
-        openInlineCell();
       }}
     >
       {isEmpty ? (
-        <StyledEmptyText>Untitled</StyledEmptyText>
+        <StyledEmptyText>{t`Untitled`}</StyledEmptyText>
       ) : (
-        <OverflowingTextWithTooltip
-          text={
-            recordValue?.[fieldDefinition.metadata.fieldName] ||
-            fieldDefinition.label
-          }
-        />
+        <OverflowingTextWithTooltip text={fieldValue} />
       )}
     </StyledDiv>
   );

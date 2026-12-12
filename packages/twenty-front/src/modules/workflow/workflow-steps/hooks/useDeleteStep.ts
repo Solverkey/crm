@@ -1,50 +1,46 @@
-import { useCommandMenu } from '@/command-menu/hooks/useCommandMenu';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
-import { useDeleteWorkflowVersionStep } from '@/workflow/hooks/useDeleteWorkflowVersionStep';
-import { useGetUpdatableWorkflowVersion } from '@/workflow/hooks/useGetUpdatableWorkflowVersion';
-import { useStepsOutputSchema } from '@/workflow/hooks/useStepsOutputSchema';
-import {
-  WorkflowVersion,
-  WorkflowWithCurrentVersion,
-} from '@/workflow/types/Workflow';
-import { TRIGGER_STEP_ID } from '@/workflow/workflow-trigger/constants/TriggerStepId';
+import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useGetUpdatableWorkflowVersionOrThrow } from '@/workflow/hooks/useGetUpdatableWorkflowVersionOrThrow';
+import { flowComponentState } from '@/workflow/states/flowComponentState';
+import { useDeleteWorkflowVersionStep } from '@/workflow/workflow-steps/hooks/useDeleteWorkflowVersionStep';
+import { useResetWorkflowAiAgentPermissionsStateOnSidePanelClose } from '@/workflow/workflow-steps/workflow-actions/ai-agent-action/hooks/useResetWorkflowAiAgentPermissionsStateOnSidePanelClose';
+import { useStepsOutputSchema } from '@/workflow/workflow-variables/hooks/useStepsOutputSchema';
+import { isDefined } from 'twenty-shared/utils';
 
-export const useDeleteStep = ({
-  workflow,
-}: {
-  workflow: WorkflowWithCurrentVersion;
-}) => {
+export const useDeleteStep = () => {
+  const { resetPermissionState } =
+    useResetWorkflowAiAgentPermissionsStateOnSidePanelClose();
   const { deleteWorkflowVersionStep } = useDeleteWorkflowVersionStep();
-  const { updateOneRecord: updateOneWorkflowVersion } =
-    useUpdateOneRecord<WorkflowVersion>({
-      objectNameSingular: CoreObjectNameSingular.WorkflowVersion,
-    });
-  const { deleteStepOutputSchema } = useStepsOutputSchema();
+  const { deleteStepsOutputSchema } = useStepsOutputSchema();
 
-  const { getUpdatableWorkflowVersion } = useGetUpdatableWorkflowVersion();
-  const { closeCommandMenu } = useCommandMenu();
+  const { getUpdatableWorkflowVersion } =
+    useGetUpdatableWorkflowVersionOrThrow();
+  const { closeSidePanelMenu } = useSidePanelMenu();
+  const flow = useAtomComponentStateValue(flowComponentState);
 
   const deleteStep = async (stepId: string) => {
-    closeCommandMenu();
-    const workflowVersionId = await getUpdatableWorkflowVersion(workflow);
-    if (stepId === TRIGGER_STEP_ID) {
-      await updateOneWorkflowVersion({
-        idToUpdate: workflowVersionId,
-        updateOneRecordInput: {
-          trigger: null,
-        },
-      });
-    } else {
-      await deleteWorkflowVersionStep({
-        workflowVersionId,
-        stepId,
-      });
-    }
-    deleteStepOutputSchema({
+    const workflowVersionId = await getUpdatableWorkflowVersion();
+
+    const steps = flow?.steps;
+    const stepToDelete = isDefined(steps)
+      ? steps.find((step) => step.id === stepId)
+      : undefined;
+
+    await deleteWorkflowVersionStep({
+      workflowVersionId,
       stepId,
+    });
+
+    closeSidePanelMenu();
+
+    deleteStepsOutputSchema({
+      stepIds: [stepId],
       workflowVersionId,
     });
+
+    if (isDefined(stepToDelete) && stepToDelete.type === 'AI_AGENT') {
+      resetPermissionState();
+    }
   };
 
   return {

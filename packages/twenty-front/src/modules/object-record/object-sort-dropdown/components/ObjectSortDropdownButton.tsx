@@ -1,135 +1,65 @@
-import styled from '@emotion/styled';
-
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
 import { availableFieldMetadataItemsForSortFamilySelector } from '@/object-metadata/states/availableFieldMetadataItemsForSortFamilySelector';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { OBJECT_SORT_DROPDOWN_ID } from '@/object-record/object-sort-dropdown/constants/ObjectSortDropdownId';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
 import { useCloseSortDropdown } from '@/object-record/object-sort-dropdown/hooks/useCloseSortDropdown';
 import { useResetRecordSortDropdownSearchInput } from '@/object-record/object-sort-dropdown/hooks/useResetRecordSortDropdownSearchInput';
 import { useResetSortDropdown } from '@/object-record/object-sort-dropdown/hooks/useResetSortDropdown';
-import { useToggleSortDropdown } from '@/object-record/object-sort-dropdown/hooks/useToggleSortDropdown';
-import { isRecordSortDirectionDropdownMenuUnfoldedComponentState } from '@/object-record/object-sort-dropdown/states/isRecordSortDirectionDropdownMenuUnfoldedComponentState';
 import { objectSortDropdownSearchInputComponentState } from '@/object-record/object-sort-dropdown/states/objectSortDropdownSearchInputComponentState';
 import { selectedRecordSortDirectionComponentState } from '@/object-record/object-sort-dropdown/states/selectedRecordSortDirectionComponentState';
+import { getObjectSortDropdownId } from '@/object-record/object-sort-dropdown/utils/getObjectSortDropdownId';
+import { visibleRecordFieldsComponentSelector } from '@/object-record/record-field/states/visibleRecordFieldsComponentSelector';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { useUpsertRecordSort } from '@/object-record/record-sort/hooks/useUpsertRecordSort';
-import {
-  RECORD_SORT_DIRECTIONS,
-  RecordSortDirection,
-} from '@/object-record/record-sort/types/RecordSortDirection';
-import { hiddenTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/hiddenTableColumnsComponentSelector';
-import { visibleTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/visibleTableColumnsComponentSelector';
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
 import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuHeader } from '@/ui/layout/dropdown/components/DropdownMenuHeader/DropdownMenuHeader';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSectionLabel } from '@/ui/layout/dropdown/components/DropdownMenuSectionLabel';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { StyledHeaderDropdownButton } from '@/ui/layout/dropdown/components/StyledHeaderDropdownButton';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
-import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
-import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { useTheme } from '@emotion/react';
+import { DropdownMenuInnerSelect } from '@/ui/layout/dropdown/components/DropdownMenuInnerSelect';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useRecoilValue } from 'recoil';
-import { IconChevronDown, useIcons } from 'twenty-ui/display';
-import { MenuItem } from 'twenty-ui/navigation';
+import { findByProperty, isNonEmptyArray } from 'twenty-shared/utils';
+import { LightButton } from 'twenty-ui/components/input';
+import { useIcons } from 'twenty-ui/icon/provider';
 import { v4 } from 'uuid';
+import { ViewSortDirection } from '~/generated-metadata/graphql';
 
-export const StyledInput = styled.input`
-  background: transparent;
-  border: none;
-  border-top: none;
-  border-bottom: 1px solid ${({ theme }) => theme.border.color.light};
-  border-radius: 0;
-  color: ${({ theme }) => theme.font.color.primary};
-  margin: 0;
-  outline: none;
-  padding: ${({ theme }) => theme.spacing(2)};
-  height: 19px;
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.font.size.sm};
-
-  font-weight: inherit;
-  max-width: 100%;
-  overflow: hidden;
-  text-decoration: none;
-
-  &::placeholder {
-    color: ${({ theme }) => theme.font.color.light};
-  }
-`;
-
-const StyledSelectedSortDirectionContainer = styled.div`
-  background: ${({ theme }) => theme.background.secondary};
-  box-shadow: ${({ theme }) => theme.boxShadow.light};
-  border-radius: ${({ theme }) => theme.border.radius.md};
-
-  position: absolute;
-  top: 32px;
-  width: 100%;
-  z-index: 1000;
-`;
-
-const StyledDropdownMenuHeaderEndComponent = styled.div`
-  padding: ${({ theme }) => theme.spacing(1)};
-  display: flex;
-  align-items: center;
-`;
-
-export type ObjectSortDropdownButtonProps = {
-  hotkeyScope: HotkeyScope;
-};
-
-export const ObjectSortDropdownButton = ({
-  hotkeyScope,
-}: ObjectSortDropdownButtonProps) => {
-  const { toggleSortDropdown } = useToggleSortDropdown();
-
+export const ObjectSortDropdownButton = () => {
   const { resetRecordSortDropdownSearchInput } =
     useResetRecordSortDropdownSearchInput();
 
-  const setObjectSortDropdownSearchInput = useSetRecoilComponentStateV2(
+  const setObjectSortDropdownSearchInput = useSetAtomComponentState(
     objectSortDropdownSearchInputComponentState,
-  );
-
-  const isRecordSortDirectionMenuUnfolded = useRecoilComponentValueV2(
-    isRecordSortDirectionDropdownMenuUnfoldedComponentState,
   );
 
   const { resetSortDropdown } = useResetSortDropdown();
 
   const { recordIndexId, objectMetadataItem } = useRecordIndexContextOrThrow();
+  const dropdownId = getObjectSortDropdownId(recordIndexId);
 
-  const objectSortDropdownSearchInput = useRecoilComponentValueV2(
+  const objectSortDropdownSearchInput = useAtomComponentStateValue(
     objectSortDropdownSearchInputComponentState,
   );
 
-  const sortableFieldMetadataItems = useRecoilValue(
-    availableFieldMetadataItemsForSortFamilySelector({
+  const sortableFieldMetadataItems = useAtomFamilySelectorValue(
+    availableFieldMetadataItemsForSortFamilySelector,
+    {
       objectMetadataItemId: objectMetadataItem.id,
-    }),
+    },
   );
 
   const { getIcon } = useIcons();
 
-  const visibleTableColumns = useRecoilComponentValueV2(
-    visibleTableColumnsComponentSelector,
+  const visibleRecordFields = useAtomComponentSelectorValue(
+    visibleRecordFieldsComponentSelector,
     recordIndexId,
   );
-  const visibleColumnsFieldMetadataIds = visibleTableColumns.map(
-    (column) => column.fieldMetadataId,
-  );
-  const hiddenTableColumns = useRecoilComponentValueV2(
-    hiddenTableColumnsComponentSelector,
-    recordIndexId,
-  );
-  const hiddenColumnFieldMetadataIds = hiddenTableColumns.map(
-    (column) => column.fieldMetadataId,
+
+  const visibleFieldMetadataItemIds = visibleRecordFields.map(
+    (recordField) => recordField.fieldMetadataItemId,
   );
 
   const filteredSearchInputFieldMetadataItems =
@@ -142,32 +72,34 @@ export const ObjectSortDropdownButton = ({
   const visibleFieldMetadataItems = filteredSearchInputFieldMetadataItems
     .sort((fieldMetadataItemA, fieldMetadataItemB) => {
       return (
-        visibleColumnsFieldMetadataIds.indexOf(fieldMetadataItemA.id) -
-        visibleColumnsFieldMetadataIds.indexOf(fieldMetadataItemB.id)
+        visibleFieldMetadataItemIds.indexOf(fieldMetadataItemA.id) -
+        visibleFieldMetadataItemIds.indexOf(fieldMetadataItemB.id)
       );
     })
     .filter((fieldMetadataItem) =>
-      visibleColumnsFieldMetadataIds.includes(fieldMetadataItem.id),
+      visibleFieldMetadataItemIds.includes(fieldMetadataItem.id),
     );
 
-  const hiddenFieldMetadataItems = filteredSearchInputFieldMetadataItems
+  const hiddenFieldMetadataItemsSorted = filteredSearchInputFieldMetadataItems
     .sort((fieldMetadataItemA, fieldMetadataItemB) =>
       fieldMetadataItemA.label.localeCompare(fieldMetadataItemB.label),
     )
-    .filter((fieldMetadataItem) =>
-      hiddenColumnFieldMetadataIds.includes(fieldMetadataItem.id),
+    .filter(
+      (fieldMetadataItem) =>
+        !visibleRecordFields.some(
+          findByProperty('fieldMetadataItemId', fieldMetadataItem.id),
+        ),
     );
 
   const shouldShowSeparator =
-    visibleFieldMetadataItems.length > 0 && hiddenFieldMetadataItems.length > 0;
+    isNonEmptyArray(visibleFieldMetadataItems) &&
+    isNonEmptyArray(hiddenFieldMetadataItemsSorted);
 
-  const handleButtonClick = () => {
-    toggleSortDropdown();
-  };
-
-  const handleDropdownButtonClose = () => {
-    resetRecordSortDropdownSearchInput();
+  const handleOpenChange = (open: boolean) => {
     resetSortDropdown();
+    if (!open) {
+      resetRecordSortDropdownSearchInput();
+    }
   };
 
   const { closeSortDropdown } = useCloseSortDropdown();
@@ -185,163 +117,109 @@ export const ObjectSortDropdownButton = ({
   };
 
   const [selectedRecordSortDirection, setSelectedRecordSortDirection] =
-    useRecoilComponentStateV2(selectedRecordSortDirectionComponentState);
-
-  const setIsRecordSortDirectionMenuUnfolded = useSetRecoilComponentStateV2(
-    isRecordSortDirectionDropdownMenuUnfoldedComponentState,
-  );
-
-  const handleSortDirectionClick = (sortDirection: RecordSortDirection) => {
-    setSelectedRecordSortDirection(sortDirection);
-    setIsRecordSortDirectionMenuUnfolded(false);
-  };
-
-  const { isDropdownOpen } = useDropdown(OBJECT_SORT_DROPDOWN_ID);
+    useAtomComponentState(selectedRecordSortDirectionComponentState);
 
   const { t } = useLingui();
 
-  const theme = useTheme();
-
-  const selectableItemIdArray = [
-    ...visibleFieldMetadataItems.map((item) => item.id),
-    ...hiddenFieldMetadataItems.map((item) => item.id),
-  ];
-
-  const selectedItemId = useRecoilComponentValueV2(
-    selectedItemIdComponentState,
-    OBJECT_SORT_DROPDOWN_ID,
+  const shouldShowHiddenFields = isNonEmptyArray(
+    hiddenFieldMetadataItemsSorted,
   );
-
-  const setSelectedItemId = useSetRecoilComponentStateV2(
-    selectedItemIdComponentState,
-    OBJECT_SORT_DROPDOWN_ID,
-  );
-
-  const shouldShowHiddenFields = hiddenFieldMetadataItems.length > 0;
-  const shouldShowVisibleFields = visibleFieldMetadataItems.length > 0;
+  const shouldShowVisibleFields = isNonEmptyArray(visibleFieldMetadataItems);
 
   return (
-    <Dropdown
-      dropdownId={OBJECT_SORT_DROPDOWN_ID}
-      dropdownHotkeyScope={hotkeyScope}
-      dropdownOffset={{ y: 8 }}
-      clickableComponent={
-        <StyledHeaderDropdownButton
-          onClick={() => {
-            handleButtonClick();
-            setSelectedItemId(selectableItemIdArray[0]);
-          }}
-          isUnfolded={isDropdownOpen}
-        >
-          <Trans>Sort</Trans>
-        </StyledHeaderDropdownButton>
-      }
-      dropdownComponents={
-        <DropdownContent>
-          <SelectableList
-            selectableListInstanceId={OBJECT_SORT_DROPDOWN_ID}
-            hotkeyScope={hotkeyScope.scope}
-            selectableItemIdArray={selectableItemIdArray}
-          >
-            {isRecordSortDirectionMenuUnfolded && (
-              <StyledSelectedSortDirectionContainer>
-                <DropdownMenuItemsContainer>
-                  {RECORD_SORT_DIRECTIONS.map((sortDirection, index) => (
-                    <MenuItem
-                      key={index}
-                      focused={selectedItemId === sortDirection}
-                      onClick={() => handleSortDirectionClick(sortDirection)}
-                      text={
-                        sortDirection === 'asc' ? t`Ascending` : t`Descending`
-                      }
-                    />
-                  ))}
-                </DropdownMenuItemsContainer>
-              </StyledSelectedSortDirectionContainer>
-            )}
-            <DropdownMenuHeader
-              onClick={() =>
-                setIsRecordSortDirectionMenuUnfolded(
-                  !isRecordSortDirectionMenuUnfolded,
-                )
-              }
-              EndComponent={
-                <StyledDropdownMenuHeaderEndComponent>
-                  <IconChevronDown size={theme.icon.size.md} />
-                </StyledDropdownMenuHeaderEndComponent>
-              }
-            >
-              {selectedRecordSortDirection === 'asc'
+    <DropdownRoot
+      dropdownId={dropdownId}
+      type="picker"
+      onOpenChange={handleOpenChange}
+    >
+      <Dropdown.Trigger
+        render={
+          <LightButton>
+            <Trans>Sort</Trans>
+          </LightButton>
+        }
+      />
+      <DropdownContent
+        width={GenericDropdownContentWidth.ExtraLarge}
+        align="end"
+        sideOffset={8}
+      >
+        <Dropdown.Header>
+          <Dropdown.Close aria-label={t`Close`} />
+          <Dropdown.Title>{t`Sort`}</Dropdown.Title>
+        </Dropdown.Header>
+        <DropdownMenuInnerSelect
+          dropdownId={`${dropdownId}-direction`}
+          aria-label={t`Direction`}
+          options={[ViewSortDirection.ASC, ViewSortDirection.DESC].map(
+            (sortDirection) => ({
+              value: sortDirection,
+              label:
+                sortDirection === ViewSortDirection.ASC
+                  ? t`Ascending`
+                  : t`Descending`,
+            }),
+          )}
+          selectedOption={{
+            value: selectedRecordSortDirection,
+            label:
+              selectedRecordSortDirection === ViewSortDirection.ASC
                 ? t`Ascending`
-                : t`Descending`}
-            </DropdownMenuHeader>
-            <StyledInput
-              autoFocus
-              value={objectSortDropdownSearchInput}
-              placeholder={t`Search fields`}
-              onChange={(event) =>
-                setObjectSortDropdownSearchInput(event.target.value)
-              }
-            />
-            {shouldShowVisibleFields && (
-              <>
-                <DropdownMenuSectionLabel label={t`Visible fields`} />
-                <DropdownMenuItemsContainer>
-                  {visibleFieldMetadataItems.map(
-                    (visibleFieldMetadataItem, index) => (
-                      <SelectableListItem
-                        key={visibleFieldMetadataItem.id}
-                        itemId={visibleFieldMetadataItem.id}
-                        onEnter={() => handleAddSort(visibleFieldMetadataItem)}
-                      >
-                        <MenuItem
-                          focused={
-                            selectedItemId === visibleFieldMetadataItem.id
-                          }
-                          testId={`visible-select-sort-${index}`}
-                          onClick={() =>
-                            handleAddSort(visibleFieldMetadataItem)
-                          }
-                          LeftIcon={getIcon(visibleFieldMetadataItem.icon)}
-                          text={visibleFieldMetadataItem.label}
-                        />
-                      </SelectableListItem>
-                    ),
-                  )}
-                </DropdownMenuItemsContainer>
-              </>
-            )}
-            {shouldShowSeparator && <DropdownMenuSeparator />}
-            {shouldShowHiddenFields && (
-              <>
-                <DropdownMenuSectionLabel label={t`Hidden fields`} />
-                <DropdownMenuItemsContainer>
-                  {hiddenFieldMetadataItems.map(
-                    (hiddenFieldMetadataItem, index) => (
-                      <SelectableListItem
-                        key={hiddenFieldMetadataItem.id}
-                        itemId={hiddenFieldMetadataItem.id}
-                        onEnter={() => handleAddSort(hiddenFieldMetadataItem)}
-                      >
-                        <MenuItem
-                          focused={
-                            selectedItemId === hiddenFieldMetadataItem.id
-                          }
-                          testId={`hidden-select-sort-${index}`}
-                          onClick={() => handleAddSort(hiddenFieldMetadataItem)}
-                          LeftIcon={getIcon(hiddenFieldMetadataItem.icon)}
-                          text={hiddenFieldMetadataItem.label}
-                        />
-                      </SelectableListItem>
-                    ),
-                  )}
-                </DropdownMenuItemsContainer>
-              </>
-            )}
-          </SelectableList>
-        </DropdownContent>
-      }
-      onClose={handleDropdownButtonClose}
-    />
+                : t`Descending`,
+          }}
+          onChange={(sortDirection) =>
+            setSelectedRecordSortDirection(
+              sortDirection.value as ViewSortDirection,
+            )
+          }
+          widthInPixels={GenericDropdownContentWidth.ExtraLarge}
+        />
+        <Dropdown.Separator />
+        <Dropdown.Search
+          value={objectSortDropdownSearchInput}
+          placeholder={t`Search fields`}
+          aria-label={t`Search fields`}
+          onValueChange={setObjectSortDropdownSearchInput}
+        />
+        {(shouldShowVisibleFields || shouldShowHiddenFields) && (
+          <Dropdown.Separator />
+        )}
+        {shouldShowVisibleFields && (
+          <Dropdown.Section label={t`Visible fields`}>
+            {visibleFieldMetadataItems.map((fieldMetadataItem, index) => (
+              <Dropdown.OptionItem
+                key={fieldMetadataItem.id}
+                selected={false}
+                data-testid={`visible-select-sort-${index}`}
+                onSelect={() => handleAddSort(fieldMetadataItem)}
+                startIcon={
+                  <SelectOptionIcon Icon={getIcon(fieldMetadataItem.icon)} />
+                }
+              >
+                {fieldMetadataItem.label}
+              </Dropdown.OptionItem>
+            ))}
+          </Dropdown.Section>
+        )}
+        {shouldShowSeparator && <Dropdown.Separator />}
+        {shouldShowHiddenFields && (
+          <Dropdown.Section label={t`Hidden fields`}>
+            {hiddenFieldMetadataItemsSorted.map((fieldMetadataItem, index) => (
+              <Dropdown.OptionItem
+                key={fieldMetadataItem.id}
+                selected={false}
+                data-testid={`hidden-select-sort-${index}`}
+                onSelect={() => handleAddSort(fieldMetadataItem)}
+                startIcon={
+                  <SelectOptionIcon Icon={getIcon(fieldMetadataItem.icon)} />
+                }
+              >
+                {fieldMetadataItem.label}
+              </Dropdown.OptionItem>
+            ))}
+          </Dropdown.Section>
+        )}
+      </DropdownContent>
+    </DropdownRoot>
   );
 };

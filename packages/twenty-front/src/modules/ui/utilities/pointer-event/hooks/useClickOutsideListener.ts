@@ -1,35 +1,31 @@
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
 
 import { clickOutsideListenerIsActivatedComponentState } from '@/ui/utilities/pointer-event/states/clickOutsideListenerIsActivatedComponentState';
 import { clickOutsideListenerMouseDownHappenedComponentState } from '@/ui/utilities/pointer-event/states/clickOutsideListenerMouseDownHappenedComponentState';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
+import { useStore } from 'jotai';
 
 export const useClickOutsideListener = (instanceId: string) => {
-  const clickOutsideListenerIsActivatedState =
-    useRecoilComponentCallbackStateV2(
-      clickOutsideListenerIsActivatedComponentState,
-      instanceId,
-    );
+  const store = useStore();
 
-  const clickOutsideListenerMouseDownHappenedState =
-    useRecoilComponentCallbackStateV2(
-      clickOutsideListenerMouseDownHappenedComponentState,
-      instanceId,
-    );
+  const toggleClickOutside = useCallback(
+    (activated: boolean) => {
+      store.set(
+        clickOutsideListenerIsActivatedComponentState.atomFamily({
+          instanceId,
+        }),
+        activated,
+      );
 
-  const toggleClickOutside = useRecoilCallback(
-    ({ set }) =>
-      (activated: boolean) => {
-        set(clickOutsideListenerIsActivatedState, activated);
-
-        if (!activated) {
-          set(clickOutsideListenerMouseDownHappenedState, false);
-        }
-      },
-    [
-      clickOutsideListenerIsActivatedState,
-      clickOutsideListenerMouseDownHappenedState,
-    ],
+      if (!activated) {
+        store.set(
+          clickOutsideListenerMouseDownHappenedComponentState.atomFamily({
+            instanceId,
+          }),
+          false,
+        );
+      }
+    },
+    [instanceId, store],
   );
 
   return {

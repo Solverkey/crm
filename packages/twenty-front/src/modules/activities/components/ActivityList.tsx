@@ -1,16 +1,36 @@
-import styled from '@emotion/styled';
-import { Card } from 'twenty-ui/layout';
+import { css } from '@linaria/core';
+import { styled } from '@linaria/react';
+import { Card } from 'twenty-ui/primitives/surfaces';
 
-const StyledList = styled(Card)`
-  & > :not(:last-child) {
-    border-bottom: 1px solid ${({ theme }) => theme.border.color.light};
+const StyledListContainer = styled.div`
+  width: 100%;
+
+  &[data-scrollable] {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    min-height: 0;
   }
-
-  width: calc(100% - 2px);
-
-  overflow: auto;
 `;
 
-export const ActivityList = ({ children }: React.PropsWithChildren) => {
-  return <StyledList>{children}</StyledList>;
+const scrollableCardClassName = css`
+  min-height: 0;
+  overflow-y: auto;
+`;
+
+type ActivityListProps = React.PropsWithChildren<{
+  isScrollable?: boolean;
+}>;
+
+export const ActivityList = ({
+  children,
+  isScrollable = false,
+}: ActivityListProps) => {
+  return (
+    <StyledListContainer data-scrollable={isScrollable || undefined}>
+      <Card.Root className={isScrollable ? scrollableCardClassName : undefined}>
+        {children}
+      </Card.Root>
+    </StyledListContainer>
+  );
 };

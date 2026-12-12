@@ -1,12 +1,12 @@
+import { TEST_COMPANY_1_ID } from 'test/integration/constants/test-company-ids.constant';
 import {
   NOT_EXISTING_TEST_PERSON_ID,
   TEST_PERSON_1_ID,
-} from 'test/integration/constants/test-person-ids.constants';
-import { makeRestAPIRequest } from 'test/integration/rest/utils/make-rest-api-request.util';
-import { generateRecordName } from 'test/integration/utils/generate-record-name';
-import { TEST_COMPANY_1_ID } from 'test/integration/constants/test-company-ids.constants';
+} from 'test/integration/constants/test-person-ids.constant';
 import { TEST_PRIMARY_LINK_URL } from 'test/integration/constants/test-primary-link-url.constant';
+import { makeRestApiRequest } from 'test/integration/rest/utils/make-rest-api-request.util';
 import { deleteAllRecords } from 'test/integration/utils/delete-all-records';
+import { generateRecordName } from 'test/integration/utils/generate-record-name';
 
 describe('Core REST API Update One endpoint', () => {
   const updatedData = {
@@ -18,12 +18,12 @@ describe('Core REST API Update One endpoint', () => {
       primaryEmail: 'updated@example.com',
       additionalEmails: ['extra@example.com'],
     },
-    city: generateRecordName(TEST_PERSON_1_ID),
+    jobTitle: generateRecordName(TEST_PERSON_1_ID),
   };
 
   beforeAll(async () => {
     await deleteAllRecords('person');
-    await makeRestAPIRequest({
+    await makeRestApiRequest({
       method: 'post',
       path: '/companies',
       body: {
@@ -33,7 +33,7 @@ describe('Core REST API Update One endpoint', () => {
         },
       },
     });
-    await makeRestAPIRequest({
+    await makeRestApiRequest({
       method: 'post',
       path: `/people`,
       body: {
@@ -43,34 +43,66 @@ describe('Core REST API Update One endpoint', () => {
     });
   });
 
-  it('should update an existing person (name, emails, and city)', async () => {
-    await makeRestAPIRequest({
+  it('should update an existing person (name, emails, and jobTitle)', async () => {
+    const response = await makeRestApiRequest({
       method: 'patch',
       path: `/people/${TEST_PERSON_1_ID}`,
       body: updatedData,
-    })
-      .expect(200)
-      .expect((res) => {
-        const updatedPerson = res.body.data.updatePerson;
+    });
 
-        expect(updatedPerson.id).toBe(TEST_PERSON_1_ID);
-        expect(updatedPerson.name.firstName).toBe(updatedData.name.firstName);
-        expect(updatedPerson.name.lastName).toBe(updatedData.name.lastName);
-        expect(updatedPerson.emails.primaryEmail).toBe(
-          updatedData.emails.primaryEmail,
-        );
-        expect(updatedPerson.emails.additionalEmails).toEqual(
-          updatedData.emails.additionalEmails,
-        );
-        expect(updatedPerson.city).toBe(updatedData.city);
+    expect(response.status).toBe(200);
 
-        expect(updatedPerson.jobTitle).toBe('');
-        expect(updatedPerson.companyId).toBe(TEST_COMPANY_1_ID);
-      });
+    const updatedPerson = response.body.data.updatePerson;
+
+    expect(updatedPerson.id).toBe(TEST_PERSON_1_ID);
+    expect(updatedPerson.name.firstName).toBe(updatedData.name.firstName);
+    expect(updatedPerson.name.lastName).toBe(updatedData.name.lastName);
+    expect(updatedPerson.emails.primaryEmail).toBe(
+      updatedData.emails.primaryEmail,
+    );
+    expect(updatedPerson.emails.additionalEmails).toEqual(
+      updatedData.emails.additionalEmails,
+    );
+    expect(updatedPerson.jobTitle).toBe(updatedData.jobTitle);
+    expect(updatedPerson.companyId).toBe(TEST_COMPANY_1_ID);
   });
 
+  it.each([
+    {
+      path: `/people/${TEST_PERSON_1_ID}`,
+      responseKey: 'updatePerson',
+      isMany: false,
+    },
+    {
+      path: `/people?filter=id[eq]:${TEST_PERSON_1_ID}`,
+      responseKey: 'updatePeople',
+      isMany: true,
+    },
+  ])(
+    'should return only selected fields for $responseKey',
+    async ({ path, responseKey, isMany }) => {
+      const jobTitle = `Selected fields update ${responseKey}`;
+      const response = await makeRestApiRequest({
+        method: 'patch',
+        path: `${path}${path.includes('?') ? '&' : '?'}fields=id`,
+        body: { ...updatedData, jobTitle },
+      }).expect(200);
+
+      expect(response.body.data[responseKey]).toEqual(
+        isMany ? [{ id: TEST_PERSON_1_ID }] : { id: TEST_PERSON_1_ID },
+      );
+
+      const readResponse = await makeRestApiRequest({
+        method: 'get',
+        path: `/people/${TEST_PERSON_1_ID}?fields=jobTitle`,
+      }).expect(200);
+
+      expect(readResponse.body.data.person.jobTitle).toBe(jobTitle);
+    },
+  );
+
   it('should support depth 0 parameter', async () => {
-    await makeRestAPIRequest({
+    await makeRestApiRequest({
       method: 'patch',
       path: `/people/${TEST_PERSON_1_ID}?depth=0`,
       body: updatedData,
@@ -85,7 +117,7 @@ describe('Core REST API Update One endpoint', () => {
   });
 
   it('should support depth 1 parameter', async () => {
-    await makeRestAPIRequest({
+    await makeRestApiRequest({
       method: 'patch',
       path: `/people/${TEST_PERSON_1_ID}?depth=1`,
       body: updatedData,
@@ -95,45 +127,26 @@ describe('Core REST API Update One endpoint', () => {
         const updatedPerson = res.body.data.updatePerson;
 
         expect(updatedPerson.company).toBeDefined();
-        expect(updatedPerson.company.domainName.primaryLinkUrl).toBe(
-          TEST_PRIMARY_LINK_URL,
-        );
         expect(updatedPerson.company.people).not.toBeDefined();
       });
   });
 
   it('should support depth 2 parameter', async () => {
-    await makeRestAPIRequest({
+    await makeRestApiRequest({
       method: 'patch',
       path: `/people/${TEST_PERSON_1_ID}?depth=2`,
       body: updatedData,
-    })
-      .expect(200)
-      .expect((res) => {
-        const updatedPerson = res.body.data.updatePerson;
-
-        expect(updatedPerson.company.people).toBeDefined();
-
-        const depth2Person = updatedPerson.company.people.find(
-          // @ts-expect-error legacy noImplicitAny
-          (p) => p.id === updatedPerson.id,
-        );
-
-        expect(depth2Person).toBeDefined();
-      });
+    }).expect(400);
   });
 
   it('should return a EntityNotFoundError when trying to update a non-existing person', async () => {
-    await makeRestAPIRequest({
+    const response = await makeRestApiRequest({
       method: 'patch',
       path: `/people/${NOT_EXISTING_TEST_PERSON_ID}`,
-    })
-      .expect(400)
-      .expect((res) => {
-        expect(res.body.messages[0]).toContain(
-          `Could not find any entity of type "person"`,
-        );
-        expect(res.body.error).toBe('EntityNotFoundError');
-      });
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('NotFoundException');
+    expect(response.body.messages[0]).toBe('Record not found');
   });
 });

@@ -1,19 +1,29 @@
+import { styled } from '@linaria/react';
+import { isDefined } from 'twenty-shared/utils';
+import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
+
 import { InformationBannerBillingSubscriptionPaused } from '@/information-banner/components/billing/InformationBannerBillingSubscriptionPaused';
 import { InformationBannerEndTrialPeriod } from '@/information-banner/components/billing/InformationBannerEndTrialPeriod';
 import { InformationBannerFailPaymentInfo } from '@/information-banner/components/billing/InformationBannerFailPaymentInfo';
 import { InformationBannerNoBillingSubscription } from '@/information-banner/components/billing/InformationBannerNoBillingSubscription';
+import { InformationBannerNonProductionInstance } from '@/information-banner/components/enterprise/InformationBannerNonProductionInstance';
+import { InformationBannerMaintenance } from '@/information-banner/components/maintenance/InformationBannerMaintenance';
 import { InformationBannerReconnectAccountEmailAliases } from '@/information-banner/components/reconnect-account/InformationBannerReconnectAccountEmailAliases';
 import { InformationBannerReconnectAccountInsufficientPermissions } from '@/information-banner/components/reconnect-account/InformationBannerReconnectAccountInsufficientPermissions';
-import { useIsSomeMeteredProductCapReached } from '@/workspace/hooks/useIsSomeMeteredProductCapReached';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useIsWorkspaceActivationStatusEqualsTo } from '@/workspace/hooks/useIsWorkspaceActivationStatusEqualsTo';
+import { isSubscriptionPaymentOverdue } from '@/settings/billing/utils/isSubscriptionPaymentOverdue';
 import { useSubscriptionStatus } from '@/workspace/hooks/useSubscriptionStatus';
-import styled from '@emotion/styled';
-import { isDefined } from 'twenty-shared/utils';
-import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
-import { SubscriptionStatus } from '~/generated-metadata/graphql';
+import { hasReachedCurrentBillingPeriodCapSelector } from '@/workspace/states/hasReachedCurrentBillingPeriodCapSelector';
+
+import { InformationBannerNoMoreCredits } from '@/information-banner/components/billing/InformationBannerNoMoreCredits';
+import {
+  PermissionFlagType,
+  SubscriptionStatus,
+} from '~/generated-metadata/graphql';
 
 const StyledInformationBannerWrapper = styled.div`
-  height: 40px;
   position: relative;
 
   &:empty {
@@ -23,10 +33,15 @@ const StyledInformationBannerWrapper = styled.div`
 
 export const InformationBannerWrapper = () => {
   const subscriptionStatus = useSubscriptionStatus();
+  const isAccountSyncEnabled = useHasPermissionFlag(
+    PermissionFlagType.CONNECTED_ACCOUNTS,
+  );
   const isWorkspaceSuspended = useIsWorkspaceActivationStatusEqualsTo(
     WorkspaceActivationStatus.SUSPENDED,
   );
-  const isSomeMeteredProductCapReached = useIsSomeMeteredProductCapReached();
+  const hasReachedCurrentBillingPeriodCap = useAtomStateValue(
+    hasReachedCurrentBillingPeriodCapSelector,
+  );
 
   const displayBillingSubscriptionPausedBanner =
     isWorkspaceSuspended && subscriptionStatus === SubscriptionStatus.Paused;
@@ -35,17 +50,28 @@ export const InformationBannerWrapper = () => {
     isWorkspaceSuspended && !isDefined(subscriptionStatus);
 
   const displayFailPaymentInfoBanner =
-    subscriptionStatus === SubscriptionStatus.PastDue ||
-    subscriptionStatus === SubscriptionStatus.Unpaid;
+    isSubscriptionPaymentOverdue(subscriptionStatus);
 
   const displayEndTrialPeriodBanner =
-    isSomeMeteredProductCapReached &&
+    hasReachedCurrentBillingPeriodCap &&
     subscriptionStatus === SubscriptionStatus.Trialing;
+
+  const displayNoMoreCreditsBanner =
+    !isWorkspaceSuspended &&
+    !displayFailPaymentInfoBanner &&
+    !displayEndTrialPeriodBanner &&
+    hasReachedCurrentBillingPeriodCap;
 
   return (
     <StyledInformationBannerWrapper>
-      <InformationBannerReconnectAccountInsufficientPermissions />
-      <InformationBannerReconnectAccountEmailAliases />
+      <InformationBannerNonProductionInstance />
+      <InformationBannerMaintenance />
+      {isAccountSyncEnabled && (
+        <InformationBannerReconnectAccountInsufficientPermissions />
+      )}
+      {isAccountSyncEnabled && (
+        <InformationBannerReconnectAccountEmailAliases />
+      )}
       {displayBillingSubscriptionPausedBanner && (
         <InformationBannerBillingSubscriptionPaused /> // TODO: remove this once paused subscriptions are deprecated
       )}
@@ -54,6 +80,7 @@ export const InformationBannerWrapper = () => {
       )}
       {displayFailPaymentInfoBanner && <InformationBannerFailPaymentInfo />}
       {displayEndTrialPeriodBanner && <InformationBannerEndTrialPeriod />}
+      {displayNoMoreCreditsBanner && <InformationBannerNoMoreCredits />}
     </StyledInformationBannerWrapper>
   );
 };

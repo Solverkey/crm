@@ -1,36 +1,49 @@
-import { useGetButtonIcon } from '@/object-record/record-field/hooks/useGetButtonIcon';
-import { useIsFieldInputOnly } from '@/object-record/record-field/hooks/useIsFieldInputOnly';
+import { useGetButtonIcon } from '@/object-record/record-field/ui/hooks/useGetButtonIcon';
+import { useIsFieldInputOnly } from '@/object-record/record-field/ui/hooks/useIsFieldInputOnly';
+
 import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
-import { RecordTableCellButton } from '@/object-record/record-table/record-table-cell/components/RecordTableCellButton';
+import { RecordTableCellButtons } from '@/object-record/record-table/record-table-cell/components/RecordTableCellButtons';
+import { useGetSecondaryFieldButton } from '@/object-record/record-field/ui/hooks/useGetSecondaryFieldButton';
 import { useOpenRecordTableCellFromCell } from '@/object-record/record-table/record-table-cell/hooks/useOpenRecordTableCellFromCell';
 import { useContext } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { IconArrowUpRight, IconPencil } from 'twenty-ui/display';
+import { IconArrowUpRight, IconPencil } from 'twenty-ui/icon';
+import { useLingui } from '@lingui/react/macro';
 
 export const RecordTableCellEditButton = () => {
-  const { cellPosition } = useContext(RecordTableCellContext);
-
+  const { t } = useLingui();
+  const { columnIndex } = useContext(RecordTableCellContext);
   const { openTableCell } = useOpenRecordTableCellFromCell();
-
   const isFieldInputOnly = useIsFieldInputOnly();
-  const isFirstColumn = cellPosition.column === 0;
+  const isFirstColumn = columnIndex === 0;
   const customButtonIcon = useGetButtonIcon();
 
-  const buttonIcon = isFirstColumn
+  const secondaryButton = useGetSecondaryFieldButton();
+
+  const mainButtonIcon = isFirstColumn
     ? IconArrowUpRight
     : isDefined(customButtonIcon)
       ? customButtonIcon
       : IconPencil;
 
-  const handleButtonClick = () => {
+  const handleMainButtonClick = () => {
     if (!isFieldInputOnly && isFirstColumn) {
-      openTableCell(undefined, false, true);
+      openTableCell(undefined, true);
     } else {
       openTableCell();
     }
   };
 
   return (
-    <RecordTableCellButton onClick={handleButtonClick} Icon={buttonIcon} />
+    <RecordTableCellButtons
+      buttons={[
+        ...secondaryButton,
+        {
+          onClick: handleMainButtonClick,
+          Icon: mainButtonIcon,
+          ariaLabel: isFirstColumn ? t`Open record` : t`Edit field`,
+        },
+      ]}
+    />
   );
 };

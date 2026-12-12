@@ -1,70 +1,49 @@
-import { useRecoilCallback, useSetRecoilState } from 'recoil';
-
+import { CAPTCHA_TOKEN_REQUEST_TIMEOUT_IN_MS } from '@/captcha/constants/CaptchaTokenRequestTimeoutInMs';
 import { captchaTokenState } from '@/captcha/states/captchaTokenState';
-import { isRequestingCaptchaTokenState } from '@/captcha/states/isRequestingCaptchaTokenState';
+import { type CaptchaToken } from '@/captcha/types/CaptchaToken';
 import { isCaptchaRequiredForPath } from '@/captcha/utils/isCaptchaRequiredForPath';
-import { captchaState } from '@/client-config/states/captchaState';
-import { useLocation } from 'react-router-dom';
-import { CaptchaDriverType } from '~/generated-metadata/graphql';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
-
-declare global {
-  interface Window {
-    grecaptcha?: any;
-    turnstile?: any;
-  }
-}
+import { requestCaptchaTokenWhenReady } from '@/captcha/utils/requestCaptchaTokenWhenReady';
+import { withTimeout } from '@/captcha/utils/withTimeout';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { isDefined } from 'twenty-shared/utils';
+import { logError } from '~/utils/logError';
 
 export const useRequestFreshCaptchaToken = () => {
-  const setCaptchaToken = useSetRecoilState(captchaTokenState);
-  const setIsRequestingCaptchaToken = useSetRecoilState(
-    isRequestingCaptchaTokenState,
-  );
+  const store = useStore();
 
-  const location = useLocation();
+  const requestFreshCaptchaToken = useCallback(async (): Promise<
+    CaptchaToken | undefined
+  > => {
+    if (!isCaptchaRequiredForPath(window.location.pathname)) {
+      return undefined;
+    }
 
-  const requestFreshCaptchaToken = useRecoilCallback(
-    ({ snapshot }) =>
-      async () => {
-        if (!isCaptchaRequiredForPath(location.pathname)) {
-          return;
-        }
+    try {
+      const token = await withTimeout({
+        run: (abortSignal) =>
+          requestCaptchaTokenWhenReady({ store, abortSignal }),
+        timeoutInMs: CAPTCHA_TOKEN_REQUEST_TIMEOUT_IN_MS,
+        timeoutMessage: doNotTranslate('Captcha token request timed out'),
+      });
 
-        const captcha = snapshot.getLoadable(captchaState).getValue();
+      if (!isDefined(token)) {
+        return undefined;
+      }
 
-        if (isUndefinedOrNull(captcha?.provider)) {
-          return;
-        }
+      const captchaToken = { token, issuedAt: Date.now() };
 
-        setIsRequestingCaptchaToken(true);
+      store.set(captchaTokenState.atom, captchaToken);
 
-        let captchaWidget: any;
+      return captchaToken;
+    } catch (error) {
+      // The server rejects the tokenless request, which surfaces a retryable error
+      logError(error);
 
-        switch (captcha.provider) {
-          case CaptchaDriverType.GOOGLE_RECAPTCHA:
-            window.grecaptcha
-              .execute(captcha.siteKey, {
-                action: 'submit',
-              })
-              .then((token: string) => {
-                setCaptchaToken(token);
-                setIsRequestingCaptchaToken(false);
-              });
-            break;
-          case CaptchaDriverType.TURNSTILE:
-            captchaWidget = window.turnstile.render('#captcha-widget', {
-              sitekey: captcha.siteKey,
-            });
-            window.turnstile.execute(captchaWidget, {
-              callback: (token: string) => {
-                setCaptchaToken(token);
-                setIsRequestingCaptchaToken(false);
-              },
-            });
-        }
-      },
-    [location.pathname, setCaptchaToken, setIsRequestingCaptchaToken],
-  );
+      return undefined;
+    }
+  }, [store]);
 
   return { requestFreshCaptchaToken };
 };

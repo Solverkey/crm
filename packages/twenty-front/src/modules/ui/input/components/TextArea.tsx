@@ -1,25 +1,14 @@
-import styled from '@emotion/styled';
-import { FocusEventHandler, useId } from 'react';
-import TextareaAutosize from 'react-textarea-autosize';
+import { isNonEmptyString } from '@sniptt/guards';
+import { styled } from '@linaria/react';
+import { type FocusEventHandler } from 'react';
 
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import { RGBA } from 'twenty-ui/theme';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { type TextAreaProps } from '@/ui/input/types/TextAreaProps';
+import { isDefined } from 'twenty-shared/utils';
+import { Field, Textarea } from 'twenty-ui/primitives/input';
 import { turnIntoEmptyStringIfWhitespacesOnly } from '~/utils/string/turnIntoEmptyStringIfWhitespacesOnly';
-import { InputHotkeyScope } from '../types/InputHotkeyScope';
-
-const MAX_ROWS = 5;
-
-export type TextAreaProps = {
-  label?: string;
-  disabled?: boolean;
-  minRows?: number;
-  maxRows?: number;
-  onChange?: (value: string) => void;
-  placeholder?: string;
-  value?: string;
-  className?: string;
-  onBlur?: () => void;
-};
 
 const StyledContainer = styled.div`
   display: flex;
@@ -27,87 +16,61 @@ const StyledContainer = styled.div`
   width: 100%;
 `;
 
-const StyledLabel = styled.label`
-  color: ${({ theme }) => theme.font.color.light};
-  display: block;
-  font-size: ${({ theme }) => theme.font.size.xs};
-  font-weight: ${({ theme }) => theme.font.weight.semiBold};
-  margin-bottom: ${({ theme }) => theme.spacing(1)};
-`;
-
-const StyledTextArea = styled(TextareaAutosize)`
-  background-color: ${({ theme }) => theme.background.transparent.lighter};
-  border: 1px solid ${({ theme }) => theme.border.color.medium};
-  border-radius: ${({ theme }) => theme.border.radius.sm};
-  box-sizing: border-box;
-  color: ${({ theme }) => theme.font.color.primary};
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.font.size.md};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
-  line-height: 16px;
-  overflow: auto;
-  padding: ${({ theme }) => theme.spacing(2)};
-  resize: none;
-  width: 100%;
-
-  &:focus {
-    outline: none;
-    ${({ theme }) => {
-      return `box-shadow: 0px 0px 0px 3px ${RGBA(theme.color.blue, 0.1)};
-      border-color: ${theme.color.blue};`;
-    }};
-  }
-
-  &::placeholder {
-    color: ${({ theme }) => theme.font.color.light};
-    font-weight: ${({ theme }) => theme.font.weight.regular};
-  }
-
-  &:disabled {
-    color: ${({ theme }) => theme.font.color.tertiary};
-  }
-`;
-
 export const TextArea = ({
+  textAreaId,
   label,
+  description,
   disabled,
+  height,
   placeholder,
   minRows = 1,
-  maxRows = MAX_ROWS,
+  maxRows,
   value = '',
   className,
   onChange,
+  onFocus,
   onBlur,
+  readOnly = false,
+  variant = 'default',
 }: TextAreaProps) => {
-  const computedMinRows = Math.min(minRows, maxRows);
+  const computedMinRows = isDefined(maxRows)
+    ? Math.min(minRows, maxRows)
+    : minRows;
+  const isTransparent = variant === 'transparent';
 
-  const inputId = useId();
-
-  const {
-    goBackToPreviousHotkeyScope,
-    setHotkeyScopeAndMemorizePreviousScope,
-  } = usePreviousHotkeyScope();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
   const handleFocus: FocusEventHandler<HTMLTextAreaElement> = () => {
-    setHotkeyScopeAndMemorizePreviousScope({
-      scope: InputHotkeyScope.TextInput,
+    pushFocusItemToFocusStack({
+      focusId: textAreaId,
+      component: {
+        type: FocusComponentType.TEXT_AREA,
+        instanceId: textAreaId,
+      },
+      globalHotkeysConfig: {
+        enableGlobalHotkeysConflictingWithKeyboard: false,
+      },
     });
+
+    onFocus?.();
   };
 
   const handleBlur: FocusEventHandler<HTMLTextAreaElement> = () => {
-    goBackToPreviousHotkeyScope();
+    removeFocusItemFromFocusStackById({ focusId: textAreaId });
     onBlur?.();
   };
 
   return (
-    <StyledContainer>
-      {label && <StyledLabel htmlFor={inputId}>{label}</StyledLabel>}
-
-      <StyledTextArea
-        id={inputId}
-        placeholder={placeholder}
+    <Field.Root render={<StyledContainer />}>
+      {label && <Field.Label>{label}</Field.Label>}
+      <Textarea
+        autoResize
+        rows={computedMinRows}
         maxRows={maxRows}
-        minRows={computedMinRows}
+        variant={isTransparent ? 'plain' : 'default'}
+        placeholder={placeholder}
         value={value}
         onChange={(event) =>
           onChange?.(turnIntoEmptyStringIfWhitespacesOnly(event.target.value))
@@ -115,8 +78,15 @@ export const TextArea = ({
         onFocus={handleFocus}
         onBlur={handleBlur}
         disabled={disabled}
+        readOnly={readOnly}
         className={className}
+        style={{
+          height,
+        }}
       />
-    </StyledContainer>
+      {isNonEmptyString(description) && (
+        <Field.Description>{description}</Field.Description>
+      )}
+    </Field.Root>
   );
 };

@@ -1,207 +1,523 @@
+import { BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import assert from 'assert';
 
-import { TypeOrmQueryService } from '@ptc-org/nestjs-query-typeorm';
-import { isWorkspaceActiveOrSuspended } from 'twenty-shared/workspace';
-import { IsNull, Not, Repository } from 'typeorm';
+import { msg } from '@lingui/core/macro';
+import { isNonEmptyString } from '@sniptt/guards';
+import { PermissionFlagType } from 'twenty-shared/constants';
+import { SOURCE_LOCALE } from 'twenty-shared/translations';
+import { FileFolder } from 'twenty-shared/types';
+import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
+import {
+  isWorkspaceProvisioned,
+  WorkspaceActivationStatus,
+} from 'twenty-shared/workspace';
+import { type QueryRunner, In, IsNull, Not, Repository } from 'typeorm';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
+import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
+import { type AuthContextUser } from 'src/engine/core-modules/auth/types/auth-context.type';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
+import { USER_EMAIL_CHANGED_EVENT } from 'src/engine/core-modules/event-logs/emit/events/workspace-event/user/user-email-changed';
+import { EventLogEmitterService } from 'src/engine/core-modules/event-logs/emit/event-log-emitter.service';
+import { VERIFICATION_EMAIL_SENDING_THROTTLE } from 'src/engine/core-modules/email-verification/constants/verification-email-sending-throttle.constant';
+import { EmailVerificationTrigger } from 'src/engine/core-modules/email-verification/email-verification.constants';
+import { EmailVerificationService } from 'src/engine/core-modules/email-verification/services/email-verification.service';
+import { FileUrlService } from 'src/engine/core-modules/file/file-url/file-url.service';
+import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { UserInputError } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
+import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { UserWorkspaceSuccessorTransferService } from 'src/engine/core-modules/user-workspace/services/user-workspace-successor-transfer.service';
 import { UserWorkspaceService } from 'src/engine/core-modules/user-workspace/user-workspace.service';
-import { User } from 'src/engine/core-modules/user/user.entity';
+import {
+  UpdateWorkspaceMemberEmailJob,
+  UpdateWorkspaceMemberEmailJobData,
+} from 'src/engine/core-modules/user/jobs/update-workspace-member-email.job';
+import { WorkspaceMemberTranspiler } from 'src/engine/core-modules/user/services/workspace-member-transpiler.service';
+import { UserEntity } from 'src/engine/core-modules/user/user.entity';
+import { UserExceptionCode } from 'src/engine/core-modules/user/user.exception';
 import { userValidator } from 'src/engine/core-modules/user/user.validate';
 import { WorkspaceService } from 'src/engine/core-modules/workspace/services/workspace.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
-import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
+} from 'src/engine/permissions/permissions.exception';
+import { detachAgentChatChannelThreadsFromWorkspaceMember } from 'src/engine/metadata-modules/ai/ai-chat/utils/detach-agent-chat-channel-threads-from-workspace-member.util';
+import { AgentChatThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-chat-thread.workspace-entity';
+import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
+import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
+import { RoleAssignmentWriteService } from 'src/engine/permissions/role-assignment/role-assignment-write.service';
+import { SettingPermissionsService } from 'src/engine/permissions/setting-permissions.service';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 
-// eslint-disable-next-line @nx/workspace-inject-workspace-repository
-export class UserService extends TypeOrmQueryService<User> {
+// oxlint-disable-next-line twenty/inject-workspace-repository
+export class UserService {
   constructor(
-    @InjectRepository(User, 'core')
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(ObjectMetadataEntity, 'core')
-    private readonly objectMetadataRepository: Repository<ObjectMetadataEntity>,
-    private readonly workspaceEventEmitter: WorkspaceEventEmitter,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(UserWorkspaceEntity)
+    private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
+    private readonly userWorkspaceSuccessorTransferService: UserWorkspaceSuccessorTransferService,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
+    private readonly emailVerificationService: EmailVerificationService,
     private readonly workspaceService: WorkspaceService,
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly userRoleService: UserRoleService,
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
+    private readonly roleAssignmentWriteService: RoleAssignmentWriteService,
     private readonly userWorkspaceService: UserWorkspaceService,
-  ) {
-    super(userRepository);
+    @InjectMessageQueue(MessageQueue.workspaceQueue)
+    private readonly workspaceQueueService: MessageQueueService,
+    private readonly coreEntityCacheService: CoreEntityCacheService,
+    private readonly workspaceMemberTranspiler: WorkspaceMemberTranspiler,
+    private readonly fileUrlService: FileUrlService,
+    private readonly twentyConfigService: TwentyConfigService,
+    private readonly workspaceCacheService: WorkspaceCacheService,
+    private readonly eventLogEmitterService: EventLogEmitterService,
+    @InjectAgentHistoryRepository('agentChatThread')
+    private readonly agentChatThreadRepository: AgentHistoryRepository<AgentChatThreadWorkspaceEntity>,
+    private readonly settingPermissionsService: SettingPermissionsService,
+  ) {}
+
+  async refreshWorkspaceIfPendingOrOngoingCreation<
+    TWorkspace extends Pick<WorkspaceEntity, 'id' | 'activationStatus'>,
+  >(workspace: TWorkspace): Promise<TWorkspace | WorkspaceEntity> {
+    const isPendingOrOngoingCreation =
+      workspace.activationStatus ===
+        WorkspaceActivationStatus.PENDING_CREATION ||
+      workspace.activationStatus === WorkspaceActivationStatus.ONGOING_CREATION;
+
+    if (!isPendingOrOngoingCreation) {
+      return workspace;
+    }
+
+    const freshWorkspace = await this.workspaceService.findOneWorkspaceById(
+      workspace.id,
+    );
+
+    return freshWorkspace ?? workspace;
   }
 
-  async loadWorkspaceMember(user: User, workspace: Workspace) {
-    if (!isWorkspaceActiveOrSuspended(workspace)) {
+  async loadWorkspaceMember(
+    user: Pick<AuthContextUser, 'id'>,
+    workspace: Pick<WorkspaceEntity, 'id' | 'activationStatus'>,
+  ) {
+    // The given workspace can be a stale cache snapshot right after activateWorkspace ran on another instance (#20322)
+    const refreshedWorkspace =
+      await this.refreshWorkspaceIfPendingOrOngoingCreation(workspace);
+
+    if (!isWorkspaceProvisioned(refreshedWorkspace)) {
       return null;
     }
 
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspace.id,
-        'workspaceMember',
-      );
+    const authContext = buildSystemAuthContext(workspace.id);
 
-    return await workspaceMemberRepository.findOne({
-      where: {
-        userId: user.id,
-      },
-    });
-  }
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
 
-  async loadWorkspaceMembers(workspace: Workspace, withDeleted = false) {
-    if (!isWorkspaceActiveOrSuspended(workspace)) {
-      return [];
-    }
-
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspace.id,
-        'workspaceMember',
-      );
-
-    return await workspaceMemberRepository.find({ withDeleted: withDeleted });
-  }
-
-  async loadDeletedWorkspaceMembersOnly(workspace: Workspace) {
-    if (!isWorkspaceActiveOrSuspended(workspace)) {
-      return [];
-    }
-
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspace.id,
-        'workspaceMember',
-      );
-
-    return await workspaceMemberRepository.find({
-      where: { deletedAt: Not(IsNull()) },
-      withDeleted: true,
-    });
-  }
-
-  private async deleteUserFromWorkspace({
-    userId,
-    workspaceId,
-  }: {
-    userId: string;
-    workspaceId: string;
-  }) {
-    const workspaceMemberRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkspaceMemberWorkspaceEntity>(
-        workspaceId,
-        'workspaceMember',
-      );
-
-    const workspaceMembers = await workspaceMemberRepository.find();
-
-    if (workspaceMembers.length > 1) {
-      const userWorkspace =
-        await this.userWorkspaceService.getUserWorkspaceForUserOrThrow({
-          userId,
-          workspaceId,
-        });
-
-      await this.userRoleService.validateUserWorkspaceIsNotUniqueAdminOrThrow({
-        workspaceId,
-        userWorkspaceId: userWorkspace.id,
-      });
-    }
-
-    const workspaceMember = workspaceMembers.filter(
-      (member: WorkspaceMemberWorkspaceEntity) => member.userId === userId,
-    )?.[0];
-
-    assert(workspaceMember, 'WorkspaceMember not found');
-
-    await workspaceMemberRepository.delete({ userId });
-
-    const objectMetadata = await this.objectMetadataRepository.findOneOrFail({
-      where: {
-        nameSingular: 'workspaceMember',
-        workspaceId,
-      },
-    });
-
-    if (workspaceMembers.length === 1) {
-      await this.workspaceService.deleteWorkspace(workspaceId);
-
-      return;
-    }
-
-    this.workspaceEventEmitter.emitDatabaseBatchEvent({
-      objectMetadataNameSingular: 'workspaceMember',
-      action: DatabaseEventAction.DELETED,
-      events: [
-        {
-          recordId: workspaceMember.id,
-          objectMetadata,
-          properties: {
-            before: workspaceMember,
-          },
+      return await workspaceMemberRepository.findOne({
+        where: {
+          userId: user.id,
         },
-      ],
-      workspaceId,
-    });
+      });
+    }, authContext);
   }
 
-  async deleteUser(userId: string): Promise<User> {
+  async loadWorkspaceMembers(
+    workspace: Pick<WorkspaceEntity, 'id' | 'activationStatus'>,
+    withDeleted = false,
+  ) {
+    // The given workspace can be a stale cache snapshot right after activateWorkspace ran on another instance (#20322)
+    const refreshedWorkspace =
+      await this.refreshWorkspaceIfPendingOrOngoingCreation(workspace);
+
+    if (!isWorkspaceProvisioned(refreshedWorkspace)) {
+      return [];
+    }
+
+    const authContext = buildSystemAuthContext(workspace.id);
+
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
+
+      return await workspaceMemberRepository.find({
+        withDeleted: withDeleted,
+      });
+    }, authContext);
+  }
+
+  async loadSignedAvatarUrlsByUserId({
+    workspace,
+    fallbackAvatarFileIdsByUserId,
+  }: {
+    workspace: Pick<WorkspaceEntity, 'id' | 'activationStatus'>;
+    fallbackAvatarFileIdsByUserId: Map<string, string | null>;
+  }): Promise<Map<string, string | null>> {
+    const userIds = Array.from(fallbackAvatarFileIdsByUserId.keys());
+
+    if (userIds.length === 0) {
+      return new Map();
+    }
+
+    const workspaceMembers = await this.loadWorkspaceMembersByUserIds({
+      workspace,
+      userIds,
+    });
+    const memberByUserId = new Map(
+      workspaceMembers.map((member) => [member.userId, member]),
+    );
+
+    const entries = await Promise.all(
+      userIds.map(async (userId): Promise<[string, string | null]> => {
+        const member = memberByUserId.get(userId);
+        const memberSigned = isDefined(member)
+          ? await this.workspaceMemberTranspiler.generateSignedAvatarUrl({
+              workspaceId: workspace.id,
+              workspaceMember: member,
+            })
+          : '';
+
+        if (isNonEmptyString(memberSigned)) {
+          return [userId, memberSigned];
+        }
+
+        const fallbackAvatarFileId = fallbackAvatarFileIdsByUserId.get(userId);
+
+        if (!isDefined(fallbackAvatarFileId)) {
+          return [userId, null];
+        }
+
+        return [
+          userId,
+          await this.fileUrlService.signFileByIdUrl({
+            fileId: fallbackAvatarFileId,
+            workspaceId: workspace.id,
+            fileFolder: FileFolder.CorePicture,
+          }),
+        ];
+      }),
+    );
+
+    return new Map(entries);
+  }
+
+  async loadWorkspaceMembersByUserIds({
+    workspace,
+    userIds,
+  }: {
+    workspace: Pick<WorkspaceEntity, 'id' | 'activationStatus'>;
+    userIds: string[];
+  }): Promise<WorkspaceMemberWorkspaceEntity[]> {
+    if (!isWorkspaceProvisioned(workspace) || userIds.length === 0) {
+      return [];
+    }
+
+    const authContext = buildSystemAuthContext(workspace.id);
+
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
+
+      return await workspaceMemberRepository.find({
+        select: ['id', 'userId', 'avatarUrl'],
+        where: { userId: In(userIds) },
+      });
+    }, authContext);
+  }
+
+  async loadDeletedWorkspaceMembersOnly(
+    workspace: Pick<WorkspaceEntity, 'id' | 'activationStatus'>,
+  ) {
+    if (!isWorkspaceProvisioned(workspace)) {
+      return [];
+    }
+
+    const authContext = buildSystemAuthContext(workspace.id);
+
+    return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
+
+      return await workspaceMemberRepository.find({
+        where: { deletedAt: Not(IsNull()) },
+        withDeleted: true,
+      });
+    }, authContext);
+  }
+
+  async deleteUser(userId: string) {
     const user = await this.userRepository.findOne({
       where: {
         id: userId,
       },
-      relations: ['workspaces'],
+      relations: { userWorkspaces: true },
     });
 
     userValidator.assertIsDefinedOrThrow(user);
 
-    await Promise.all(
-      user.workspaces.map(async (userWorkspace) => {
-        try {
-          await this.deleteUserFromWorkspace({
-            userId,
-            workspaceId: userWorkspace.workspaceId,
-          });
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (error: any) {
-          if (
-            error instanceof PermissionsException &&
-            error.code === PermissionsExceptionCode.CANNOT_UNASSIGN_LAST_ADMIN
-          ) {
-            throw new PermissionsException(
-              PermissionsExceptionMessage.CANNOT_DELETE_LAST_ADMIN_USER,
-              PermissionsExceptionCode.CANNOT_DELETE_LAST_ADMIN_USER,
-            );
-          }
-          throw error;
-        }
-      }),
+    await this.workspaceService.assertNotRemovingLastServerAdminOrThrow([
+      userId,
+    ]);
+
+    for (const userWorkspace of user.userWorkspaces) {
+      await this.removeUserFromWorkspaceAndPotentiallyDeleteWorkspace(
+        userWorkspace,
+      );
+    }
+
+    await this.userRepository.softDelete({ id: userId });
+    await this.coreEntityCacheService.invalidate('user', userId);
+
+    return await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+      withDeleted: true,
+    });
+  }
+
+  async removeWorkspaceMember({
+    workspaceId,
+    workspaceMemberId,
+    actingUserId,
+    actingUserWorkspaceId,
+    authContext,
+    selfRemoval,
+  }: {
+    workspaceId: string;
+    workspaceMemberId: string;
+    actingUserId: string | undefined;
+    actingUserWorkspaceId: string | undefined;
+    authContext: WorkspaceAuthContext | undefined;
+    selfRemoval: { isAllowed: true } | { isAllowed: false; refusal: Error };
+  }): Promise<{
+    workspaceMember: WorkspaceMemberWorkspaceEntity;
+    removedUserWorkspace: UserWorkspaceEntity;
+  }> {
+    const workspaceMember = await this.userWorkspaceService.getWorkspaceMember({
+      workspaceMemberId,
+      workspaceId,
+    });
+
+    if (!isDefined(workspaceMember)) {
+      throw new BadRequestException(
+        'Workspace member to delete not found in workspace',
+      );
+    }
+
+    const isSelfRemoval =
+      isDefined(actingUserId) && workspaceMember.userId === actingUserId;
+
+    if (isSelfRemoval && !selfRemoval.isAllowed) {
+      throw selfRemoval.refusal;
+    }
+
+    const canRemoveWorkspaceMember =
+      isSelfRemoval ||
+      (await this.settingPermissionsService.hasPermissionFlag({
+        authContext,
+        permissionFlag: PermissionFlagType.WORKSPACE_MEMBERS,
+      }));
+
+    if (!canRemoveWorkspaceMember) {
+      throw new PermissionsException(
+        PermissionsExceptionMessage.PERMISSION_DENIED,
+        PermissionsExceptionCode.PERMISSION_DENIED,
+        {
+          userFriendlyMessage: msg`You do not have permission to delete this user from the workspace. Please contact your workspace administrator for access.`,
+        },
+      );
+    }
+
+    const removedUserWorkspace =
+      await this.deleteUserWorkspaceAndPotentiallyDeleteUser({
+        userId: workspaceMember.userId,
+        workspaceId,
+        actingUserWorkspaceId,
+      });
+
+    return { workspaceMember, removedUserWorkspace };
+  }
+
+  async deleteUserWorkspaceAndPotentiallyDeleteUser({
+    userId,
+    workspaceId,
+    actingUserWorkspaceId,
+  }: {
+    userId: string;
+    workspaceId: string;
+    actingUserWorkspaceId?: string;
+  }) {
+    const user = await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+      relations: { userWorkspaces: true },
+    });
+
+    userValidator.assertIsDefinedOrThrow(user);
+
+    const userWorkspace = user.userWorkspaces.find(
+      (userWorkspace) => userWorkspace.workspaceId === workspaceId,
     );
 
-    return user;
+    if (!isDefined(userWorkspace)) {
+      throw new Error('User workspace not found.');
+    }
+
+    const isLastUserWorkspace = user.userWorkspaces.length === 1;
+
+    if (isLastUserWorkspace) {
+      await this.workspaceService.assertNotRemovingLastServerAdminOrThrow([
+        userId,
+      ]);
+    }
+
+    await this.removeUserFromWorkspaceAndPotentiallyDeleteWorkspace(
+      userWorkspace,
+      actingUserWorkspaceId,
+    );
+
+    if (isLastUserWorkspace) {
+      await this.userRepository.softDelete(userId);
+      await this.coreEntityCacheService.invalidate('user', userId);
+    }
+
+    return userWorkspace;
+  }
+
+  async removeUserFromWorkspaceAndPotentiallyDeleteWorkspace(
+    userWorkspace: UserWorkspaceEntity,
+    actingUserWorkspaceId?: string,
+  ) {
+    const workspaceId = userWorkspace.workspaceId;
+    const authContext = buildSystemAuthContext(workspaceId);
+
+    const workspaceMembers =
+      await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+        const workspaceMemberRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+            'workspaceMember',
+          );
+
+        return workspaceMemberRepository.find();
+      }, authContext);
+
+    const userWorkspaceId = userWorkspace.id;
+
+    if (workspaceMembers.length === 1) {
+      await this.workspaceService.suspendWorkspace(workspaceId);
+      await this.workspaceService.deleteWorkspace(workspaceId, true);
+
+      return;
+    }
+
+    if (workspaceMembers.length > 1) {
+      try {
+        await this.roleAssignmentWriteService.assertUserWorkspaceIsNotUniqueAdminOrThrow(
+          {
+            workspaceId,
+            userWorkspaceId: userWorkspace.id,
+          },
+        );
+      } catch (error) {
+        if (
+          error instanceof PermissionsException &&
+          error.code === PermissionsExceptionCode.CANNOT_UNASSIGN_LAST_ADMIN
+        ) {
+          throw new PermissionsException(
+            PermissionsExceptionMessage.CANNOT_DELETE_LAST_ADMIN_USER,
+            PermissionsExceptionCode.CANNOT_DELETE_LAST_ADMIN_USER,
+            {
+              userFriendlyMessage: msg`Cannot delete account: you are the only admin. Assign another admin or delete the workspace(s) first.`,
+            },
+          );
+        }
+        throw error;
+      }
+    }
+
+    const workspaceMember = workspaceMembers.find(
+      (member: WorkspaceMemberWorkspaceEntity) =>
+        member.userId === userWorkspace.userId,
+    );
+
+    assert(workspaceMember, 'WorkspaceMember not found');
+
+    await this.userWorkspaceSuccessorTransferService.transferToSuccessor({
+      removedUserWorkspace: userWorkspace,
+      removedWorkspaceMemberId: workspaceMember.id,
+      actingUserWorkspaceId,
+    });
+
+    const { flatFieldMetadataMaps } =
+      await this.workspaceCacheService.getOrRecompute(workspaceId, [
+        'flatFieldMetadataMaps',
+      ]);
+
+    await detachAgentChatChannelThreadsFromWorkspaceMember({
+      threadRepository: this.agentChatThreadRepository,
+      flatFieldMetadataMaps,
+      workspaceId,
+      workspaceMemberId: workspaceMember.id,
+    });
+
+    await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+      const workspaceMemberRepository =
+        this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+          'workspaceMember',
+        );
+
+      await workspaceMemberRepository.delete({
+        userId: userWorkspace.userId,
+      });
+    }, authContext);
+
+    await this.userWorkspaceService.deleteUserWorkspace({
+      userWorkspaceId,
+      workspaceId,
+    });
+
+    await this.workspaceCacheService.invalidateAndRecompute(workspaceId, [
+      'flatWorkspaceMemberMaps',
+    ]);
+
+    // After the membership is gone, so a failed removal keeps the history and threads created meanwhile are cleaned.
+    await this.agentChatThreadRepository.delete(workspaceId, {
+      workspaceMemberId: workspaceMember.id,
+    });
   }
 
   async hasUserAccessToWorkspaceOrThrow(userId: string, workspaceId: string) {
     const user = await this.userRepository.findOne({
       where: {
         id: userId,
-        workspaces: {
+        userWorkspaces: {
           workspaceId,
         },
       },
-      relations: ['workspaces'],
+      relations: { userWorkspaces: true },
     });
 
     userValidator.assertIsDefinedOrThrow(
@@ -213,29 +529,207 @@ export class UserService extends TypeOrmQueryService<User> {
     );
   }
 
-  async getUserByEmail(email: string) {
-    const user = await this.userRepository.findOne({
-      where: {
-        email,
-      },
-    });
+  async findUserByEmailOrThrow(email: string, error?: Error) {
+    const user = await this.findUserByEmail(email);
 
-    userValidator.assertIsDefinedOrThrow(user);
+    assertIsDefinedOrThrow(user, error);
 
     return user;
   }
 
-  async markEmailAsVerified(userId: string) {
-    const user = await this.userRepository.findOne({
+  async findUserByEmail(email: string) {
+    return await this.userRepository.findOne({
       where: {
-        id: userId,
+        email,
       },
     });
+  }
 
-    userValidator.assertIsDefinedOrThrow(user);
+  async findUserByEmailWithWorkspaces(email: string) {
+    return await this.userRepository.findOne({
+      where: {
+        email,
+      },
+      relations: { userWorkspaces: true },
+    });
+  }
+
+  async findUserById(id: string) {
+    return await this.userRepository.findOne({
+      where: {
+        id,
+      },
+    });
+  }
+
+  async findUserByIdOrThrow(id: string, error?: Error) {
+    const user = await this.findUserById(id);
+
+    assertIsDefinedOrThrow(user, error);
+
+    return user;
+  }
+
+  async markEmailAsVerified(userId: string, queryRunner?: QueryRunner) {
+    const user = await this.findUserByIdOrThrow(userId);
 
     user.isEmailVerified = true;
 
-    return await this.userRepository.save(user);
+    const savedUser = queryRunner
+      ? await queryRunner.manager.save(UserEntity, user)
+      : await this.userRepository.save(user);
+
+    if (!queryRunner) {
+      await this.coreEntityCacheService.invalidate('user', userId);
+    }
+
+    return savedUser;
+  }
+
+  async updateEmailFromVerificationToken({
+    userId,
+    email,
+  }: {
+    userId: string;
+    email: string;
+  }) {
+    const user = await this.findUserByIdOrThrow(userId);
+    const previousEmail = user.email;
+
+    const userWorkspaces = await this.userWorkspaceRepository.find({
+      where: { userId: user.id },
+      select: { workspaceId: true },
+    });
+
+    user.email = email;
+
+    const updatedUser = await this.userRepository.save(user);
+
+    await this.coreEntityCacheService.invalidate('user', user.id);
+
+    await this.enqueueWorkspaceMemberEmailUpdate({
+      userId: user.id,
+      email,
+    });
+
+    for (const { workspaceId } of userWorkspaces) {
+      void this.eventLogEmitterService
+        .createContext({ workspaceId, userId: user.id })
+        .insertWorkspaceEvent(USER_EMAIL_CHANGED_EVENT, {
+          previousEmail,
+          newEmail: email,
+        });
+    }
+
+    return updatedUser;
+  }
+
+  async updateUserEmail({
+    user,
+    workspace,
+    newEmail,
+    verifyEmailRedirectPath,
+  }: {
+    user: AuthContextUser;
+    workspace: WorkspaceEntity;
+    newEmail: string;
+    verifyEmailRedirectPath?: string;
+  }): Promise<void> {
+    const normalizedEmail = newEmail.trim().toLowerCase();
+
+    if (normalizedEmail === user.email) {
+      throw new UserInputError(
+        'New email must be different from current email',
+        {
+          subCode: UserExceptionCode.EMAIL_UNCHANGED,
+          userFriendlyMessage: msg`New email must be different from current email`,
+        },
+      );
+    }
+
+    const userWorkspaceCount =
+      await this.userWorkspaceService.countUserWorkspaces(user.id);
+
+    if (userWorkspaceCount > 1) {
+      throw new UserInputError(
+        'Email updates are available only for users with a single workspace',
+        {
+          subCode:
+            UserExceptionCode.EMAIL_UPDATE_RESTRICTED_TO_SINGLE_WORKSPACE,
+          userFriendlyMessage: msg`Email can only be updated when you belong to a single workspace.`,
+        },
+      );
+    }
+
+    const existingUser = await this.userRepository.findOne({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingUser && existingUser.id !== user.id) {
+      throw new UserInputError('Email already in use', {
+        subCode: UserExceptionCode.EMAIL_ALREADY_IN_USE,
+        userFriendlyMessage: msg`Email already in use`,
+      });
+    }
+
+    if (!this.twentyConfigService.get('IS_EMAIL_VERIFICATION_REQUIRED')) {
+      await this.updateEmailFromVerificationToken({
+        userId: user.id,
+        email: normalizedEmail,
+      });
+
+      return;
+    }
+
+    const workspaceDomainConfig =
+      this.workspaceDomainsService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
+        workspace,
+      );
+
+    await this.emailVerificationService.assertVerificationEmailCooldownElapsedOrThrow(
+      {
+        userId: user.id,
+      },
+    );
+
+    await this.emailVerificationService.throttleVerificationEmailSendingOrThrow(
+      {
+        key: user.id,
+        limit: VERIFICATION_EMAIL_SENDING_THROTTLE.emailUpdatesByUserLimit,
+      },
+    );
+
+    await this.emailVerificationService.throttleVerificationEmailSendingOrThrow(
+      {
+        key: normalizedEmail,
+        limit: VERIFICATION_EMAIL_SENDING_THROTTLE.byRecipientLimit,
+      },
+    );
+
+    await this.emailVerificationService.deleteExistingVerificationTokens({
+      userId: user.id,
+    });
+
+    await this.emailVerificationService.sendVerificationEmail({
+      userId: user.id,
+      email: normalizedEmail,
+      workspace: workspaceDomainConfig,
+      locale: user.locale || SOURCE_LOCALE,
+      verifyEmailRedirectPath,
+      verificationTrigger: EmailVerificationTrigger.EMAIL_UPDATE,
+    });
+  }
+
+  async enqueueWorkspaceMemberEmailUpdate(
+    data: UpdateWorkspaceMemberEmailJobData,
+  ) {
+    await this.workspaceQueueService.add<UpdateWorkspaceMemberEmailJobData>(
+      UpdateWorkspaceMemberEmailJob.name,
+      data,
+      {
+        retryLimit: 2,
+        isSystemJob: true,
+      },
+    );
   }
 }

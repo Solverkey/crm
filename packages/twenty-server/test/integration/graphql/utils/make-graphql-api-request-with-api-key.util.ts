@@ -1,4 +1,4 @@
-import { ASTNode, print } from 'graphql';
+import { type ASTNode, print } from 'graphql';
 import request from 'supertest';
 
 type GraphqlOperation = {
@@ -6,7 +6,7 @@ type GraphqlOperation = {
   variables?: Record<string, unknown>;
 };
 
-export const makeGraphqlAPIRequestWithApiKey = (
+export const makeGraphqlApiRequestWithApiKey = (
   graphqlOperation: GraphqlOperation,
 ) => {
   const client = request(`http://localhost:${APP_PORT}`);

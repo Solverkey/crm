@@ -1,4 +1,4 @@
-import { Event } from '@microsoft/microsoft-graph-types';
+import { type Event } from '@microsoft/microsoft-graph-types';
 
 import { formatMicrosoftCalendarEvents } from 'src/modules/calendar/calendar-event-import-manager/drivers/microsoft-calendar/utils/format-microsoft-calendar-event.util';
 import { CalendarEventParticipantResponseStatus } from 'src/modules/calendar/common/standard-objects/calendar-event-participant.workspace-entity';
@@ -53,6 +53,24 @@ describe('formatMicrosoftCalendarEvents', () => {
     },
   };
 
+  it('should lowercase attendee handles', () => {
+    const [formattedEvent] = formatMicrosoftCalendarEvents([
+      {
+        ...mockMicrosoftEvent,
+        attendees: [
+          {
+            emailAddress: {
+              address: 'John.Doe@Example.com',
+              name: 'John Doe',
+            },
+          },
+        ],
+      },
+    ]);
+
+    expect(formattedEvent.participants[0].handle).toBe('john.doe@example.com');
+  });
+
   it('should correctly format a normal Microsoft Calendar event', () => {
     const result = formatMicrosoftCalendarEvents([mockMicrosoftEvent]);
 
@@ -66,7 +84,7 @@ describe('formatMicrosoftCalendarEvents', () => {
     expect(formattedEvent.isFullDay).toBe(false);
     expect(formattedEvent.startsAt).toBe('2023-01-15T14:00:00Z');
     expect(formattedEvent.endsAt).toBe('2023-01-15T15:00:00Z');
-    expect(formattedEvent.externalId).toBe('event123');
+    expect(formattedEvent.id).toBe('event123');
     expect(formattedEvent.conferenceSolution).toBe('teamsForBusiness');
     expect(formattedEvent.conferenceLinkUrl).toBe(
       'https://teams.microsoft.com/l/meetup-join/abc123',
@@ -82,6 +100,27 @@ describe('formatMicrosoftCalendarEvents', () => {
     expect(formattedEvent.participants[1].responseStatus).toBe(
       CalendarEventParticipantResponseStatus.TENTATIVE,
     );
+  });
+
+  it('should list resource attendees as resources', () => {
+    const [formattedEvent] = formatMicrosoftCalendarEvents([
+      {
+        ...mockMicrosoftEvent,
+        attendees: [
+          {
+            emailAddress: { address: 'person@example.com' },
+            type: 'required',
+          },
+          {
+            emailAddress: { address: 'Room@example.com' },
+            type: 'resource',
+          },
+        ],
+      },
+    ]);
+
+    expect(formattedEvent.resourceHandles).toEqual(['room@example.com']);
+    expect(formattedEvent.participants).toHaveLength(2);
   });
 
   it('should sanitize a Microsoft Calendar event with improper exit char 0x00', () => {
@@ -100,7 +139,24 @@ describe('formatMicrosoftCalendarEvents', () => {
       mockMicrosoftEventWithImproperData2,
     ]);
 
-    expect(result[0].iCalUID).toBe('eventStrange@microsoft.com');
-    expect(result[1].iCalUID).toBe('>\u0015-;_�^�W&�p\u001f�');
+    expect(result[0].iCalUid).toBe('eventStrange@microsoft.com');
+    expect(result[1].iCalUid).toBe('>\u0015-;_�^�W&�p\u001f�');
   });
+
+  it.each([
+    [undefined, false],
+    ['normal', false],
+    ['personal', false],
+    ['private', true],
+    ['confidential', true],
+  ] as const)(
+    'should map sensitivity %s to isPrivate %s',
+    (sensitivity, isPrivate) => {
+      const [formattedEvent] = formatMicrosoftCalendarEvents([
+        { ...mockMicrosoftEvent, sensitivity },
+      ]);
+
+      expect(formattedEvent.isPrivate).toBe(isPrivate);
+    },
+  );
 });

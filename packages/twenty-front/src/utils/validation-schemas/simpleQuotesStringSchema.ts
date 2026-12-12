@@ -1,15 +1,12 @@
 import { z } from 'zod';
+import { t } from '@lingui/core/macro';
 
-export const simpleQuotesStringSchema: z.ZodType<
-  `'${string}'`,
-  z.ZodTypeDef,
-  string
-> = z
+export const simpleQuotesStringSchema = z
   .string()
   .refine(
     (value: string): value is `'${string}'` =>
       value.startsWith("'") && value.endsWith("'"),
     {
-      message: 'String should be wrapped in simple quotes',
+      error: () => t`String should be wrapped in simple quotes`,
     },
   );

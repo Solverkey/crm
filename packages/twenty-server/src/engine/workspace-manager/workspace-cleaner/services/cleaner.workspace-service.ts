@@ -1,33 +1,59 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { i18n } from '@lingui/core';
-import { t } from '@lingui/core/macro';
-import { render } from '@react-email/render';
+import { msg } from '@lingui/core/macro';
 import { differenceInDays } from 'date-fns';
 import {
   CleanSuspendedWorkspaceEmail,
   WarnSuspendedWorkspaceEmail,
+  renderEmail,
 } from 'twenty-emails';
-import { isDefined } from 'twenty-shared/utils';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 import { In, Repository } from 'typeorm';
 
-import { BillingSubscription } from 'src/engine/core-modules/billing/entities/billing-subscription.entity';
+import { BillingSubscriptionEntity } from 'src/engine/core-modules/billing/entities/billing-subscription.entity';
+import { SubscriptionStatus } from 'src/engine/core-modules/billing/enums/billing-subscription-status.enum';
+import {
+  KeyValuePairEntity,
+  KeyValuePairType,
+} from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { EmailService } from 'src/engine/core-modules/email/email.service';
+import { I18nService } from 'src/engine/core-modules/i18n/i18n.service';
+import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { UserService } from 'src/engine/core-modules/user/services/user.service';
 import { UserVarsService } from 'src/engine/core-modules/user/user-vars/services/user-vars.service';
 import { WorkspaceService } from 'src/engine/core-modules/workspace/services/workspace.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import { USER_WORKSPACE_DELETION_WARNING_SENT_KEY } from 'src/engine/workspace-manager/workspace-cleaner/constants/user-workspace-deletion-warning-sent-key.constant';
 import {
-  WorkspaceCleanerException,
-  WorkspaceCleanerExceptionCode,
-} from 'src/engine/workspace-manager/workspace-cleaner/exceptions/workspace-cleaner.exception';
+  DestroySoftDeletedWorkspaceJob,
+  type DestroySoftDeletedWorkspaceJobData,
+} from 'src/engine/workspace-manager/workspace-cleaner/jobs/destroy-soft-deleted-workspace.job';
+import { hasPassedDestroyGracePeriod } from 'src/engine/workspace-manager/workspace-cleaner/utils/has-passed-destroy-grace-period.util';
 import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
+
+export const CLEAN_SUSPENDED_WORKSPACES_OPERATIONS = [
+  'warn',
+  'destroy',
+  'soft-delete',
+] as const;
+export type CleanSuspendedWorkspacesOperation =
+  (typeof CLEAN_SUSPENDED_WORKSPACES_OPERATIONS)[number];
+
+export type CleanSuspendedWorkspacesOptions = {
+  workspaceIds: string[];
+  dryRun?: boolean;
+  ignoreDestroyGracePeriod?: boolean;
+  onlyOperation?: CleanSuspendedWorkspacesOperation;
+};
 
 @Injectable()
 export class CleanerWorkspaceService {
@@ -36,20 +62,22 @@ export class CleanerWorkspaceService {
   private readonly inactiveDaysBeforeDelete: number;
   private readonly inactiveDaysBeforeWarn: number;
   private readonly maxNumberOfWorkspacesDeletedPerExecution: number;
-
   constructor(
     private readonly workspaceService: WorkspaceService,
     private readonly twentyConfigService: TwentyConfigService,
     private readonly userVarsService: UserVarsService,
     private readonly userService: UserService,
     private readonly emailService: EmailService,
-    @InjectRepository(Workspace, 'core')
-    private readonly workspaceRepository: Repository<Workspace>,
-    @InjectRepository(BillingSubscription, 'core')
-    private readonly billingSubscriptionRepository: Repository<BillingSubscription>,
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    @InjectRepository(UserWorkspace, 'core')
-    private readonly userWorkspaceRepository: Repository<UserWorkspace>,
+    @InjectRepository(WorkspaceEntity)
+    private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    @InjectRepository(KeyValuePairEntity)
+    private readonly keyValuePairRepository: Repository<KeyValuePairEntity>,
+    @InjectWorkspaceScopedRepository(BillingSubscriptionEntity)
+    private readonly billingSubscriptionRepository: WorkspaceScopedRepository<BillingSubscriptionEntity>,
+    private readonly i18nService: I18nService,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
+    @InjectMessageQueue(MessageQueue.workspaceDestroyQueue)
+    private readonly workspaceDestroyQueueService: MessageQueueService,
   ) {
     this.inactiveDaysBeforeSoftDelete = this.twentyConfigService.get(
       'WORKSPACE_INACTIVE_DAYS_BEFORE_SOFT_DELETION',
@@ -66,52 +94,34 @@ export class CleanerWorkspaceService {
       );
   }
 
-  async computeWorkspaceBillingInactivity(
-    workspace: Workspace,
-  ): Promise<number> {
-    try {
-      const lastSubscription =
-        await this.billingSubscriptionRepository.findOneOrFail({
-          where: { workspaceId: workspace.id },
-          order: { updatedAt: 'DESC' },
-        });
-
-      const daysSinceBillingInactivity = differenceInDays(
-        new Date(),
-        lastSubscription.updatedAt,
-      );
-
-      return daysSinceBillingInactivity;
-    } catch {
-      throw new WorkspaceCleanerException(
-        `No billing subscription found for workspace ${workspace.id} ${workspace.displayName}`,
-        WorkspaceCleanerExceptionCode.BILLING_SUBSCRIPTION_NOT_FOUND,
-      );
+  async computeDaysSinceSuspended(
+    workspace: WorkspaceEntity,
+  ): Promise<number | null> {
+    if (isDefined(workspace.suspendedAt)) {
+      return differenceInDays(new Date(), workspace.suspendedAt);
     }
+
+    return null;
   }
 
-  async checkIfAtLeastOneWorkspaceMemberWarned(
-    workspaceMembers: WorkspaceMemberWorkspaceEntity[],
+  private async enqueueWorkspaceDestruction(
     workspaceId: string,
-  ) {
-    for (const workspaceMember of workspaceMembers) {
-      const workspaceMemberWarned = await this.userVarsService.get({
-        userId: workspaceMember.userId,
-        workspaceId: workspaceId,
-        key: USER_WORKSPACE_DELETION_WARNING_SENT_KEY,
-      });
-
-      if (workspaceMemberWarned) {
-        return true;
-      }
-    }
-
-    return false;
+  ): Promise<string | undefined> {
+    return this.workspaceDestroyQueueService.add<DestroySoftDeletedWorkspaceJobData>(
+      DestroySoftDeletedWorkspaceJob.name,
+      { workspaceId },
+      {
+        id: `destroy-soft-deleted-workspace-${workspaceId}`,
+        workspaceId,
+        isWorkspaceJob: true,
+      },
+    );
   }
 
   async sendWarningEmail(
     workspaceMember: WorkspaceMemberWorkspaceEntity,
     workspaceDisplayName: string | undefined,
+    billingSettingsUrl: string,
     daysSinceInactive: number,
   ) {
     const emailData = {
@@ -119,46 +129,39 @@ export class CleanerWorkspaceService {
       inactiveDaysBeforeDelete: this.inactiveDaysBeforeSoftDelete,
       userName: `${workspaceMember.name.firstName} ${workspaceMember.name.lastName}`,
       workspaceDisplayName: `${workspaceDisplayName}`,
+      link: billingSettingsUrl,
       locale: workspaceMember.locale,
     };
     const emailTemplate = WarnSuspendedWorkspaceEmail(emailData);
-    const html = await render(emailTemplate, { pretty: true });
-    const text = await render(emailTemplate, { plainText: true });
+    const html = await renderEmail(emailTemplate, { pretty: true });
+    const text = await renderEmail(emailTemplate, { plainText: true });
 
-    i18n.activate(workspaceMember.locale);
+    const workspaceDeletionMsg = msg`Your workspace is paused — reactivate to keep your data`;
+    const i18n = this.i18nService.getI18nInstance(workspaceMember.locale);
+    const subject = i18n._(workspaceDeletionMsg);
 
-    this.emailService.send({
+    if (!isDefined(workspaceMember.userEmail)) {
+      throw new Error('Workspace member email is missing');
+    }
+
+    await this.emailService.send({
       to: workspaceMember.userEmail,
       from: `${this.twentyConfigService.get(
         'EMAIL_FROM_NAME',
       )} <${this.twentyConfigService.get('EMAIL_FROM_ADDRESS')}>`,
-      subject: t`Action needed to prevent workspace deletion`,
+      subject,
       html,
       text,
     });
   }
 
   async warnWorkspaceMembers(
-    workspace: Workspace,
+    workspace: WorkspaceEntity,
     daysSinceInactive: number,
     dryRun: boolean,
   ) {
     const workspaceMembers =
       await this.userService.loadWorkspaceMembers(workspace);
-
-    const workspaceMembersWarned =
-      await this.checkIfAtLeastOneWorkspaceMemberWarned(
-        workspaceMembers,
-        workspace.id,
-      );
-
-    if (workspaceMembersWarned) {
-      this.logger.log(
-        `${dryRun ? 'DRY RUN - ' : ''}Workspace ${workspace.id} ${workspace.displayName} already warned`,
-      );
-
-      return;
-    }
 
     this.logger.log(
       `${dryRun ? 'DRY RUN - ' : ''}Sending ${workspace.id} ${
@@ -168,20 +171,28 @@ export class CleanerWorkspaceService {
         .join(', ')}']`,
     );
 
+    const billingSettingsUrl = this.workspaceDomainsService
+      .buildWorkspaceURL({
+        workspace,
+        pathname: getSettingsPath(SettingsPath.Billing),
+      })
+      .toString();
+
     if (!dryRun) {
       for (const workspaceMember of workspaceMembers) {
+        await this.sendWarningEmail(
+          workspaceMember,
+          workspace.displayName,
+          billingSettingsUrl,
+          daysSinceInactive,
+        );
+
         await this.userVarsService.set({
           userId: workspaceMember.userId,
           workspaceId: workspace.id,
           key: USER_WORKSPACE_DELETION_WARNING_SENT_KEY,
           value: true,
         });
-
-        await this.sendWarningEmail(
-          workspaceMember,
-          workspace.displayName,
-          daysSinceInactive,
-        );
       }
     }
   }
@@ -198,22 +209,29 @@ export class CleanerWorkspaceService {
       locale: workspaceMember.locale,
     };
     const emailTemplate = CleanSuspendedWorkspaceEmail(emailData);
-    const html = await render(emailTemplate, { pretty: true });
-    const text = await render(emailTemplate, { plainText: true });
+    const html = await renderEmail(emailTemplate, { pretty: true });
+    const text = await renderEmail(emailTemplate, { plainText: true });
 
-    this.emailService.send({
+    const i18n = this.i18nService.getI18nInstance(workspaceMember.locale);
+    const subject = i18n._(msg`Your workspace has been deleted`);
+
+    if (!isDefined(workspaceMember.userEmail)) {
+      throw new Error('Workspace member email is missing');
+    }
+
+    await this.emailService.send({
       to: workspaceMember.userEmail,
       from: `${this.twentyConfigService.get(
         'EMAIL_FROM_NAME',
       )} <${this.twentyConfigService.get('EMAIL_FROM_ADDRESS')}>`,
-      subject: 'Your workspace has been deleted',
+      subject,
       html,
       text,
     });
   }
 
   async informWorkspaceMembersAndSoftDeleteWorkspace(
-    workspace: Workspace,
+    workspace: WorkspaceEntity,
     daysSinceInactive: number,
     dryRun: boolean,
   ) {
@@ -274,30 +292,30 @@ export class CleanerWorkspaceService {
         activationStatus: In([
           WorkspaceActivationStatus.PENDING_CREATION,
           WorkspaceActivationStatus.ONGOING_CREATION,
+          WorkspaceActivationStatus.CREATED,
         ]),
       },
       withDeleted: true,
     });
 
     if (workspaces.length !== 0) {
-      if (!dryRun) {
-        for (const workspace of workspaces) {
-          const userWorkspaces = await this.userWorkspaceRepository.find({
-            where: {
-              workspaceId: workspace.id,
-            },
-            withDeleted: true,
-          });
+      for (const workspace of workspaces) {
+        if (!isDefined(workspace.deletedAt)) {
+          this.logger.log(
+            `${dryRun ? 'DRY RUN - ' : ''}Soft deleting onboarding workspace ${workspace.id}`,
+          );
 
-          for (const userWorkspace of userWorkspaces) {
-            await this.workspaceService.handleRemoveWorkspaceMember(
-              workspace.id,
-              userWorkspace.userId,
-              false,
-            );
+          if (!dryRun) {
+            await this.workspaceService.deleteWorkspace(workspace.id, true);
           }
+        } else {
+          this.logger.log(
+            `${dryRun ? 'DRY RUN - ' : ''}Enqueuing destruction of onboarding workspace ${workspace.id}`,
+          );
 
-          await this.workspaceRepository.delete(workspace.id);
+          if (!dryRun) {
+            await this.enqueueWorkspaceDestruction(workspace.id);
+          }
         }
       }
 
@@ -307,10 +325,12 @@ export class CleanerWorkspaceService {
     }
   }
 
-  async batchWarnOrCleanSuspendedWorkspaces(
-    workspaceIds: string[],
+  async batchWarnOrCleanSuspendedWorkspaces({
+    workspaceIds,
     dryRun = false,
-  ): Promise<void> {
+    ignoreDestroyGracePeriod = false,
+    onlyOperation,
+  }: CleanSuspendedWorkspacesOptions): Promise<void> {
     this.logger.log(
       `${dryRun ? 'DRY RUN - ' : ''}batchWarnOrCleanSuspendedWorkspaces running...`,
     );
@@ -323,54 +343,97 @@ export class CleanerWorkspaceService {
       withDeleted: true,
     });
 
-    let deletedWorkspacesCount = 0;
+    const warnedUserVars = await this.keyValuePairRepository.find({
+      select: ['workspaceId'],
+      where: {
+        workspaceId: In(workspaces.map((workspace) => workspace.id)),
+        type: KeyValuePairType.USER_VARIABLE,
+        key: USER_WORKSPACE_DELETION_WARNING_SENT_KEY,
+      },
+    });
+    const alreadyWarnedWorkspaceIds = new Set(
+      warnedUserVars.map((userVar) => userVar.workspaceId),
+    );
 
-    for (const workspace of workspaces) {
+    let enqueuedWorkspacesCount = 0;
+
+    for (const [index, workspace] of workspaces.entries()) {
+      this.logger.log(
+        `${dryRun ? 'DRY RUN - ' : ''}Processing workspace ${workspace.id} - ${index + 1}/${workspaces.length}`,
+      );
+
       try {
         const isSoftDeletedWorkspace = isDefined(workspace.deletedAt);
+        const isWithinDeletionLimit =
+          enqueuedWorkspacesCount <
+          this.maxNumberOfWorkspacesDeletedPerExecution;
 
-        if (isSoftDeletedWorkspace) {
-          const daysSinceSoftDeleted = workspace.deletedAt
-            ? differenceInDays(new Date(), workspace.deletedAt)
-            : 0;
+        if (
+          (!isDefined(onlyOperation) || onlyOperation === 'destroy') &&
+          isSoftDeletedWorkspace &&
+          isWithinDeletionLimit
+        ) {
+          const canDestroy =
+            ignoreDestroyGracePeriod ||
+            hasPassedDestroyGracePeriod({
+              workspace,
+              gracePeriodInDays:
+                this.inactiveDaysBeforeDelete -
+                this.inactiveDaysBeforeSoftDelete,
+            });
 
-          if (
-            daysSinceSoftDeleted >
-              this.inactiveDaysBeforeDelete -
-                this.inactiveDaysBeforeSoftDelete &&
-            deletedWorkspacesCount <
-              this.maxNumberOfWorkspacesDeletedPerExecution
-          ) {
+          if (canDestroy) {
             this.logger.log(
-              `${dryRun ? 'DRY RUN - ' : ''}Destroying workspace ${workspace.id} ${workspace.displayName}`,
+              `${dryRun ? 'DRY RUN - ' : ''}Enqueuing destruction of workspace ${workspace.id} ${workspace.displayName}`,
             );
-            if (!dryRun) {
-              await this.workspaceService.deleteWorkspace(workspace.id);
+
+            const isEnqueued =
+              dryRun ||
+              isDefined(await this.enqueueWorkspaceDestruction(workspace.id));
+
+            if (isEnqueued) {
+              enqueuedWorkspacesCount++;
+              this.logger.log(
+                `${dryRun ? 'DRY RUN - ' : ''}Enqueued ${enqueuedWorkspacesCount} workspaces on ${this.maxNumberOfWorkspacesDeletedPerExecution} limit during this execution`,
+              );
             }
-            deletedWorkspacesCount++;
           }
           continue;
         }
 
-        const workspaceInactivity =
-          await this.computeWorkspaceBillingInactivity(workspace);
+        if (isSoftDeletedWorkspace) {
+          continue;
+        }
 
-        if (workspaceInactivity > this.inactiveDaysBeforeSoftDelete) {
+        const inactiveDaysSinceSuspended =
+          await this.computeDaysSinceSuspended(workspace);
+
+        if (inactiveDaysSinceSuspended === null) {
+          continue;
+        }
+
+        if (
+          (!isDefined(onlyOperation) || onlyOperation === 'soft-delete') &&
+          inactiveDaysSinceSuspended > this.inactiveDaysBeforeSoftDelete
+        ) {
           await this.informWorkspaceMembersAndSoftDeleteWorkspace(
             workspace,
-            workspaceInactivity,
+            inactiveDaysSinceSuspended,
             dryRun,
           );
 
           continue;
         }
+
         if (
-          workspaceInactivity > this.inactiveDaysBeforeWarn &&
-          workspaceInactivity <= this.inactiveDaysBeforeSoftDelete
+          (!isDefined(onlyOperation) || onlyOperation === 'warn') &&
+          !alreadyWarnedWorkspaceIds.has(workspace.id) &&
+          inactiveDaysSinceSuspended > this.inactiveDaysBeforeWarn &&
+          inactiveDaysSinceSuspended <= this.inactiveDaysBeforeSoftDelete
         ) {
           await this.warnWorkspaceMembers(
             workspace,
-            workspaceInactivity,
+            inactiveDaysSinceSuspended,
             dryRun,
           );
         }
@@ -379,13 +442,67 @@ export class CleanerWorkspaceService {
           `Error while processing workspace ${workspace.id} ${workspace.displayName}: ${error}`,
         );
       }
-
-      await this.twentyORMGlobalManager.destroyDataSourceForWorkspace(
-        workspace.id,
-      );
     }
     this.logger.log(
       `${dryRun ? 'DRY RUN - ' : ''}batchWarnOrCleanSuspendedWorkspaces done!`,
     );
+  }
+
+  async destroyBillingDeactivatedAndSoftDeletedWorkspaces(
+    workspaceIds: string[],
+    dryRun = false,
+  ): Promise<void> {
+    this.logger.log(
+      `${dryRun ? 'DRY RUN - ' : ''}destroyBillingDeactivatedAndSoftDeletedWorkspaces running...`,
+    );
+
+    const workspaces = await this.workspaceRepository.find({
+      where: {
+        id: In(workspaceIds),
+      },
+      withDeleted: true,
+    });
+
+    for (const workspace of workspaces) {
+      if (!isDefined(workspace.deletedAt)) {
+        this.logger.warn(
+          `${dryRun ? 'DRY RUN - ' : ''}Workspace ${workspace.id} is not soft deleted, skipping`,
+        );
+
+        continue;
+      }
+
+      if (this.twentyConfigService.get('IS_BILLING_ENABLED')) {
+        const activeBillingSubscription =
+          await this.billingSubscriptionRepository.findOne(workspace.id, {
+            where: {
+              status: In([
+                SubscriptionStatus.Active,
+                SubscriptionStatus.Trialing,
+              ]),
+            },
+          });
+
+        if (isDefined(activeBillingSubscription)) {
+          this.logger.warn(
+            `${dryRun ? 'DRY RUN - ' : ''}Workspace ${workspace.id} has an active billing subscription, skipping`,
+          );
+
+          continue;
+        }
+      }
+
+      this.logger.log(
+        `${dryRun ? 'DRY RUN - ' : ''}Destroying workspace ${workspace.id}`,
+      );
+
+      if (!dryRun) {
+        await this.workspaceService.deleteWorkspace(workspace.id);
+      }
+
+      this.logger.log(
+        `${dryRun ? 'DRY RUN - ' : ''}Destroyed workspace ${workspace.id}`,
+      );
+    }
   }
 }

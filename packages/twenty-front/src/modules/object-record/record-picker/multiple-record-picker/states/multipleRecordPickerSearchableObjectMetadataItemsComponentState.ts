@@ -1,9 +1,9 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { MultipleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/multiple-record-picker/states/contexts/MultipleRecordPickerComponentInstanceContext';
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { createAtomComponentState } from '@/ui/utilities/state/jotai/utils/createAtomComponentState';
 
 export const multipleRecordPickerSearchableObjectMetadataItemsComponentState =
-  createComponentStateV2<ObjectMetadataItem[]>({
+  createAtomComponentState<EnrichedObjectMetadataItem[]>({
     key: 'multipleRecordPickerSearchableObjectMetadataItemsComponentState',
     defaultValue: [],
     componentInstanceContext: MultipleRecordPickerComponentInstanceContext,

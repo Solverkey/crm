@@ -1,55 +1,86 @@
-import { useRecoilValue } from 'recoil';
+import {
+  type StandardObjectNameSingular,
+  type RecordGqlOperationOrderBy,
+} from 'twenty-shared/types';
 
 import { findActivityTargetsOperationSignatureFactory } from '@/activities/graphql/operation-signatures/factories/findActivityTargetsOperationSignatureFactory';
-import { ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
-import { NoteTarget } from '@/activities/types/NoteTarget';
-import { TaskTarget } from '@/activities/types/TaskTarget';
+import { useObjectMorphJunctionConfigOrThrow } from '@/object-record/record-field/ui/hooks/useObjectMorphJunctionConfigOrThrow';
+import { type ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
+import { type ActivityTarget } from '@/activities/types/ActivityTarget';
 import { getActivityTargetsFilter } from '@/activities/utils/getActivityTargetsFilter';
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { useFindManyRecords } from '@/object-record/hooks/useFindManyRecords';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
 export const useActivityTargetsForTargetableObjects = ({
   objectNameSingular,
   targetableObjects,
   skip,
   onCompleted,
+  activityTargetsOrderByVariables,
+  limit,
 }: {
-  objectNameSingular: CoreObjectNameSingular;
+  objectNameSingular:
+    | StandardObjectNameSingular.Note
+    | StandardObjectNameSingular.Task;
   targetableObjects: Pick<
     ActivityTargetableObject,
     'id' | 'targetObjectNameSingular'
   >[];
   skip?: boolean;
-  onCompleted?: (activityTargets: (TaskTarget | NoteTarget)[]) => void;
+  onCompleted?: (
+    activityTargets: ActivityTarget[],
+    activityRelationFieldName: string,
+  ) => void;
+  activityTargetsOrderByVariables: RecordGqlOperationOrderBy;
+  limit: number;
 }) => {
-  const activityTargetsFilter = getActivityTargetsFilter({
-    targetableObjects: targetableObjects,
-  });
-
-  const objectMetadataItems = useRecoilValue(objectMetadataItemsState);
-
+  const objectMetadataItems = useAtomStateValue<EnrichedObjectMetadataItem[]>(
+    objectMetadataItemsSelector,
+  );
   const FIND_ACTIVITY_TARGETS_OPERATION_SIGNATURE =
     findActivityTargetsOperationSignatureFactory({
       objectNameSingular,
       objectMetadataItems,
     });
 
-  // TODO: We want to optimistically remove from this request
-  //   If we are on a show page and we remove the current show page object corresponding activity target
-  //   See also if we need to update useTimelineActivities
-  const { records: activityTargets, loading: loadingActivityTargets } =
-    useFindManyRecords<TaskTarget | NoteTarget>({
-      skip,
-      objectNameSingular:
-        FIND_ACTIVITY_TARGETS_OPERATION_SIGNATURE.objectNameSingular,
-      filter: activityTargetsFilter,
-      recordGqlFields: FIND_ACTIVITY_TARGETS_OPERATION_SIGNATURE.fields,
-      onCompleted,
-    });
+  const morphJunctionConfig = useObjectMorphJunctionConfigOrThrow({
+    objectNameSingular,
+  });
+
+  const { junctionObjectMetadata, sourceField } = morphJunctionConfig;
+
+  const activityTargetsFilter = getActivityTargetsFilter({
+    targetableObjects,
+    activityTargetObjectMetadata: junctionObjectMetadata,
+    objectMetadataItems,
+  });
+
+  // TODO: optimistically remove the current show page's activity target here (and in useTimelineActivities).
+  const {
+    records: activityTargets,
+    loading: loadingActivityTargets,
+    totalCount: totalCountActivityTargets,
+    fetchMoreRecords: fetchMoreActivityTargets,
+    hasNextPage,
+  } = useFindManyRecords<ActivityTarget>({
+    skip,
+    objectNameSingular:
+      FIND_ACTIVITY_TARGETS_OPERATION_SIGNATURE.objectNameSingular,
+    filter: activityTargetsFilter,
+    recordGqlFields: FIND_ACTIVITY_TARGETS_OPERATION_SIGNATURE.fields,
+    onCompleted: (records) => onCompleted?.(records, sourceField.name),
+    orderBy: activityTargetsOrderByVariables,
+    limit,
+  });
 
   return {
     activityTargets,
     loadingActivityTargets,
+    totalCountActivityTargets: totalCountActivityTargets ?? 0,
+    fetchMoreActivityTargets,
+    hasNextPage,
+    activityRelationFieldName: sourceField.name,
   };
 };

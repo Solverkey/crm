@@ -1,27 +1,27 @@
 /* @license Enterprise */
 
-import { ExecutionContext, Injectable } from '@nestjs/common';
+import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
-import { Request } from 'express';
+import { type Request } from 'express';
 
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
 import { SamlAuthStrategy } from 'src/engine/core-modules/auth/strategies/saml.auth.strategy';
-import { SSOService } from 'src/engine/core-modules/sso/services/sso.service';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { GuardRedirectService } from 'src/engine/core-modules/guard-redirect/services/guard-redirect.service';
-import { SSOConfiguration } from 'src/engine/core-modules/sso/types/SSOConfigurations.type';
-import { WorkspaceSSOIdentityProvider } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
-import { DomainManagerService } from 'src/engine/core-modules/domain-manager/services/domain-manager.service';
+import { SsoService } from 'src/engine/core-modules/sso/services/sso.service';
+import { type SsoConfiguration } from 'src/engine/core-modules/sso/types/sso-configurations.type';
+import { type WorkspaceSsoIdentityProviderEntity } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
 
 @Injectable()
-export class SAMLAuthGuard extends AuthGuard('saml') {
+export class SamlAuthGuard extends AuthGuard('saml') {
   constructor(
-    private readonly sSOService: SSOService,
+    private readonly ssoService: SsoService,
     private readonly guardRedirectService: GuardRedirectService,
-    private readonly domainManagerService: DomainManagerService,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
   ) {
     super();
   }
@@ -30,11 +30,11 @@ export class SAMLAuthGuard extends AuthGuard('saml') {
     const request = context.switchToHttp().getRequest<Request>();
 
     let identityProvider:
-      | (SSOConfiguration & WorkspaceSSOIdentityProvider)
+      | (SsoConfiguration & WorkspaceSsoIdentityProviderEntity)
       | null = null;
 
     try {
-      identityProvider = await this.sSOService.findSSOIdentityProviderById(
+      identityProvider = await this.ssoService.findSsoIdentityProviderById(
         request.params.identityProviderId,
       );
 
@@ -44,14 +44,14 @@ export class SAMLAuthGuard extends AuthGuard('saml') {
           AuthExceptionCode.INVALID_DATA,
         );
       }
-      new SamlAuthStrategy(this.sSOService);
+      new SamlAuthStrategy(this.ssoService);
 
       return (await super.canActivate(context)) as boolean;
     } catch (err) {
       this.guardRedirectService.dispatchErrorFromGuard(
         context,
         err,
-        this.domainManagerService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
+        this.workspaceDomainsService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
           identityProvider?.workspace,
         ),
       );

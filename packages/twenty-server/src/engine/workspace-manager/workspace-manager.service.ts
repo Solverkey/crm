@@ -1,61 +1,52 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { MEMBER_ROLE_UNIVERSAL_IDENTIFIER } from 'twenty-shared/constants';
 import { Repository } from 'typeorm';
 
-import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { DataSourceEntity } from 'src/engine/metadata-modules/data-source/data-source.entity';
-import { DataSourceService } from 'src/engine/metadata-modules/data-source/data-source.service';
-import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
-import { ObjectMetadataService } from 'src/engine/metadata-modules/object-metadata/object-metadata.service';
+import { ApplicationService } from 'src/engine/core-modules/application/application.service';
+import { FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { AgentChatChannelMetadataService } from 'src/engine/metadata-modules/agent-chat-channel/services/agent-chat-channel-metadata.service';
 import { RoleEntity } from 'src/engine/metadata-modules/role/role.entity';
-import { RoleService } from 'src/engine/metadata-modules/role/role.service';
-import { UserWorkspaceRoleEntity } from 'src/engine/metadata-modules/role/user-workspace-role.entity';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { WorkspaceMigrationService } from 'src/engine/metadata-modules/workspace-migration/workspace-migration.service';
-import { WorkspaceDataSourceService } from 'src/engine/workspace-datasource/workspace-datasource.service';
-import { standardObjectsPrefillData } from 'src/engine/workspace-manager/standard-objects-prefill-data/standard-objects-prefill-data';
-import { WorkspaceSyncMetadataService } from 'src/engine/workspace-manager/workspace-sync-metadata/workspace-sync-metadata.service';
+import { WorkspaceActivationRoleService } from 'src/engine/metadata-modules/role/services/workspace-activation-role.service';
+import { RoleAssignmentWriteService } from 'src/engine/permissions/role-assignment/role-assignment-write.service';
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+import { WorkspaceSchemaService } from 'src/engine/workspace-datasource/workspace-schema.service';
+import { TwentyStandardApplicationService } from 'src/engine/workspace-manager/twenty-standard-application/services/twenty-standard-application.service';
 
 @Injectable()
 export class WorkspaceManagerService {
   private readonly logger = new Logger(WorkspaceManagerService.name);
 
   constructor(
-    private readonly workspaceDataSourceService: WorkspaceDataSourceService,
-    private readonly workspaceMigrationService: WorkspaceMigrationService,
-    private readonly objectMetadataService: ObjectMetadataService,
-    private readonly dataSourceService: DataSourceService,
-    private readonly workspaceSyncMetadataService: WorkspaceSyncMetadataService,
-    @InjectRepository(FieldMetadataEntity, 'core')
-    private readonly fieldMetadataRepository: Repository<FieldMetadataEntity>,
-    @InjectRepository(UserWorkspace, 'core')
-    private readonly userWorkspaceRepository: Repository<UserWorkspace>,
-    private readonly roleService: RoleService,
-    private readonly userRoleService: UserRoleService,
-    private readonly featureFlagService: FeatureFlagService,
-    @InjectRepository(Workspace, 'core')
-    private readonly workspaceRepository: Repository<Workspace>,
-    @InjectRepository(UserWorkspaceRoleEntity, 'core')
-    private readonly userWorkspaceRoleRepository: Repository<UserWorkspaceRoleEntity>,
-    @InjectRepository(RoleEntity, 'core')
-    private readonly roleRepository: Repository<RoleEntity>,
+    private readonly workspaceSchemaService: WorkspaceSchemaService,
+    @InjectRepository(UserWorkspaceEntity)
+    private readonly userWorkspaceRepository: Repository<UserWorkspaceEntity>,
+    private readonly workspaceActivationRoleService: WorkspaceActivationRoleService,
+    private readonly roleAssignmentWriteService: RoleAssignmentWriteService,
+    private readonly twentyStandardApplicationService: TwentyStandardApplicationService,
+    @InjectRepository(WorkspaceEntity)
+    private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    @InjectWorkspaceScopedRepository(RoleEntity)
+    private readonly roleRepository: WorkspaceScopedRepository<RoleEntity>,
+    private readonly applicationService: ApplicationService,
+    private readonly agentChatChannelMetadataService: AgentChatChannelMetadataService,
   ) {}
 
   public async init({
-    workspaceId,
+    workspace,
     userId,
   }: {
-    workspaceId: string;
+    workspace: WorkspaceEntity;
     userId: string;
   }): Promise<void> {
+    const workspaceId = workspace.id;
     const schemaCreationStart = performance.now();
     const schemaName =
-      await this.workspaceDataSourceService.createWorkspaceDBSchema(
-        workspaceId,
-      );
+      await this.workspaceSchemaService.createWorkspaceDBSchema(workspaceId);
 
     const schemaCreationEnd = performance.now();
 
@@ -64,20 +55,25 @@ export class WorkspaceManagerService {
     );
 
     const dataSourceMetadataCreationStart = performance.now();
-    const dataSourceMetadata =
-      await this.dataSourceService.createDataSourceMetadata(
-        workspaceId,
-        schemaName,
-      );
 
-    const featureFlags =
-      await this.featureFlagService.getWorkspaceFeatureFlagsMap(workspaceId);
-
-    await this.workspaceSyncMetadataService.synchronize({
-      workspaceId,
-      dataSourceId: dataSourceMetadata.id,
-      featureFlags,
+    await this.workspaceRepository.update(workspaceId, {
+      databaseSchema: schemaName,
     });
+
+    await this.applicationService.createTwentyStandardApplication({
+      workspaceId,
+    });
+
+    await this.twentyStandardApplicationService.synchronizeTwentyStandardApplicationOrThrow(
+      {
+        workspaceId,
+        shouldDeferActions: true,
+      },
+    );
+
+    await this.agentChatChannelMetadataService.ensureChannelViewsExist(
+      workspaceId,
+    );
 
     const dataSourceMetadataCreationEnd = performance.now();
 
@@ -85,110 +81,62 @@ export class WorkspaceManagerService {
       `Metadata creation took ${dataSourceMetadataCreationEnd - dataSourceMetadataCreationStart}ms`,
     );
 
-    const permissionsEnabledStart = performance.now();
+    const { workspaceCustomFlatApplication } =
+      await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
+        {
+          workspaceId,
+        },
+      );
 
-    await this.initPermissions({ workspaceId, userId });
-
-    const permissionsEnabledEnd = performance.now();
-
-    this.logger.log(
-      `Permissions enabled took ${permissionsEnabledEnd - permissionsEnabledStart}ms`,
+    await this.workspaceActivationRoleService.findOrCreateCustomApplicationGrantedRoleOrThrow(
+      {
+        workspaceId,
+        workspaceCustomFlatApplication,
+      },
     );
 
-    const prefillStandardObjectsStart = performance.now();
-
-    await this.prefillWorkspaceWithStandardObjectsRecords(
-      dataSourceMetadata,
+    await this.setupDefaultRoles({
       workspaceId,
-    );
-
-    const prefillStandardObjectsEnd = performance.now();
-
-    this.logger.log(
-      `Prefill standard objects took ${prefillStandardObjectsEnd - prefillStandardObjectsStart}ms`,
-    );
+      userId,
+      workspaceCustomFlatApplication,
+    });
   }
 
-  private async prefillWorkspaceWithStandardObjectsRecords(
-    dataSourceMetadata: DataSourceEntity,
-    workspaceId: string,
-  ) {
-    const mainDataSource =
-      await this.workspaceDataSourceService.connectToMainDataSource();
-
-    if (!mainDataSource) {
-      throw new Error('Could not connect to main data source');
-    }
-
-    const createdObjectMetadata =
-      await this.objectMetadataService.findManyWithinWorkspace(workspaceId);
-
-    await standardObjectsPrefillData(
-      mainDataSource,
-      dataSourceMetadata.schema,
-      createdObjectMetadata,
-    );
-  }
-
-  public async delete(workspaceId: string): Promise<void> {
-    //TODO: delete all logs when #611 closed
-    this.logger.log(`Deleting workspace ${workspaceId} ...`);
-
-    await this.fieldMetadataRepository.delete({
-      workspaceId,
-    });
-    this.logger.log(`workspace ${workspaceId} field metadata deleted`);
-
-    await this.userWorkspaceRoleRepository.delete({
-      workspaceId,
-    });
-    this.logger.log(`workspace ${workspaceId} user workspace role deleted`);
-
-    await this.roleRepository.delete({
-      workspaceId,
-    });
-    this.logger.log(`workspace ${workspaceId} role deleted`);
-
-    await this.objectMetadataService.deleteObjectsMetadata(workspaceId);
-    this.logger.log(`workspace ${workspaceId} object metadata deleted`);
-
-    await this.workspaceMigrationService.deleteAllWithinWorkspace(workspaceId);
-    this.logger.log(`workspace ${workspaceId} migration deleted`);
-
-    await this.dataSourceService.delete(workspaceId);
-    this.logger.log(`workspace ${workspaceId} data source deleted`);
-    // Delete schema
-    await this.workspaceDataSourceService.deleteWorkspaceDBSchema(workspaceId);
-    this.logger.log(`workspace ${workspaceId} schema deleted`);
-  }
-
-  private async initPermissions({
-    workspaceId,
+  private async setupDefaultRoles({
     userId,
+    workspaceId,
+    workspaceCustomFlatApplication,
   }: {
     workspaceId: string;
     userId: string;
-  }) {
-    const adminRole = await this.roleService.createAdminRole({
-      workspaceId,
-    });
+    workspaceCustomFlatApplication: FlatApplication;
+  }): Promise<void> {
+    const adminRoleId =
+      await this.workspaceActivationRoleService.findOrCreateAdminRoleOrThrow({
+        workspaceId,
+        workspaceCustomFlatApplication,
+      });
 
     const userWorkspace = await this.userWorkspaceRepository.findOneOrFail({
-      where: {
+      where: { workspaceId, userId },
+    });
+
+    await this.roleAssignmentWriteService.assignRoleToUserWorkspaces({
+      workspaceId,
+      userWorkspaceIds: [userWorkspace.id],
+      roleId: adminRoleId,
+    });
+
+    const existingMemberRole = await this.roleRepository.findOne(workspaceId, {
+      where: { universalIdentifier: MEMBER_ROLE_UNIVERSAL_IDENTIFIER },
+    });
+
+    const memberRole =
+      existingMemberRole ??
+      (await this.workspaceActivationRoleService.createMemberRoleOrThrow({
         workspaceId,
-        userId,
-      },
-    });
-
-    await this.userRoleService.assignRoleToUserWorkspace({
-      workspaceId,
-      userWorkspaceId: userWorkspace.id,
-      roleId: adminRole.id,
-    });
-
-    const memberRole = await this.roleService.createMemberRole({
-      workspaceId,
-    });
+        workspaceCustomFlatApplication,
+      }));
 
     await this.workspaceRepository.update(workspaceId, {
       defaultRoleId: memberRole.id,

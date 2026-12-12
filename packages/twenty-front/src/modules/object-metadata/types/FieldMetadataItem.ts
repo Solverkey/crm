@@ -1,25 +1,44 @@
-import { FieldMetadataItemRelation } from '@/object-metadata/types/FieldMetadataItemRelation';
-import { FieldDateMetadataSettings } from '@/object-record/record-field/types/FieldMetadata';
+import { type FieldMetadataItemRelation } from '@/object-metadata/types/FieldMetadataItemRelation';
+import {
+  type FieldDateMetadataSettings,
+  type FieldRelationMetadataSettings,
+} from '@/object-record/record-field/ui/types/FieldMetadata';
 
-import { ThemeColor } from 'twenty-ui/theme';
-import { Field } from '~/generated-metadata/graphql';
+import {
+  type FieldMetadataMultiItemSettings,
+  type PartialFieldMetadataItemOption,
+} from 'twenty-shared/types';
+import { type ThemeColor } from 'twenty-ui/theme';
+import { type Field } from '~/generated-metadata/graphql';
 
-export type FieldMetadataItemOption = {
+export type FieldMetadataItemOption = PartialFieldMetadataItemOption & {
   color: ThemeColor;
-  id: string;
-  label: string;
-  position: number;
-  value: string;
 };
 
 export type FieldMetadataItem = Omit<
   Field,
-  '__typename' | 'defaultValue' | 'options' | 'relation'
+  | '__typename'
+  | 'applicationId'
+  | 'defaultValue'
+  | 'objectMetadataId'
+  | 'options'
+  | 'relation'
+  | 'morphRelations'
+  // Deprecated GraphQL field kept server-side for one release; no longer queried
+  | 'isUIReadOnly'
 > & {
   __typename?: string;
+  applicationId?: string;
+  objectMetadataId?: string;
   defaultValue?: any;
   options?: FieldMetadataItemOption[] | null;
   relation?: FieldMetadataItemRelation | null;
-  settings?: FieldDateMetadataSettings;
+  morphRelations?: FieldMetadataItemRelation[] | null;
+  settings?:
+    | FieldDateMetadataSettings
+    | FieldMetadataMultiItemSettings
+    | FieldRelationMetadataSettings
+    | null;
   isLabelSyncedWithName?: boolean | null;
+  morphId?: string | null;
 };

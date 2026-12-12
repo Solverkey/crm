@@ -1,21 +1,43 @@
-import { getOperationName } from '@apollo/client/utilities';
-import { Meta, StoryObj } from '@storybook/react';
-import { fireEvent, within } from '@storybook/test';
+import { getOperationName } from '~/utils/getOperationName';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { HttpResponse, graphql } from 'msw';
+import { useEffect } from 'react';
+import { fireEvent, within } from 'storybook/test';
 
+import { captchaTokenState } from '@/captcha/states/captchaTokenState';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 import { GET_CURRENT_USER } from '@/users/graphql/queries/getCurrentUser';
 import {
   PageDecorator,
-  PageDecoratorArgs,
+  type PageDecoratorArgs,
 } from '~/testing/decorators/PageDecorator';
 import { graphqlMocks } from '~/testing/graphqlMocks';
 
-import { AppPath } from '@/types/AppPath';
-import { SignInUp } from '../SignInUp';
+import { AppPath } from 'twenty-shared/types';
+import { SignInUp } from '~/pages/auth/SignInUp';
+
+const CaptchaTokenSetterEffect = () => {
+  const setCaptchaToken = useSetAtomState(captchaTokenState);
+
+  useEffect(() => {
+    setCaptchaToken({ token: 'MOCKED_CAPTCHA_TOKEN', issuedAt: Date.now() });
+  }, [setCaptchaToken]);
+
+  return null;
+};
+
+const SignInUpWithCaptcha = () => {
+  return (
+    <>
+      <CaptchaTokenSetterEffect />
+      <SignInUp />
+    </>
+  );
+};
 
 const meta: Meta<PageDecoratorArgs> = {
   title: 'Pages/Auth/SignInUp',
-  component: SignInUp,
+  component: SignInUpWithCaptcha,
   decorators: [PageDecorator],
   args: { routePath: AppPath.SignInUp },
   parameters: {
@@ -47,11 +69,11 @@ const meta: Meta<PageDecoratorArgs> = {
 
 export default meta;
 
-export type Story = StoryObj<typeof SignInUp>;
+export type Story = StoryObj<typeof SignInUpWithCaptcha>;
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const continueWithEmailButton = await canvas.findByText(
       'Continue with Email',
       {},

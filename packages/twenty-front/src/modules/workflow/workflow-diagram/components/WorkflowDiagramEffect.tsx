@@ -1,117 +1,279 @@
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { getSnapshotValue } from '@/ui/utilities/state/utils/getSnapshotValue';
-import { useStepsOutputSchema } from '@/workflow/hooks/useStepsOutputSchema';
+import { TRIGGER_STEP_ID } from 'twenty-shared/workflow';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilyState } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyState';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { useWorkflowWithCurrentVersion } from '@/workflow/hooks/useWorkflowWithCurrentVersion';
 import { flowComponentState } from '@/workflow/states/flowComponentState';
+import { shouldWorkflowRefetchRequestFamilyState } from '@/workflow/states/shouldWorkflowRefetchRequestFamilyState';
 import { workflowLastCreatedStepIdComponentState } from '@/workflow/states/workflowLastCreatedStepIdComponentState';
+import { workflowFailedFlowKeysComponentState } from '@/workflow/states/workflowFailedFlowKeysComponentState';
+import { workflowFlowSaveDraftVersionIdComponentState } from '@/workflow/states/workflowFlowSaveDraftVersionIdComponentState';
+import { workflowFlowSaveInProgressComponentState } from '@/workflow/states/workflowFlowSaveInProgressComponentState';
+import { workflowPendingFlowKeysComponentState } from '@/workflow/states/workflowPendingFlowKeysComponentState';
+import { useSavePendingWorkflowFlow } from '@/workflow/hooks/useSavePendingWorkflowFlow';
+import { buildFlowWithLocalEdits } from '@/workflow/utils/buildFlowWithLocalEdits';
+import { workflowVisualizerWorkflowIdComponentState } from '@/workflow/states/workflowVisualizerWorkflowIdComponentState';
 import {
-  WorkflowVersion,
-  WorkflowWithCurrentVersion,
+  type WorkflowAction,
+  type WorkflowTrigger,
 } from '@/workflow/types/Workflow';
 import { workflowDiagramComponentState } from '@/workflow/workflow-diagram/states/workflowDiagramComponentState';
+import { useWorkflowVersionContent } from '@/workflow/workflow-version/hooks/useWorkflowVersionContent';
+import { useStepsOutputSchema } from '@/workflow/workflow-variables/hooks/useStepsOutputSchema';
 
-import { addCreateStepNodes } from '@/workflow/workflow-diagram/utils/addCreateStepNodes';
-import { getWorkflowVersionDiagram } from '@/workflow/workflow-diagram/utils/getWorkflowVersionDiagram';
+import { generateWorkflowDiagram } from '@/workflow/workflow-diagram/utils/generateWorkflowDiagram';
 import { mergeWorkflowDiagrams } from '@/workflow/workflow-diagram/utils/mergeWorkflowDiagrams';
-import { useEffect } from 'react';
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
+import { useCallback, useEffect, useState } from 'react';
+import { logError } from '~/utils/logError';
 import { isDefined } from 'twenty-shared/utils';
-import { addEdgeOptions } from '@/workflow/workflow-diagram/utils/addEdgeOptions';
 
-export const WorkflowDiagramEffect = ({
-  workflowWithCurrentVersion,
-}: {
-  workflowWithCurrentVersion: WorkflowWithCurrentVersion | undefined;
-}) => {
-  const workflowDiagramState = useRecoilComponentCallbackStateV2(
+export const WorkflowDiagramEffect = () => {
+  const workflowVisualizerWorkflowId = useAtomComponentStateValue(
+    workflowVisualizerWorkflowIdComponentState,
+  );
+
+  const workflowWithCurrentVersion = useWorkflowWithCurrentVersion(
+    workflowVisualizerWorkflowId,
+  );
+
+  const workflowDiagram = useAtomComponentStateCallbackState(
     workflowDiagramComponentState,
   );
-  const setWorkflowDiagram = useSetRecoilComponentStateV2(
-    workflowDiagramComponentState,
-  );
-  const setFlow = useSetRecoilComponentStateV2(flowComponentState);
-  const { populateStepsOutputSchema } = useStepsOutputSchema();
+  const setFlow = useSetAtomComponentState(flowComponentState);
+  const flow = useAtomComponentStateValue(flowComponentState);
+  const { populateStepsOutputSchema, deleteStepsOutputSchema } =
+    useStepsOutputSchema();
 
-  const workflowLastCreatedStepIdState = useRecoilComponentCallbackStateV2(
+  const workflowLastCreatedStepId = useAtomComponentStateCallbackState(
     workflowLastCreatedStepIdComponentState,
   );
 
-  const computeAndMergeNewWorkflowDiagram = useRecoilCallback(
-    ({ snapshot, set }) => {
-      return (currentVersion: WorkflowVersion) => {
-        const previousWorkflowDiagram = getSnapshotValue(
-          snapshot,
-          workflowDiagramState,
-        );
-
-        const nextWorkflowDiagram = addCreateStepNodes(
-          addEdgeOptions(getWorkflowVersionDiagram(currentVersion)),
-        );
-
-        let mergedWorkflowDiagram = nextWorkflowDiagram;
-
-        if (isDefined(previousWorkflowDiagram)) {
-          mergedWorkflowDiagram = mergeWorkflowDiagrams(
-            previousWorkflowDiagram,
-            nextWorkflowDiagram,
-          );
-        }
-
-        const lastCreatedStepId = getSnapshotValue(
-          snapshot,
-          workflowLastCreatedStepIdState,
-        );
-
-        if (isDefined(lastCreatedStepId)) {
-          mergedWorkflowDiagram.nodes = mergedWorkflowDiagram.nodes.map(
-            (node) => {
-              return {
-                ...node,
-                selected: node.id === lastCreatedStepId,
-              };
-            },
-          );
-
-          set(workflowLastCreatedStepIdState, undefined);
-        }
-
-        set(workflowDiagramState, mergedWorkflowDiagram);
-      };
-    },
-    [workflowLastCreatedStepIdState, workflowDiagramState],
-  );
-
+  const store = useStore();
   const currentVersion = workflowWithCurrentVersion?.currentVersion;
 
-  useEffect(() => {
-    if (!isDefined(currentVersion)) {
-      setFlow(undefined);
-      setWorkflowDiagram(undefined);
+  const { content, refetchContent, contentUpdatedAt } =
+    useWorkflowVersionContent(currentVersion?.id);
 
+  const [shouldWorkflowRefetchRequest, setShouldWorkflowRefetchRequest] =
+    useAtomFamilyState(
+      shouldWorkflowRefetchRequestFamilyState,
+      workflowVisualizerWorkflowId ?? '',
+    );
+
+  const [shouldSeedFlowFromServer, setShouldSeedFlowFromServer] =
+    useState(false);
+  const [lastCurrentVersionId, setLastCurrentVersionId] = useState<string>();
+  const [seededVersionUpdatedAt, setSeededVersionUpdatedAt] =
+    useState<string>();
+
+  const pendingFlowKeys = useAtomComponentStateCallbackState(
+    workflowPendingFlowKeysComponentState,
+  );
+  const flowSaveInProgress = useAtomComponentStateCallbackState(
+    workflowFlowSaveInProgressComponentState,
+  );
+  const failedFlowKeys = useAtomComponentStateCallbackState(
+    workflowFailedFlowKeysComponentState,
+  );
+  const saveDraftVersionId = useAtomComponentStateCallbackState(
+    workflowFlowSaveDraftVersionIdComponentState,
+  );
+  const { savePendingWorkflowFlow } = useSavePendingWorkflowFlow();
+  const [previousDiagramUpdatedAt, setPreviousDiagramUpdatedAt] =
+    useState<string>();
+  const [previousDiagramVersionId, setPreviousDiagramVersionId] =
+    useState<string>();
+
+  const computeAndMergeNewWorkflowDiagram = useCallback(
+    (
+      flowToRender: {
+        trigger: WorkflowTrigger | null;
+        steps: WorkflowAction[] | null;
+      },
+      preservePositions: boolean,
+    ) => {
+      const previousWorkflowDiagram = store.get(workflowDiagram);
+
+      const nextWorkflowDiagram = generateWorkflowDiagram({
+        trigger: flowToRender.trigger ?? undefined,
+        steps: flowToRender.steps ?? [],
+        workflowContext: 'workflow',
+      });
+
+      let mergedWorkflowDiagram = nextWorkflowDiagram;
+
+      if (isDefined(previousWorkflowDiagram)) {
+        mergedWorkflowDiagram = mergeWorkflowDiagrams(
+          previousWorkflowDiagram,
+          nextWorkflowDiagram,
+          { preservePositions },
+        );
+      }
+
+      const lastCreatedStepId = store.get(workflowLastCreatedStepId);
+
+      if (isDefined(lastCreatedStepId)) {
+        mergedWorkflowDiagram.nodes = mergedWorkflowDiagram.nodes.map(
+          (node) => {
+            return {
+              ...node,
+              selected: node.id === lastCreatedStepId,
+            };
+          },
+        );
+
+        store.set(workflowLastCreatedStepId, undefined);
+      }
+
+      store.set(workflowDiagram, mergedWorkflowDiagram);
+    },
+    [workflowDiagram, workflowLastCreatedStepId, store],
+  );
+
+  useEffect(() => {
+    if (!shouldWorkflowRefetchRequest || !isDefined(currentVersion?.id)) {
       return;
     }
 
-    setFlow({
-      workflowVersionId: currentVersion.id,
-      trigger: currentVersion.trigger,
-      steps: currentVersion.steps,
-    });
+    setShouldWorkflowRefetchRequest(false);
 
-    computeAndMergeNewWorkflowDiagram(currentVersion);
+    void savePendingWorkflowFlow()
+      .then(() => refetchContent())
+      .then(() => {
+        setShouldSeedFlowFromServer(true);
+      })
+      .catch(logError);
   }, [
-    computeAndMergeNewWorkflowDiagram,
-    setFlow,
-    setWorkflowDiagram,
-    currentVersion,
+    currentVersion?.id,
+    shouldWorkflowRefetchRequest,
+    setShouldWorkflowRefetchRequest,
+    refetchContent,
+    savePendingWorkflowFlow,
   ]);
 
   useEffect(() => {
-    if (!isDefined(currentVersion)) {
+    if (!isDefined(currentVersion) || !isDefined(content)) {
       return;
     }
 
-    populateStepsOutputSchema(currentVersion);
-  }, [currentVersion, populateStepsOutputSchema]);
+    if (content.workflowVersionId !== currentVersion.id) {
+      return;
+    }
+
+    const isDraftVersion = currentVersion.status === 'DRAFT';
+
+    if (
+      !isDraftVersion &&
+      store.get(saveDraftVersionId) === currentVersion.id
+    ) {
+      store.set(saveDraftVersionId, undefined);
+    }
+
+    const hasCurrentVersionChanged = lastCurrentVersionId !== currentVersion.id;
+
+    if (!hasCurrentVersionChanged && !shouldSeedFlowFromServer) {
+      return;
+    }
+
+    setLastCurrentVersionId(currentVersion.id);
+    setShouldSeedFlowFromServer(false);
+
+    if (
+      isDefined(lastCurrentVersionId) &&
+      flow?.workflowVersionId === currentVersion.id &&
+      !shouldSeedFlowFromServer
+    ) {
+      return;
+    }
+
+    if (isDefined(contentUpdatedAt)) {
+      deleteStepsOutputSchema({
+        workflowVersionId: currentVersion.id,
+        stepIds: [
+          TRIGGER_STEP_ID,
+          ...(content.steps ?? []).map((step: WorkflowAction) => step.id),
+        ],
+      });
+    }
+    setSeededVersionUpdatedAt(contentUpdatedAt);
+
+    if (!isDraftVersion) {
+      store.set(pendingFlowKeys, []);
+      store.set(failedFlowKeys, []);
+    }
+
+    const flowSaveInProgressKeys = isDraftVersion
+      ? (store.get(flowSaveInProgress)?.flowKeys ?? [])
+      : [];
+
+    const localFlowKeys = [
+      ...store.get(pendingFlowKeys),
+      ...store.get(failedFlowKeys),
+      ...flowSaveInProgressKeys,
+    ];
+
+    setFlow((localFlow) =>
+      buildFlowWithLocalEdits({
+        serverFlow: {
+          workflowVersionId: currentVersion.id,
+          trigger: content.trigger,
+          steps: content.steps,
+        },
+        localFlow,
+        localFlowKeys,
+      }),
+    );
+  }, [
+    content,
+    currentVersion,
+    flow?.workflowVersionId,
+    lastCurrentVersionId,
+    shouldSeedFlowFromServer,
+    contentUpdatedAt,
+    setFlow,
+    deleteStepsOutputSchema,
+    store,
+    saveDraftVersionId,
+    pendingFlowKeys,
+    failedFlowKeys,
+    flowSaveInProgress,
+  ]);
+
+  useEffect(() => {
+    if (!isDefined(flow)) {
+      return;
+    }
+
+    const isSameVersion = previousDiagramVersionId === flow.workflowVersionId;
+    const isTransitionToDraft = currentVersion?.status === 'DRAFT';
+    const shouldPreservePositions =
+      (isSameVersion || isTransitionToDraft) &&
+      previousDiagramUpdatedAt === seededVersionUpdatedAt;
+
+    setPreviousDiagramVersionId(flow.workflowVersionId);
+    setPreviousDiagramUpdatedAt(seededVersionUpdatedAt);
+
+    computeAndMergeNewWorkflowDiagram(flow, shouldPreservePositions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computeAndMergeNewWorkflowDiagram, flow, seededVersionUpdatedAt]);
+
+  useEffect(() => {
+    if (!isDefined(currentVersion) || !isDefined(flow)) {
+      return;
+    }
+
+    if (flow.workflowVersionId !== currentVersion.id) {
+      return;
+    }
+
+    populateStepsOutputSchema({
+      ...currentVersion,
+      trigger: flow.trigger,
+      steps: flow.steps,
+    });
+  }, [currentVersion, flow, populateStepsOutputSchema]);
 
   return null;
 };

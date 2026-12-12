@@ -1,39 +1,29 @@
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
-import { useRecordTableRowContextOrThrow } from '@/object-record/record-table/contexts/RecordTableRowContext';
-import { RecordTableCellFieldContextWrapper } from '@/object-record/record-table/record-table-cell/components/RecordTableCellFieldContextWrapper';
-import { ColumnDefinition } from '@/object-record/record-table/types/ColumnDefinition';
-import { TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
 import { useMemo } from 'react';
+
+import { type RecordField } from '@/object-record/record-field/types/RecordField';
+import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
+import { RecordTableCellFieldContextWrapper } from '@/object-record/record-table/record-table-cell/components/RecordTableCellFieldContextWrapper';
 
 export const RecordTableCellWrapper = ({
   children,
-  column,
-  columnIndex,
+  recordField,
+  recordFieldIndex,
 }: {
-  column: ColumnDefinition<FieldMetadata>;
-  columnIndex: number;
+  recordField: RecordField;
+  recordFieldIndex: number;
   children: React.ReactNode;
 }) => {
-  const { rowIndex } = useRecordTableRowContextOrThrow();
-
-  const currentTableCellPosition: TableCellPosition = useMemo(
-    () => ({
-      column: columnIndex,
-      row: rowIndex,
-    }),
-    [columnIndex, rowIndex],
+  const recordTableCellContextValue = useMemo(
+    () => ({ recordField, columnIndex: recordFieldIndex }),
+    [recordField, recordFieldIndex],
   );
 
   return (
     <RecordTableCellContext.Provider
-      value={{
-        columnDefinition: column,
-        cellPosition: currentTableCellPosition,
-      }}
-      key={column.fieldMetadataId}
+      value={recordTableCellContextValue}
+      key={recordField.id}
     >
-      <RecordTableCellFieldContextWrapper>
+      <RecordTableCellFieldContextWrapper recordField={recordField}>
         {children}
       </RecordTableCellFieldContextWrapper>
     </RecordTableCellContext.Provider>

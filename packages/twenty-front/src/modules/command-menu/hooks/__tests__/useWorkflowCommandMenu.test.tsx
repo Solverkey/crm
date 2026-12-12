@@ -1,53 +1,51 @@
 import { renderHook } from '@testing-library/react';
-import { useRecoilValue } from 'recoil';
 
-import { COMMAND_MENU_COMPONENT_INSTANCE_ID } from '@/command-menu/constants/CommandMenuComponentInstanceId';
-import { viewableRecordIdComponentState } from '@/command-menu/pages/record-page/states/viewableRecordIdComponentState';
-import { viewableRecordNameSingularComponentState } from '@/command-menu/pages/record-page/states/viewableRecordNameSingularComponentState';
-import { commandMenuWorkflowIdComponentState } from '@/command-menu/pages/workflow/states/commandMenuWorkflowIdComponentState';
-import { commandMenuWorkflowVersionIdComponentState } from '@/command-menu/pages/workflow/states/commandMenuWorkflowVersionIdComponentState';
-import { commandMenuNavigationMorphItemByPageState } from '@/command-menu/states/commandMenuNavigationMorphItemsState';
-import { commandMenuPageState } from '@/command-menu/states/commandMenuPageState';
-import { CommandMenuPages } from '@/command-menu/types/CommandMenuPages';
+import { SIDE_PANEL_COMPONENT_INSTANCE_ID } from '@/side-panel/constants/SidePanelComponentInstanceId';
+import { useSidePanelWorkflowNavigation } from '@/side-panel/pages/workflow/hooks/useSidePanelWorkflowNavigation';
+import { sidePanelWorkflowIdComponentState } from '@/side-panel/pages/workflow/states/sidePanelWorkflowIdComponentState';
+import { sidePanelWorkflowVersionIdComponentState } from '@/side-panel/pages/workflow/states/sidePanelWorkflowVersionIdComponentState';
 import { contextStoreCurrentObjectMetadataItemIdComponentState } from '@/context-store/states/contextStoreCurrentObjectMetadataItemIdComponentState';
 import { contextStoreCurrentViewTypeComponentState } from '@/context-store/states/contextStoreCurrentViewTypeComponentState';
 import { contextStoreNumberOfSelectedRecordsComponentState } from '@/context-store/states/contextStoreNumberOfSelectedRecordsComponentState';
 import { contextStoreTargetedRecordsRuleComponentState } from '@/context-store/states/contextStoreTargetedRecordsRuleComponentState';
 import { ContextStoreViewType } from '@/context-store/types/ContextStoreViewType';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { t } from '@lingui/core/macro';
 import { act } from 'react';
-import { IconBolt, IconSettingsAutomation, useIcons } from 'twenty-ui/display';
-import { getJestMetadataAndApolloMocksAndActionMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndActionMenuWrapper';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
-import { useWorkflowCommandMenu } from '../useWorkflowCommandMenu';
+import { SidePanelPages } from 'twenty-shared/types';
+import { IconBolt, IconSettingsAutomation } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { getJestMetadataAndApolloMocksAndCommandMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndCommandMenuWrapper';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
 
 jest.mock('uuid', () => ({
+  ...jest.requireActual('uuid'),
   v4: jest.fn().mockReturnValue('mocked-uuid'),
 }));
 
 const mockNavigateCommandMenu = jest.fn();
-jest.mock('@/command-menu/hooks/useNavigateCommandMenu', () => ({
-  useNavigateCommandMenu: () => ({
-    navigateCommandMenu: mockNavigateCommandMenu,
+jest.mock('@/side-panel/hooks/useNavigateSidePanel', () => ({
+  useNavigateSidePanel: () => ({
+    navigateSidePanel: mockNavigateCommandMenu,
   }),
 }));
 
-const workflowMockObjectMetadataItem = generatedMockObjectMetadataItems.find(
-  (item) => item.nameSingular === 'workflow',
-)!;
+const workflowRunMockObjectMetadataItem =
+  getTestEnrichedObjectMetadataItemsMock().find(
+    (item) => item.nameSingular === 'workflowRun',
+  )!;
 
 jest.mock('@/object-metadata/hooks/useObjectMetadataItem', () => ({
   useObjectMetadataItem: jest.fn(() => ({
-    objectMetadataItem: workflowMockObjectMetadataItem,
+    objectMetadataItem: workflowRunMockObjectMetadataItem,
   })),
 }));
 
-const wrapper = getJestMetadataAndApolloMocksAndActionMenuWrapper({
+const wrapper = getJestMetadataAndApolloMocksAndCommandMenuWrapper({
   apolloMocks: [],
-  componentInstanceId: COMMAND_MENU_COMPONENT_INSTANCE_ID,
+  componentInstanceId: SIDE_PANEL_COMPONENT_INSTANCE_ID,
   contextStoreCurrentObjectMetadataNameSingular:
-    workflowMockObjectMetadataItem.nameSingular,
+    workflowRunMockObjectMetadataItem.nameSingular,
   contextStoreCurrentViewId: 'my-view-id',
   contextStoreTargetedRecordsRule: {
     mode: 'selection',
@@ -61,65 +59,52 @@ const renderHooks = () => {
   const { result } = renderHook(
     () => {
       const {
-        openWorkflowTriggerTypeInCommandMenu,
-        openStepSelectInCommandMenu,
-        openWorkflowEditStepInCommandMenu,
-        openWorkflowViewStepInCommandMenu,
-      } = useWorkflowCommandMenu();
-      const commandMenuPage = useRecoilValue(commandMenuPageState);
-      const commandMenuNavigationMorphItemByPage = useRecoilValue(
-        commandMenuNavigationMorphItemByPageState,
-      );
+        openWorkflowTriggerTypeInSidePanel,
+        openWorkflowCreateStepInSidePanel,
+        openWorkflowEditStepInSidePanel,
+        openWorkflowEditStepTypeInSidePanel,
+        openWorkflowViewStepInSidePanel,
+      } = useSidePanelWorkflowNavigation();
 
-      const viewableRecordId = useRecoilComponentValueV2(
-        viewableRecordIdComponentState,
-        'mocked-uuid',
-      );
-      const viewableRecordNameSingular = useRecoilComponentValueV2(
-        viewableRecordNameSingularComponentState,
-        'mocked-uuid',
-      );
-      const currentObjectMetadataItemId = useRecoilComponentValueV2(
-        contextStoreCurrentObjectMetadataItemIdComponentState,
-        'mocked-uuid',
-      );
-      const targetedRecordsRule = useRecoilComponentValueV2(
+      const contextStoreCurrentObjectMetadataItemId =
+        useAtomComponentStateValue(
+          contextStoreCurrentObjectMetadataItemIdComponentState,
+          'mocked-uuid',
+        );
+      const contextStoreTargetedRecordsRule = useAtomComponentStateValue(
         contextStoreTargetedRecordsRuleComponentState,
         'mocked-uuid',
       );
-      const numberOfSelectedRecords = useRecoilComponentValueV2(
+      const contextStoreNumberOfSelectedRecords = useAtomComponentStateValue(
         contextStoreNumberOfSelectedRecordsComponentState,
         'mocked-uuid',
       );
-      const currentViewType = useRecoilComponentValueV2(
+      const contextStoreCurrentViewType = useAtomComponentStateValue(
         contextStoreCurrentViewTypeComponentState,
         'mocked-uuid',
       );
-      const workflowId = useRecoilComponentValueV2(
-        commandMenuWorkflowIdComponentState,
+      const sidePanelWorkflowId = useAtomComponentStateValue(
+        sidePanelWorkflowIdComponentState,
         'mocked-uuid',
       );
-      const workflowVersionId = useRecoilComponentValueV2(
-        commandMenuWorkflowVersionIdComponentState,
+      const sidePanelWorkflowVersionId = useAtomComponentStateValue(
+        sidePanelWorkflowVersionIdComponentState,
         'mocked-uuid',
       );
       const { getIcon } = useIcons();
 
       return {
-        openWorkflowTriggerTypeInCommandMenu,
-        openStepSelectInCommandMenu,
-        openWorkflowEditStepInCommandMenu,
-        openWorkflowViewStepInCommandMenu,
-        workflowId,
-        workflowVersionId,
-        viewableRecordId,
-        commandMenuPage,
-        commandMenuNavigationMorphItemByPage,
-        viewableRecordNameSingular,
-        currentObjectMetadataItemId,
-        targetedRecordsRule,
-        numberOfSelectedRecords,
-        currentViewType,
+        openWorkflowTriggerTypeInSidePanel,
+        openWorkflowCreateStepInSidePanel,
+        openWorkflowEditStepInSidePanel,
+        openWorkflowEditStepTypeInSidePanel,
+        openWorkflowViewStepInSidePanel,
+        sidePanelWorkflowId,
+        sidePanelWorkflowVersionId,
+        contextStoreCurrentObjectMetadataItemId,
+        contextStoreTargetedRecordsRule,
+        contextStoreNumberOfSelectedRecords,
+        contextStoreCurrentViewType,
         getIcon,
       };
     },
@@ -130,7 +115,7 @@ const renderHooks = () => {
   return { result };
 };
 
-describe('useWorkflowCommandMenu', () => {
+describe('useSidePanelWorkflowNavigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -139,31 +124,48 @@ describe('useWorkflowCommandMenu', () => {
     const { result } = renderHooks();
 
     act(() => {
-      result.current.openWorkflowTriggerTypeInCommandMenu('test-workflow-id');
+      result.current.openWorkflowTriggerTypeInSidePanel('test-workflow-id');
     });
 
-    expect(result.current.workflowId).toBe('test-workflow-id');
+    expect(result.current.sidePanelWorkflowId).toBe('test-workflow-id');
 
     expect(mockNavigateCommandMenu).toHaveBeenCalledWith({
-      page: CommandMenuPages.WorkflowStepSelectTriggerType,
+      page: SidePanelPages.WorkflowTriggerSelectType,
       pageTitle: t`Trigger Type`,
       pageIcon: IconBolt,
       pageId: 'mocked-uuid',
     });
   });
 
-  it('should navigate to the workflow step select action page', () => {
+  it('should navigate to the workflow step create action page', () => {
     const { result } = renderHooks();
 
     act(() => {
-      result.current.openStepSelectInCommandMenu('test-workflow-id');
+      result.current.openWorkflowCreateStepInSidePanel('test-workflow-id');
     });
 
-    expect(result.current.workflowId).toBe('test-workflow-id');
+    expect(result.current.sidePanelWorkflowId).toBe('test-workflow-id');
 
     expect(mockNavigateCommandMenu).toHaveBeenCalledWith({
-      page: CommandMenuPages.WorkflowStepSelectAction,
+      page: SidePanelPages.WorkflowStepCreate,
       pageTitle: t`Select Action`,
+      pageIcon: IconSettingsAutomation,
+      pageId: 'mocked-uuid',
+    });
+  });
+
+  it('should navigate to the workflow step edit type page', () => {
+    const { result } = renderHooks();
+
+    act(() => {
+      result.current.openWorkflowEditStepTypeInSidePanel('test-workflow-id');
+    });
+
+    expect(result.current.sidePanelWorkflowId).toBe('test-workflow-id');
+
+    expect(mockNavigateCommandMenu).toHaveBeenCalledWith({
+      page: SidePanelPages.WorkflowStepEditType,
+      pageTitle: t`Select action`,
       pageIcon: IconSettingsAutomation,
       pageId: 'mocked-uuid',
     });
@@ -173,17 +175,17 @@ describe('useWorkflowCommandMenu', () => {
     const { result } = renderHooks();
 
     act(() => {
-      result.current.openWorkflowEditStepInCommandMenu(
-        'test-workflow-id',
-        'Edit Step',
-        IconSettingsAutomation,
-      );
+      result.current.openWorkflowEditStepInSidePanel({
+        workflowId: 'test-workflow-id',
+        title: 'Edit Step',
+        icon: IconSettingsAutomation,
+      });
     });
 
-    expect(result.current.workflowId).toBe('test-workflow-id');
+    expect(result.current.sidePanelWorkflowId).toBe('test-workflow-id');
 
     expect(mockNavigateCommandMenu).toHaveBeenCalledWith({
-      page: CommandMenuPages.WorkflowStepEdit,
+      page: SidePanelPages.WorkflowStepEdit,
       pageTitle: 'Edit Step',
       pageIcon: IconSettingsAutomation,
       pageId: 'mocked-uuid',
@@ -194,7 +196,7 @@ describe('useWorkflowCommandMenu', () => {
     const { result } = renderHooks();
 
     act(() => {
-      result.current.openWorkflowViewStepInCommandMenu({
+      result.current.openWorkflowViewStepInSidePanel({
         workflowId: 'test-workflow-id',
         workflowVersionId: 'test-workflow-version-id',
         icon: IconSettingsAutomation,
@@ -202,11 +204,13 @@ describe('useWorkflowCommandMenu', () => {
       });
     });
 
-    expect(result.current.workflowId).toBe('test-workflow-id');
-    expect(result.current.workflowVersionId).toBe('test-workflow-version-id');
+    expect(result.current.sidePanelWorkflowId).toBe('test-workflow-id');
+    expect(result.current.sidePanelWorkflowVersionId).toBe(
+      'test-workflow-version-id',
+    );
 
     expect(mockNavigateCommandMenu).toHaveBeenCalledWith({
-      page: CommandMenuPages.WorkflowStepView,
+      page: SidePanelPages.WorkflowStepView,
       pageTitle: 'View Step',
       pageIcon: IconSettingsAutomation,
       pageId: 'mocked-uuid',

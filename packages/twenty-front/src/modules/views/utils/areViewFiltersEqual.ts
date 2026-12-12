@@ -1,4 +1,4 @@
-import { ViewFilter } from '@/views/types/ViewFilter';
+import { type ViewFilter } from '@/views/types/ViewFilter';
 import { compareStrictlyExceptForNullAndUndefined } from '~/utils/compareStrictlyExceptForNullAndUndefined';
 
 export const areViewFiltersEqual = (
@@ -10,9 +10,9 @@ export const areViewFiltersEqual = (
     'viewFilterGroupId',
     'positionInViewFilterGroup',
     'value',
-    'displayValue',
     'operand',
     'subFieldName',
+    'relationTargetFieldMetadataId',
   ];
 
   return propertiesToCompare.every((property) =>

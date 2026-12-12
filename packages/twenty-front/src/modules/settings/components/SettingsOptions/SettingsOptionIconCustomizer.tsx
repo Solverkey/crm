@@ -1,6 +1,6 @@
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { IconComponent } from 'twenty-ui/display';
+import { styled } from '@linaria/react';
+import { type IconComponent } from 'twenty-ui/icon';
+import { useTheme } from 'twenty-ui/theme';
 
 type SettingsOptionIconCustomizerProps = {
   Icon: IconComponent;
@@ -9,8 +9,8 @@ type SettingsOptionIconCustomizerProps = {
 };
 
 const StyledIconCustomizer = styled.div<{ zoom: number; rotate: number }>`
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   justify-content: center;
   transform: scale(${({ zoom }) => zoom}) rotate(${({ rotate }) => rotate}deg);
 `;
@@ -21,6 +21,7 @@ export const SettingsOptionIconCustomizer = ({
   rotate = -4,
 }: SettingsOptionIconCustomizerProps) => {
   const theme = useTheme();
+
   return (
     <StyledIconCustomizer zoom={zoom} rotate={rotate}>
       <Icon

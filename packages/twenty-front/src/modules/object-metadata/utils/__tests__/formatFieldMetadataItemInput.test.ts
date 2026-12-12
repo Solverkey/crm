@@ -1,7 +1,7 @@
-import { FieldMetadataItemOption } from '@/object-metadata/types/FieldMetadataItem';
+import { type FieldMetadataItemOption } from '@/object-metadata/types/FieldMetadataItem';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
 
-import { formatFieldMetadataItemInput } from '../formatFieldMetadataItemInput';
+import { formatFieldMetadataItemInput } from '@/object-metadata/utils/formatFieldMetadataItemInput';
 
 describe('formatFieldMetadataItemInput', () => {
   it('should format the field metadata item input correctly', () => {
@@ -45,6 +45,49 @@ describe('formatFieldMetadataItemInput', () => {
     const result = formatFieldMetadataItemInput(input);
 
     expect(result).toEqual(expected);
+  });
+
+  it('should send a formula next to the settings', () => {
+    expect(
+      formatFieldMetadataItemInput({
+        settings: { decimals: 2 },
+        formula: ' price * quantity ',
+      }),
+    ).toMatchObject({
+      settings: { decimals: 2 },
+      formula: { expression: 'price * quantity' },
+    });
+  });
+
+  it('should send the currency code expression of a currency formula', () => {
+    expect(
+      formatFieldMetadataItemInput({
+        formula: 'amount.amountMicros * 2',
+        formulaCurrencyCode: ' amount.currencyCode ',
+      }).formula,
+    ).toEqual({
+      expression: 'amount.amountMicros * 2',
+      currencyCodeExpression: 'amount.currencyCode',
+    });
+  });
+
+  it('should send the chosen evaluation with the formula', () => {
+    expect(
+      formatFieldMetadataItemInput({
+        formula: 'price * 2',
+        formulaEvaluation: 'STORED',
+      }).formula,
+    ).toEqual({ expression: 'price * 2', evaluation: 'STORED' });
+  });
+
+  it('should remove the formula when it is emptied', () => {
+    expect(formatFieldMetadataItemInput({ formula: ' ' }).formula).toBeNull();
+  });
+
+  it('should leave the formula out when the form has none', () => {
+    expect(
+      formatFieldMetadataItemInput({ settings: { decimals: 2 } }).formula,
+    ).toBeUndefined();
   });
 
   it('should handle input without options', () => {

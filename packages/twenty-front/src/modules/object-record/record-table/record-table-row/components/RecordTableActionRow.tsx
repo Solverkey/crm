@@ -1,77 +1,136 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
+import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidth';
+import { RECORD_TABLE_COLUMN_DRAG_AND_DROP_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnDragAndDropWidth';
+import { RECORD_TABLE_COLUMN_MIN_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnMinWidth';
+import { useRecordTableFirstColumnWidthOverride } from '@/object-record/record-table/hooks/useRecordTableFirstColumnWidthOverride';
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
-import { RecordTableTd } from '@/object-record/record-table/record-table-cell/components/RecordTableTd';
-import { RecordTableDraggableTr } from '@/object-record/record-table/record-table-row/components/RecordTableDraggableTr';
-import { useTheme } from '@emotion/react';
-import { IconComponent } from 'twenty-ui/display';
+import { RecordTableDragAndDropPlaceholderCell } from '@/object-record/record-table/record-table-cell/components/RecordTableDragAndDropPlaceholderCell';
+import { RecordTableAddButtonPlaceholderCell } from '@/object-record/record-table/record-table-row/components/RecordTableAddButtonPlaceholderCell';
+import { RecordTableGroupSectionLastDynamicFillingCell } from '@/object-record/record-table/record-table-row/components/RecordTableGroupSectionLastDynamicFillingCell';
+import {
+  filterOutByProperty,
+  findByProperty,
+  sumByProperty,
+} from 'twenty-shared/utils';
+import { type IconComponent } from 'twenty-ui/icon';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
-const StyledRecordTableDraggableTr = styled(RecordTableDraggableTr)`
-  cursor: pointer;
-  transition: background-color ${({ theme }) => theme.animation.duration.fast}
-    ease-in-out;
-
-  &:hover {
-    background-color: ${({ theme }) => theme.background.transparent.light};
-  }
+const StyledFieldPlaceholderCell = styled.div<{ widthOfFields: number }>`
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
+  min-width: ${({ widthOfFields }) => widthOfFields}px;
+  width: ${({ widthOfFields }) => widthOfFields}px;
 `;
 
-const StyledIconContainer = styled(RecordTableTd)`
+const StyledRecordTableDraggableTr = styled.div`
+  align-items: center;
+
+  background: ${themeCssVariables.background.primary};
+  border: none;
+
+  cursor: pointer;
+  display: flex;
+  flex-direction: row;
+
+  @media (hover: hover) {
+    &:hover {
+      div:not(:first-of-type) {
+        background-color: ${themeCssVariables.background.secondary};
+      }
+    }
+  }
+
+  div:not(:first-of-type) {
+    border-bottom: 1px solid ${themeCssVariables.border.color.light};
+  }
+
+  width: 100%;
+`;
+
+const StyledIconContainer = styled.div`
   align-items: center;
   background-color: transparent;
   border-right: none;
-  color: ${({ theme }) => theme.font.color.secondary};
+  color: ${themeCssVariables.font.color.secondary};
   display: flex;
-  height: 32px;
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
+  inset-inline-start: ${RECORD_TABLE_COLUMN_DRAG_AND_DROP_WIDTH}px;
   justify-content: center;
+
+  position: sticky;
+  width: ${RECORD_TABLE_COLUMN_CHECKBOX_WIDTH}px;
 `;
 
-const StyledRecordTableTdTextContainer = styled(RecordTableTd)`
-  background-color: transparent;
+const StyledActionTextContainer = styled.div<{ width: number }>`
+  align-items: center;
+
   border-right: none;
-  height: 32px;
+  display: flex;
+
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
+  inset-inline-start: ${`${RECORD_TABLE_COLUMN_DRAG_AND_DROP_WIDTH + RECORD_TABLE_COLUMN_CHECKBOX_WIDTH}px`};
+  justify-content: start;
+
+  position: sticky;
+  width: ${({ width }) => width}px;
 `;
 
 const StyledText = styled.span`
-  color: ${({ theme }) => theme.font.color.tertiary};
-  margin-left: ${({ theme }) => theme.spacing(2)};
-  font-size: ${({ theme }) => theme.font.size.md};
-  text-align: center;
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.md};
+  margin-left: ${themeCssVariables.spacing[2]};
+  position: absolute;
+  text-align: left;
   vertical-align: middle;
-`;
 
-const StyledEmptyTd = styled.td`
-  border-bottom: 1px solid ${({ theme }) => theme.border.color.light};
+  white-space: nowrap;
 `;
 
 type RecordTableActionRowProps = {
-  draggableId: string;
-  draggableIndex: number;
   LeftIcon: IconComponent;
   text: string;
-  onClick?: (event?: React.MouseEvent<HTMLTableRowElement>) => void;
+  onClick?: (event?: React.MouseEvent<HTMLDivElement>) => void;
 };
 
 export const RecordTableActionRow = ({
-  draggableId,
-  draggableIndex,
   LeftIcon,
   text,
   onClick,
 }: RecordTableActionRowProps) => {
   const theme = useTheme();
 
-  const { visibleTableColumns } = useRecordTableContextOrThrow();
+  const { visibleRecordFields } = useRecordTableContextOrThrow();
+  const { labelIdentifierFieldMetadataItem } = useRecordIndexContextOrThrow();
+
+  const visibleRecordFieldsWithoutLabelIdentifier = visibleRecordFields.filter(
+    filterOutByProperty(
+      'fieldMetadataItemId',
+      labelIdentifierFieldMetadataItem?.id,
+    ),
+  );
+
+  const firstColumnWidthOverride = useRecordTableFirstColumnWidthOverride();
+
+  const labelIdentifierRecordField = visibleRecordFields.find(
+    findByProperty('fieldMetadataItemId', labelIdentifierFieldMetadataItem?.id),
+  );
+
+  const firstColumnWidth =
+    firstColumnWidthOverride ??
+    labelIdentifierRecordField?.size ??
+    RECORD_TABLE_COLUMN_MIN_WIDTH;
+
+  const sumOfWidthOfVisibleRecordFieldsAfterLabelIdentifierField =
+    visibleRecordFieldsWithoutLabelIdentifier.reduce(sumByProperty('size'), 0);
+
+  const sumOfBorderWidthForFields =
+    visibleRecordFieldsWithoutLabelIdentifier.length;
 
   return (
-    <StyledRecordTableDraggableTr
-      recordId={draggableId}
-      draggableIndex={draggableIndex}
-      focusIndex={draggableIndex}
-      onClick={onClick}
-      isDragDisabled
-    >
-      <td aria-hidden />
+    <StyledRecordTableDraggableTr onClick={onClick}>
+      <RecordTableDragAndDropPlaceholderCell />
       <StyledIconContainer>
         <LeftIcon
           stroke={theme.icon.stroke.sm}
@@ -79,12 +138,17 @@ export const RecordTableActionRow = ({
           color={theme.font.color.tertiary}
         />
       </StyledIconContainer>
-      <StyledRecordTableTdTextContainer className="disable-shadow">
+      <StyledActionTextContainer width={firstColumnWidth}>
         <StyledText>{text}</StyledText>
-      </StyledRecordTableTdTextContainer>
-      <StyledEmptyTd colSpan={visibleTableColumns.length - 1} />
-      <StyledEmptyTd />
-      <StyledEmptyTd />
+      </StyledActionTextContainer>
+      <StyledFieldPlaceholderCell
+        widthOfFields={
+          sumOfWidthOfVisibleRecordFieldsAfterLabelIdentifierField +
+          sumOfBorderWidthForFields
+        }
+      />
+      <RecordTableAddButtonPlaceholderCell />
+      <RecordTableGroupSectionLastDynamicFillingCell />
     </StyledRecordTableDraggableTr>
   );
 };

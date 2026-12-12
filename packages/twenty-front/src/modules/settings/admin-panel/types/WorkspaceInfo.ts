@@ -1,16 +1,6 @@
-import { FeatureFlag } from '@/settings/admin-panel/types/FeatureFlag';
+import { type WorkspaceLookupAdminPanelQuery } from '~/generated-admin/graphql';
 
-export type WorkspaceInfo = {
-  id: string;
-  name: string;
-  logo?: string | null;
-  totalUsers: number;
-  users: {
-    id: string;
-    email: string;
-    firstName?: string | null;
-    lastName?: string | null;
-  }[];
-  featureFlags: FeatureFlag[];
-  allowImpersonation: boolean;
-};
+export type WorkspaceInfo = Omit<
+  WorkspaceLookupAdminPanelQuery['workspaceLookupAdminPanel']['workspaces'][number],
+  'users'
+>;

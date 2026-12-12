@@ -1,14 +1,18 @@
-import { createState } from 'twenty-ui/utilities';
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
 export enum SignInUpStep {
   Init = 'init',
   Email = 'email',
   Password = 'password',
   EmailVerification = 'emailVerification',
   WorkspaceSelection = 'workspaceSelection',
-  SSOIdentityProviderSelection = 'SSOIdentityProviderSelection',
+  WorkspaceCreation = 'workspaceCreation',
+  SsoIdentityProviderSelection = 'SSOIdentityProviderSelection',
+  TwoFactorAuthenticationVerification = 'TwoFactorAuthenticationVerification',
+  TwoFactorAuthenticationProvision = 'TwoFactorAuthenticationProvision',
+  TwoFactorAuthenticationRecovery = 'TwoFactorAuthenticationRecovery',
 }
 
-export const signInUpStepState = createState<SignInUpStep>({
+export const signInUpStepState = createAtomState<SignInUpStep>({
   key: 'signInUpStepState',
   defaultValue: SignInUpStep.Init,
 });

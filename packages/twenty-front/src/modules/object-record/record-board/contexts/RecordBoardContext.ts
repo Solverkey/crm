@@ -1,11 +1,12 @@
 import { createContext } from 'react';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecordsPermissions } from 'twenty-shared/types';
 
 type RecordBoardContextProps = {
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
   selectFieldMetadataItem: FieldMetadataItem;
   createOneRecord: (recordInput: Partial<ObjectRecord>) => void;
   updateOneRecord: ({
@@ -14,9 +15,10 @@ type RecordBoardContextProps = {
   }: {
     idToUpdate: string;
     updateOneRecordInput: Partial<Omit<ObjectRecord, 'id'>>;
-  }) => void;
+  }) => Promise<unknown>;
   deleteOneRecord: (idToDelete: string) => Promise<unknown>;
   recordBoardId: string;
+  objectPermissions: ObjectRecordsPermissions;
 };
 
 export const RecordBoardContext = createContext<RecordBoardContextProps>(

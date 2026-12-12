@@ -1,24 +1,40 @@
-import { getOperationName } from '@apollo/client/utilities';
-import { Meta, StoryObj } from '@storybook/react';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { HttpResponse, graphql } from 'msw';
+import { getOperationName } from '~/utils/getOperationName';
 
-import { Calendar } from '@/activities/calendar/components/Calendar';
-import { getTimelineCalendarEventsFromCompanyId } from '@/activities/calendar/graphql/queries/getTimelineCalendarEventsFromCompanyId';
+import { CalendarEventsCard } from '@/activities/calendar/components/CalendarEventsCard';
+import { getTimelineCalendarEventsFromObjectRecord } from '@/activities/calendar/graphql/queries/getTimelineCalendarEventsFromObjectRecord';
+import { LayoutRenderingProvider } from '@/ui/layout/contexts/LayoutRenderingContext';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { ComponentDecorator } from 'twenty-ui/testing';
-import { I18nFrontDecorator } from '~/testing/decorators/I18nFrontDecorator';
+import { PageLayoutType } from '~/generated-metadata/graphql';
+import { MemoryRouterDecorator } from '~/testing/decorators/MemoryRouterDecorator';
 import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
-import { SnackBarDecorator } from '~/testing/decorators/SnackBarDecorator';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
 import { graphqlMocks } from '~/testing/graphqlMocks';
 import { mockedTimelineCalendarEvents } from '~/testing/mock-data/timeline-calendar-events';
 
-const meta: Meta<typeof Calendar> = {
-  title: 'Modules/Activities/Calendar/Calendar',
-  component: Calendar,
+const meta: Meta<typeof CalendarEventsCard> = {
+  title: 'Modules/Activities/Calendar/CalendarEventsCard',
+  component: CalendarEventsCard,
   decorators: [
-    I18nFrontDecorator,
+    MemoryRouterDecorator,
     ComponentDecorator,
     ObjectMetadataItemsDecorator,
-    SnackBarDecorator,
+    ToastDecorator,
+    (Story) => (
+      <LayoutRenderingProvider
+        value={{
+          targetRecordIdentifier: {
+            id: '1',
+            targetObjectNameSingular: StandardObjectNameSingular.Company,
+          },
+          layoutType: PageLayoutType.RECORD_PAGE,
+        }}
+      >
+        <Story />
+      </LayoutRenderingProvider>
+    ),
   ],
   parameters: {
     container: { width: 728 },
@@ -26,12 +42,12 @@ const meta: Meta<typeof Calendar> = {
       handlers: [
         ...graphqlMocks.handlers,
         graphql.query(
-          getOperationName(getTimelineCalendarEventsFromCompanyId) ?? '',
+          getOperationName(getTimelineCalendarEventsFromObjectRecord) ?? '',
           ({ variables }) => {
             if (variables.page > 1) {
               return HttpResponse.json({
                 data: {
-                  getTimelineCalendarEventsFromCompanyId: {
+                  getTimelineCalendarEventsFromObjectRecord: {
                     __typename: 'TimelineCalendarEventsWithTotal',
                     totalNumberOfCalendarEvents: 3,
                     timelineCalendarEvents: [],
@@ -41,7 +57,7 @@ const meta: Meta<typeof Calendar> = {
             }
             return HttpResponse.json({
               data: {
-                getTimelineCalendarEventsFromCompanyId: {
+                getTimelineCalendarEventsFromObjectRecord: {
                   __typename: 'TimelineCalendarEventsWithTotal',
                   totalNumberOfCalendarEvents: 3,
                   timelineCalendarEvents: mockedTimelineCalendarEvents,
@@ -53,15 +69,9 @@ const meta: Meta<typeof Calendar> = {
       ],
     },
   },
-  args: {
-    targetableObject: {
-      id: '1',
-      targetObjectNameSingular: 'Company',
-    },
-  },
 };
 
 export default meta;
-type Story = StoryObj<typeof Calendar>;
+type Story = StoryObj<typeof CalendarEventsCard>;
 
 export const Default: Story = {};

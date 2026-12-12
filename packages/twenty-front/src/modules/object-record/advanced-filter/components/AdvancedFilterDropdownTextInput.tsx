@@ -1,6 +1,7 @@
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
-import { RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { useLingui } from '@lingui/react/macro';
 
 type AdvancedFilterDropdownTextInputProps = {
   recordFilter: RecordFilter;
@@ -9,6 +10,7 @@ type AdvancedFilterDropdownTextInputProps = {
 export const AdvancedFilterDropdownTextInput = ({
   recordFilter,
 }: AdvancedFilterDropdownTextInputProps) => {
+  const { t } = useLingui();
   const { applyObjectFilterDropdownFilterValue } =
     useApplyObjectFilterDropdownFilterValue();
 
@@ -17,10 +19,10 @@ export const AdvancedFilterDropdownTextInput = ({
   };
 
   return (
-    <TextInputV2
+    <TextInput
       value={recordFilter.value}
       onChange={handleChange}
-      placeholder="Enter value"
+      placeholder={t`Enter value`}
       fullWidth
     />
   );

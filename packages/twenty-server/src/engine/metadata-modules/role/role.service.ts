@@ -1,365 +1,562 @@
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { msg } from '@lingui/core/macro';
 import { isDefined } from 'twenty-shared/utils';
 import { Repository } from 'typeorm';
 
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { ADMIN_ROLE_LABEL } from 'src/engine/metadata-modules/permissions/constants/admin-role-label.constants';
-import { MEMBER_ROLE_LABEL } from 'src/engine/metadata-modules/permissions/constants/member-role-label.constants';
+import { ApiKeyRoleService } from 'src/engine/core-modules/api-key/services/api-key-role.service';
+import { ApplicationService } from 'src/engine/core-modules/application/application.service';
+import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
+import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
+import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { findFlatEntityByIdInFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps-or-throw.util';
+import { findFlatEntityByUniversalIdentifier } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-universal-identifier.util';
+import { findManyFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-many-flat-entity-by-id-in-flat-entity-maps.util';
+import { type FlatRole } from 'src/engine/metadata-modules/flat-role/types/flat-role.type';
+import { fromCreateRoleInputToFlatRoleToCreate } from 'src/engine/metadata-modules/flat-role/utils/from-create-role-input-to-flat-role-to-create.util';
+import { fromDeleteRoleInputToFlatRoleOrThrow } from 'src/engine/metadata-modules/flat-role/utils/from-delete-role-input-to-flat-role-or-throw.util';
+import { fromUpdateRoleInputToFlatRoleToUpdateOrThrow } from 'src/engine/metadata-modules/flat-role/utils/from-update-role-input-to-flat-role-to-update-or-throw.util';
+import { ROLE_TARGET_FOREIGN_KEY_PROPERTIES } from 'src/engine/metadata-modules/flat-role-target/constants/role-target-foreign-key-properties.constant';
+import { type FlatRoleTarget } from 'src/engine/metadata-modules/flat-role-target/types/flat-role-target.type';
+import { fromFlatFieldPermissionToFieldPermissionDto } from 'src/engine/metadata-modules/object-permission/utils/from-flat-field-permission-to-field-permission-dto.util';
+import { fromFlatObjectPermissionToObjectPermissionDto } from 'src/engine/metadata-modules/object-permission/utils/from-flat-object-permission-to-object-permission-dto.util';
 import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { CreateRoleInput } from 'src/engine/metadata-modules/role/dtos/create-role-input.dto';
+} from 'src/engine/permissions/permissions.exception';
+import { type CreateRoleInput } from 'src/engine/metadata-modules/role/dtos/create-role.input';
+import { RoleDTO } from 'src/engine/metadata-modules/role/dtos/role.dto';
+import { type UpdateRoleInput } from 'src/engine/metadata-modules/role/dtos/update-role.input';
+import { fromFlatRoleToRoleDto } from 'src/engine/metadata-modules/role/utils/fromFlatRoleToRoleDto.util';
 import {
-  UpdateRoleInput,
-  UpdateRolePayload,
-} from 'src/engine/metadata-modules/role/dtos/update-role-input.dto';
-import { RoleEntity } from 'src/engine/metadata-modules/role/role.entity';
-import { UserWorkspaceRoleEntity } from 'src/engine/metadata-modules/role/user-workspace-role.entity';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { isArgDefinedIfProvidedOrThrow } from 'src/engine/metadata-modules/utils/is-arg-defined-if-provided-or-throw.util';
-import { WorkspacePermissionsCacheService } from 'src/engine/metadata-modules/workspace-permissions-cache/workspace-permissions-cache.service';
+  validateRoleDeletionDoesNotLockOutActorOrThrow,
+  validateRoleUpdateDoesNotLockOutActorOrThrow,
+} from 'src/engine/metadata-modules/role/utils/validate-role-mutation-does-not-lock-out-actor.util';
+import { fromFlatRolePermissionFlagToRolePermissionFlagDto } from 'src/engine/metadata-modules/role-permission-flag/utils/from-flat-role-permission-flag-to-role-permission-flag-dto.util';
+import { fromCreateRoleTargetInputToFlatRoleTargetToCreate } from 'src/engine/metadata-modules/role-target/utils/from-create-role-target-input-to-flat-role-target-to-create.util';
+import { WorkspaceMigrationBuilderException } from 'src/engine/workspace-manager/workspace-migration/exceptions/workspace-migration-builder-exception';
+import { WorkspaceMigrationValidateBuildAndRunService } from 'src/engine/workspace-manager/workspace-migration/services/workspace-migration-validate-build-and-run-service';
 
+@Injectable()
 export class RoleService {
   constructor(
-    @InjectRepository(Workspace, 'core')
-    private readonly workspaceRepository: Repository<Workspace>,
-    @InjectRepository(RoleEntity, 'core')
-    private readonly roleRepository: Repository<RoleEntity>,
-    @InjectRepository(UserWorkspaceRoleEntity, 'core')
-    private readonly userWorkspaceRoleRepository: Repository<UserWorkspaceRoleEntity>,
-    private readonly userRoleService: UserRoleService,
-    private readonly workspacePermissionsCacheService: WorkspacePermissionsCacheService,
+    private readonly workspaceMigrationValidateBuildAndRunService: WorkspaceMigrationValidateBuildAndRunService,
+    private readonly flatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
+    @InjectRepository(WorkspaceEntity)
+    private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    private readonly applicationService: ApplicationService,
+    private readonly apiKeyRoleService: ApiKeyRoleService,
   ) {}
 
-  public async getWorkspaceRoles(workspaceId: string): Promise<RoleEntity[]> {
-    return this.roleRepository.find({
-      where: {
-        workspaceId,
-      },
-      relations: [
-        'userWorkspaceRoles',
-        'settingPermissions',
-        'objectPermissions',
-      ],
+  public async getWorkspaceRoles(workspaceId: string): Promise<RoleDTO[]> {
+    const { flatRoleMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps'],
+        },
+      );
+
+    return this.findManyWithRelationsFromCache(
+      Object.values(flatRoleMaps.byUniversalIdentifier)
+        .filter(isDefined)
+        .filter((flatRole) => !flatRole.isSystemSideEffect),
+      workspaceId,
+    );
+  }
+
+  private async findManyWithRelationsFromCache(
+    flatRoles: FlatRole[],
+    workspaceId: string,
+  ): Promise<RoleDTO[]> {
+    const {
+      flatRolePermissionFlagMaps,
+      flatPermissionFlagMaps,
+      flatObjectPermissionMaps,
+      flatFieldPermissionMaps,
+    } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: [
+            'flatRolePermissionFlagMaps',
+            'flatPermissionFlagMaps',
+            'flatObjectPermissionMaps',
+            'flatFieldPermissionMaps',
+          ],
+        },
+      );
+
+    const { workspaceCustomFlatApplication } =
+      await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
+        { workspaceId },
+      );
+
+    return flatRoles.map((flatRole) => {
+      const roleDto = fromFlatRoleToRoleDto(flatRole);
+
+      roleDto.isEditable =
+        flatRole.isEditable &&
+        flatRole.applicationId === workspaceCustomFlatApplication.id;
+
+      roleDto.permissionFlags = findManyFlatEntityByIdInFlatEntityMaps({
+        flatEntityIds: flatRole.rolePermissionFlagIds,
+        flatEntityMaps: flatRolePermissionFlagMaps,
+      }).map((flatRolePermissionFlag) =>
+        fromFlatRolePermissionFlagToRolePermissionFlagDto(
+          flatRolePermissionFlag,
+          flatPermissionFlagMaps,
+        ),
+      );
+
+      roleDto.objectPermissions = findManyFlatEntityByIdInFlatEntityMaps({
+        flatEntityIds: flatRole.objectPermissionIds,
+        flatEntityMaps: flatObjectPermissionMaps,
+      }).map(fromFlatObjectPermissionToObjectPermissionDto);
+
+      roleDto.fieldPermissions = findManyFlatEntityByIdInFlatEntityMaps({
+        flatEntityIds: flatRole.fieldPermissionIds,
+        flatEntityMaps: flatFieldPermissionMaps,
+      })
+        .filter(
+          ({ rowLevelPermissionPredicateGroupId }) =>
+            !isDefined(rowLevelPermissionPredicateGroupId),
+        )
+        .map(fromFlatFieldPermissionToFieldPermissionDto);
+
+      roleDto.rowLevelPermissionFieldPermissions =
+        findManyFlatEntityByIdInFlatEntityMaps({
+          flatEntityIds: flatRole.fieldPermissionIds,
+          flatEntityMaps: flatFieldPermissionMaps,
+        })
+          .filter(({ rowLevelPermissionPredicateGroupId }) =>
+            isDefined(rowLevelPermissionPredicateGroupId),
+          )
+          .map(fromFlatFieldPermissionToFieldPermissionDto);
+
+      return roleDto;
     });
   }
 
   public async getRoleById(
     id: string,
     workspaceId: string,
-  ): Promise<RoleEntity | null> {
-    return this.roleRepository.findOne({
-      where: {
-        id,
-        workspaceId,
-      },
-      relations: ['userWorkspaceRoles', 'settingPermissions'],
+  ): Promise<RoleDTO | null> {
+    const { flatRoleMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps'],
+        },
+      );
+
+    const flatRole = findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: id,
+      flatEntityMaps: flatRoleMaps,
     });
+
+    if (!isDefined(flatRole)) {
+      return null;
+    }
+
+    const [roleDto] = await this.findManyWithRelationsFromCache(
+      [flatRole],
+      workspaceId,
+    );
+
+    return roleDto;
+  }
+
+  public async getRoleByUniversalIdentifier({
+    universalIdentifier,
+    workspaceId,
+  }: {
+    universalIdentifier: string;
+    workspaceId: string;
+  }): Promise<RoleDTO | null> {
+    const { flatRoleMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps'],
+        },
+      );
+
+    const flatRoleEntity = findFlatEntityByUniversalIdentifier({
+      flatEntityMaps: flatRoleMaps,
+      universalIdentifier,
+    });
+
+    return isDefined(flatRoleEntity)
+      ? fromFlatRoleToRoleDto(flatRoleEntity)
+      : null;
   }
 
   public async createRole({
     input,
     workspaceId,
+    ownerFlatApplication,
   }: {
     input: CreateRoleInput;
     workspaceId: string;
-  }): Promise<RoleEntity> {
-    await this.validateRoleInput({ input, workspaceId });
-
-    const role = await this.roleRepository.save({
-      label: input.label,
-      description: input.description,
-      icon: input.icon,
-      canUpdateAllSettings: input.canUpdateAllSettings,
-      canReadAllObjectRecords: input.canReadAllObjectRecords,
-      canUpdateAllObjectRecords: input.canUpdateAllObjectRecords,
-      canSoftDeleteAllObjectRecords: input.canSoftDeleteAllObjectRecords,
-      canDestroyAllObjectRecords: input.canDestroyAllObjectRecords,
-      isEditable: true,
+    ownerFlatApplication: FlatApplication;
+  }): Promise<RoleDTO> {
+    const flatRoleToCreate = fromCreateRoleInputToFlatRoleToCreate({
+      createRoleInput: input,
       workspaceId,
+      flatApplication: ownerFlatApplication,
     });
 
-    await this.workspacePermissionsCacheService.recomputeRolesPermissionsCache({
-      workspaceId,
-      roleIds: [role.id],
-      ignoreLock: true,
-    });
+    const validateAndBuildResult =
+      await this.workspaceMigrationValidateBuildAndRunService.validateBuildAndRunWorkspaceMigration(
+        {
+          allFlatEntityOperationByMetadataName: {
+            role: {
+              flatEntityToCreate: [flatRoleToCreate],
+              flatEntityToDelete: [],
+              flatEntityToUpdate: [],
+            },
+          },
+          workspaceId,
+          isSystemBuild: false,
+          applicationUniversalIdentifier:
+            ownerFlatApplication.universalIdentifier,
+        },
+      );
 
-    return role;
+    if (validateAndBuildResult.status === 'fail') {
+      throw new WorkspaceMigrationBuilderException(
+        validateAndBuildResult,
+        'Multiple validation errors occurred while creating role',
+      );
+    }
+
+    const { flatRoleMaps: recomputedFlatRoleMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps'],
+        },
+      );
+
+    return fromFlatRoleToRoleDto(
+      findFlatEntityByIdInFlatEntityMapsOrThrow({
+        flatEntityId: flatRoleToCreate.id,
+        flatEntityMaps: recomputedFlatRoleMaps,
+      }),
+    );
   }
 
   public async updateRole({
     input,
     workspaceId,
+    ownerFlatApplication,
+    actingRoleIds,
   }: {
     input: UpdateRoleInput;
     workspaceId: string;
-  }): Promise<RoleEntity> {
-    await this.validateRoleIsEditableOrThrow({
-      roleId: input.id,
-      workspaceId,
+    ownerFlatApplication?: FlatApplication;
+    actingRoleIds?: string[];
+  }): Promise<RoleDTO> {
+    const resolvedOwnerFlatApplication =
+      ownerFlatApplication ??
+      (
+        await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
+          { workspaceId },
+        )
+      ).workspaceCustomFlatApplication;
+
+    const { flatRoleMaps: existingFlatRoleMaps, flatRolePermissionFlagMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps', 'flatRolePermissionFlagMaps'],
+        },
+      );
+
+    const flatRoleToUpdate = fromUpdateRoleInputToFlatRoleToUpdateOrThrow({
+      flatRoleMaps: existingFlatRoleMaps,
+      updateRoleInput: input,
     });
 
-    const existingRole = await this.roleRepository.findOne({
-      where: {
-        id: input.id,
-        workspaceId,
-      },
+    const existingFlatRole = findFlatEntityByIdInFlatEntityMaps({
+      flatEntityId: input.id,
+      flatEntityMaps: existingFlatRoleMaps,
     });
 
-    if (!isDefined(existingRole)) {
-      throw new PermissionsException(
-        PermissionsExceptionMessage.ROLE_NOT_FOUND,
-        PermissionsExceptionCode.ROLE_NOT_FOUND,
+    if (isDefined(existingFlatRole)) {
+      validateRoleUpdateDoesNotLockOutActorOrThrow({
+        flatRole: existingFlatRole,
+        canUpdateAllSettingsUpdate: input.update.canUpdateAllSettings,
+        actingRoleIds,
+        flatRolePermissionFlagMaps,
+      });
+    }
+
+    const validateAndBuildResult =
+      await this.workspaceMigrationValidateBuildAndRunService.validateBuildAndRunWorkspaceMigration(
+        {
+          allFlatEntityOperationByMetadataName: {
+            role: {
+              flatEntityToCreate: [],
+              flatEntityToDelete: [],
+              flatEntityToUpdate: [flatRoleToUpdate],
+            },
+          },
+          workspaceId,
+          isSystemBuild: false,
+          applicationUniversalIdentifier:
+            resolvedOwnerFlatApplication.universalIdentifier,
+        },
+      );
+
+    if (validateAndBuildResult.status === 'fail') {
+      throw new WorkspaceMigrationBuilderException(
+        validateAndBuildResult,
+        'Multiple validation errors occurred while updating role',
       );
     }
 
-    await this.validateRoleInput({
-      input: input.update,
-      workspaceId,
-      roleId: input.id,
-    });
+    const { flatRoleMaps: recomputedFlatRoleMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: ['flatRoleMaps'],
+        },
+      );
 
-    const updatedRole = await this.roleRepository.save({
-      id: input.id,
-      ...input.update,
-    });
-
-    await this.workspacePermissionsCacheService.recomputeRolesPermissionsCache({
-      workspaceId,
-      roleIds: [input.id],
-      ignoreLock: true,
-    });
-
-    return { ...existingRole, ...updatedRole };
+    return fromFlatRoleToRoleDto(
+      findFlatEntityByIdInFlatEntityMapsOrThrow({
+        flatEntityId: input.id,
+        flatEntityMaps: recomputedFlatRoleMaps,
+      }),
+    );
   }
 
-  public async createAdminRole({
+  public async deleteRole({
+    roleId,
     workspaceId,
+    ownerFlatApplication,
+    actingRoleIds,
   }: {
+    roleId: string;
     workspaceId: string;
-  }): Promise<RoleEntity> {
-    return this.roleRepository.save({
-      label: ADMIN_ROLE_LABEL,
-      description: 'Admin role',
-      icon: 'IconUserCog',
-      canUpdateAllSettings: true,
-      canReadAllObjectRecords: true,
-      canUpdateAllObjectRecords: true,
-      canSoftDeleteAllObjectRecords: true,
-      canDestroyAllObjectRecords: true,
-      isEditable: false,
+    ownerFlatApplication?: FlatApplication;
+    actingRoleIds?: string[];
+  }): Promise<RoleDTO> {
+    const deletedRoles = await this.deleteManyRoles({
+      ids: [roleId],
       workspaceId,
+      isSystemBuild: false,
+      ownerFlatApplication,
+      actingRoleIds,
     });
+
+    const [deletedRole] = deletedRoles;
+
+    return deletedRole;
   }
 
-  public async deleteRole(
-    roleId: string,
-    workspaceId: string,
-  ): Promise<string> {
-    await this.validateRoleIsEditableOrThrow({
-      roleId,
-      workspaceId,
-    });
+  public async deleteManyRoles({
+    ids,
+    workspaceId,
+    isSystemBuild = false,
+    ownerFlatApplication,
+    actingRoleIds,
+  }: {
+    ids: string[];
+    workspaceId: string;
+    isSystemBuild?: boolean;
+    ownerFlatApplication?: FlatApplication;
+    actingRoleIds?: string[];
+  }): Promise<RoleDTO[]> {
+    if (ids.length === 0) {
+      return [];
+    }
 
-    const defaultRole = await this.workspaceRepository.findOne({
+    const { workspaceCustomFlatApplication } =
+      await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
+        { workspaceId },
+      );
+
+    const resolvedOwnerFlatApplication =
+      ownerFlatApplication ?? workspaceCustomFlatApplication;
+
+    const { flatRoleMaps, flatRoleTargetMaps, flatAgentMaps, flatWebhookMaps } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: [
+            'flatRoleMaps',
+            'flatRoleTargetMaps',
+            'flatAgentMaps',
+            'flatWebhookMaps',
+          ],
+        },
+      );
+
+    const workspace = await this.workspaceRepository.findOne({
       where: {
         id: workspaceId,
       },
     });
 
-    const defaultRoleId = defaultRole?.defaultRoleId;
+    const defaultRoleId = workspace?.defaultRoleId;
 
     if (!isDefined(defaultRoleId)) {
       throw new PermissionsException(
         PermissionsExceptionMessage.DEFAULT_ROLE_NOT_FOUND,
         PermissionsExceptionCode.DEFAULT_ROLE_NOT_FOUND,
+        {
+          userFriendlyMessage: msg`The default role for this workspace could not be found. Please contact support for assistance.`,
+        },
       );
     }
 
-    await this.validateRoleIsNotDefaultRoleOrThrow({
-      roleId,
-      defaultRoleId,
-    });
+    const rolesToDelete = [];
 
-    await this.assignDefaultRoleToMembersWithRoleToDelete({
-      roleId,
-      workspaceId,
-      defaultRoleId,
-    });
-
-    await this.roleRepository.delete({
-      id: roleId,
-      workspaceId,
-    });
-
-    await this.workspacePermissionsCacheService.recomputeRolesPermissionsCache({
-      workspaceId,
-      ignoreLock: true,
-    });
-
-    return roleId;
-  }
-
-  public async createMemberRole({
-    workspaceId,
-  }: {
-    workspaceId: string;
-  }): Promise<RoleEntity> {
-    return this.roleRepository.save({
-      label: MEMBER_ROLE_LABEL,
-      description: 'Member role',
-      icon: 'IconUser',
-      canUpdateAllSettings: false,
-      canReadAllObjectRecords: true,
-      canUpdateAllObjectRecords: true,
-      canSoftDeleteAllObjectRecords: true,
-      canDestroyAllObjectRecords: true,
-      isEditable: true,
-      workspaceId,
-    });
-  }
-
-  // Only used for dev seeding and testing
-  public async createGuestRole({
-    workspaceId,
-  }: {
-    workspaceId: string;
-  }): Promise<RoleEntity> {
-    return this.roleRepository.save({
-      label: 'Guest',
-      description: 'Guest role',
-      icon: 'IconUser',
-      canUpdateAllSettings: false,
-      canReadAllObjectRecords: true,
-      canUpdateAllObjectRecords: false,
-      canSoftDeleteAllObjectRecords: false,
-      canDestroyAllObjectRecords: false,
-      isEditable: false,
-      workspaceId,
-    });
-  }
-
-  private async validateRoleInput({
-    input,
-    workspaceId,
-    roleId,
-  }: {
-    input: CreateRoleInput | UpdateRolePayload;
-    workspaceId: string;
-    roleId?: string;
-  }): Promise<void> {
-    const keysToValidate = [
-      'label',
-      'canUpdateAllSettings',
-      'canReadAllObjectRecords',
-      'canUpdateAllObjectRecords',
-      'canSoftDeleteAllObjectRecords',
-      'canDestroyAllObjectRecords',
-    ];
-
-    for (const key of keysToValidate) {
-      try {
-        isArgDefinedIfProvidedOrThrow({
-          input,
-          key,
-          // @ts-expect-error legacy noImplicitAny
-          value: input[key],
-        });
-      } catch (error) {
-        throw new PermissionsException(
-          error.message,
-          PermissionsExceptionCode.INVALID_ARG,
-        );
-      }
-    }
-
-    if (isDefined(input.label)) {
-      let workspaceRoles = await this.getWorkspaceRoles(workspaceId);
-
-      if (isDefined(roleId)) {
-        workspaceRoles = workspaceRoles.filter((role) => role.id !== roleId);
-      }
-
-      if (workspaceRoles.some((role) => role.label === input.label)) {
-        throw new PermissionsException(
-          PermissionsExceptionMessage.ROLE_LABEL_ALREADY_EXISTS,
-          PermissionsExceptionCode.ROLE_LABEL_ALREADY_EXISTS,
-        );
-      }
-    }
-  }
-
-  private async validateRoleIsNotDefaultRoleOrThrow({
-    roleId,
-    defaultRoleId,
-  }: {
-    roleId: string;
-    defaultRoleId: string;
-  }): Promise<void> {
-    if (defaultRoleId === roleId) {
-      throw new PermissionsException(
-        PermissionsExceptionMessage.DEFAULT_ROLE_CANNOT_BE_DELETED,
-        PermissionsExceptionCode.DEFAULT_ROLE_CANNOT_BE_DELETED,
-      );
-    }
-  }
-
-  private async assignDefaultRoleToMembersWithRoleToDelete({
-    roleId,
-    workspaceId,
-    defaultRoleId,
-  }: {
-    roleId: string;
-    workspaceId: string;
-    defaultRoleId: string;
-  }): Promise<void> {
-    const userWorkspaceIds =
-      await this.userRoleService.getUserWorkspaceIdsAssignedToRole(
+    for (const roleId of ids) {
+      const flatRoleToDelete = fromDeleteRoleInputToFlatRoleOrThrow({
+        flatRoleMaps,
         roleId,
+      });
+
+      validateRoleDeletionDoesNotLockOutActorOrThrow({
+        flatRole: flatRoleToDelete,
+        actingRoleIds,
+      });
+
+      if (defaultRoleId === roleId) {
+        throw new PermissionsException(
+          PermissionsExceptionMessage.DEFAULT_ROLE_CANNOT_BE_DELETED,
+          PermissionsExceptionCode.DEFAULT_ROLE_CANNOT_BE_DELETED,
+          {
+            userFriendlyMessage: msg`The default role cannot be deleted as it is required for the workspace to function properly.`,
+          },
+        );
+      }
+
+      rolesToDelete.push(flatRoleToDelete);
+    }
+
+    const { flatRoleTargetsToCreate, flatRoleTargetsToDelete } =
+      await this.buildRoleTargetsRebindToDefaultRole({
+        roleIds: ids,
+        defaultRoleId,
         workspaceId,
+        workspaceCustomFlatApplication,
+        flatRoleTargetMaps,
+        flatRoleMaps,
+        flatAgentMaps,
+        flatWebhookMaps,
+      });
+
+    const validateAndBuildResult =
+      await this.workspaceMigrationValidateBuildAndRunService.validateBuildAndRunWorkspaceMigration(
+        {
+          allFlatEntityOperationByMetadataName: {
+            role: {
+              flatEntityToCreate: [],
+              flatEntityToDelete: rolesToDelete,
+              flatEntityToUpdate: [],
+            },
+            roleTarget: {
+              flatEntityToCreate: flatRoleTargetsToCreate,
+              flatEntityToDelete: flatRoleTargetsToDelete,
+              flatEntityToUpdate: [],
+            },
+          },
+          workspaceId,
+          isSystemBuild,
+          applicationUniversalIdentifier:
+            resolvedOwnerFlatApplication.universalIdentifier,
+        },
       );
 
-    await Promise.all(
-      userWorkspaceIds.map((userWorkspaceId) =>
-        this.userRoleService.assignRoleToUserWorkspace({
-          userWorkspaceId,
-          roleId: defaultRoleId,
-          workspaceId,
-        }),
+    if (validateAndBuildResult.status === 'fail') {
+      throw new WorkspaceMigrationBuilderException(
+        validateAndBuildResult,
+        `Multiple validation errors occurred while deleting role${ids.length > 1 ? 's' : ''}`,
+      );
+    }
+
+    return rolesToDelete.map(fromFlatRoleToRoleDto);
+  }
+
+  private async buildRoleTargetsRebindToDefaultRole({
+    roleIds,
+    defaultRoleId,
+    workspaceId,
+    workspaceCustomFlatApplication,
+    flatRoleTargetMaps,
+    flatRoleMaps,
+    flatAgentMaps,
+    flatWebhookMaps,
+  }: {
+    roleIds: string[];
+    defaultRoleId: string;
+    workspaceId: string;
+    workspaceCustomFlatApplication: FlatApplication;
+  } & Pick<
+    AllFlatEntityMaps,
+    'flatRoleTargetMaps' | 'flatRoleMaps' | 'flatAgentMaps' | 'flatWebhookMaps'
+  >): Promise<{
+    flatRoleTargetsToCreate: FlatRoleTarget[];
+    flatRoleTargetsToDelete: FlatRoleTarget[];
+  }> {
+    const activeApiKeys = await Promise.all(
+      roleIds.map((roleId) =>
+        this.apiKeyRoleService.getApiKeysAssignedToRole(roleId, workspaceId),
       ),
     );
-  }
 
-  private async getRole(
-    roleId: string,
-    workspaceId: string,
-  ): Promise<RoleEntity | null> {
-    return this.roleRepository.findOne({
-      where: {
-        id: roleId,
-        workspaceId,
-      },
-    });
-  }
+    const activeApiKeyIds = new Set(activeApiKeys.flat().map(({ id }) => id));
 
-  private async validateRoleIsEditableOrThrow({
-    roleId,
-    workspaceId,
-  }: {
-    roleId: string;
-    workspaceId: string;
-  }) {
-    const role = await this.getRole(roleId, workspaceId);
+    const flatRoleTargetsToDelete = Object.values(
+      flatRoleTargetMaps.byUniversalIdentifier,
+    ).filter(
+      (flatRoleTarget): flatRoleTarget is FlatRoleTarget =>
+        isDefined(flatRoleTarget) && roleIds.includes(flatRoleTarget.roleId),
+    );
 
-    if (!role?.isEditable) {
-      throw new PermissionsException(
-        PermissionsExceptionMessage.ROLE_NOT_EDITABLE,
-        PermissionsExceptionCode.ROLE_NOT_EDITABLE,
+    const flatRoleTargetsToCreate = flatRoleTargetsToDelete
+      .filter(({ isSystemSideEffect }) => !isSystemSideEffect)
+      .flatMap((flatRoleTarget) =>
+        ROLE_TARGET_FOREIGN_KEY_PROPERTIES.flatMap(
+          (targetMetadataForeignKey) => {
+            const targetId = flatRoleTarget[targetMetadataForeignKey];
+
+            if (
+              !isDefined(targetId) ||
+              (targetMetadataForeignKey === 'apiKeyId' &&
+                !activeApiKeyIds.has(targetId))
+            ) {
+              return [];
+            }
+
+            return [
+              fromCreateRoleTargetInputToFlatRoleTargetToCreate({
+                createRoleTargetInput: {
+                  roleId: defaultRoleId,
+                  targetId,
+                  targetMetadataForeignKey,
+                },
+                workspaceId,
+                flatRoleTargetMaps,
+                flatRoleMaps,
+                flatAgentMaps,
+                flatWebhookMaps,
+                flatApplication: workspaceCustomFlatApplication,
+              }).flatRoleTargetToCreate,
+            ];
+          },
+        ),
       );
-    }
+
+    return { flatRoleTargetsToCreate, flatRoleTargetsToDelete };
   }
 }

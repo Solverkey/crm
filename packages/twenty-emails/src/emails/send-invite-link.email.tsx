@@ -1,7 +1,6 @@
-import { i18n } from '@lingui/core';
 import { Trans } from '@lingui/react';
-import { Img } from '@react-email/components';
-import { emailTheme } from 'src/common-style';
+import { Img } from 'react-email';
+import { canvasTheme } from 'src/common-style';
 
 import { BaseEmail } from 'src/components/BaseEmail';
 import { CallToAction } from 'src/components/CallToAction';
@@ -12,7 +11,8 @@ import { MainText } from 'src/components/MainText';
 import { Title } from 'src/components/Title';
 import { WhatIsTwenty } from 'src/components/WhatIsTwenty';
 import { capitalize } from 'src/utils/capitalize';
-import { APP_LOCALES } from 'twenty-shared/translations';
+import { createI18nInstance } from 'src/utils/i18n.utils';
+import { type APP_LOCALES } from 'twenty-shared/translations';
 import { getImageAbsoluteURI } from 'twenty-shared/utils';
 
 type SendInviteLinkEmailProps = {
@@ -34,6 +34,7 @@ export const SendInviteLinkEmail = ({
   serverUrl,
   locale,
 }: SendInviteLinkEmailProps) => {
+  const i18n = createI18nInstance(locale);
   const workspaceLogo = workspace.logo
     ? getImageAbsoluteURI({ imageUrl: workspace.logo, baseUrl: serverUrl })
     : null;
@@ -54,7 +55,7 @@ export const SendInviteLinkEmail = ({
               <Link
                 href={`mailto:${senderEmail}`}
                 value={senderEmail}
-                color={emailTheme.font.colors.blue}
+                color={canvasTheme.font.colors.blue}
               />
             ),
             1: <b />,
@@ -68,7 +69,7 @@ export const SendInviteLinkEmail = ({
             src={workspaceLogo}
             width={40}
             height={40}
-            alt="Workspace logo"
+            alt={i18n._('Workspace logo')}
           />
         ) : (
           <></>
@@ -76,7 +77,7 @@ export const SendInviteLinkEmail = ({
         {workspace.name ? <HighlightedText value={workspace.name} /> : <></>}
         <CallToAction href={link} value={i18n._('Accept invite')} />
       </HighlightedContainer>
-      <WhatIsTwenty />
+      <WhatIsTwenty i18n={i18n} />
     </BaseEmail>
   );
 };

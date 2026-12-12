@@ -1,62 +1,83 @@
 import { isDefined } from 'twenty-shared/utils';
 
+import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
+import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
+import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import {
-  Leaf,
-  Node,
+  type Leaf,
+  type Node,
 } from 'src/modules/workflow/workflow-builder/workflow-schema/types/output-schema.type';
-import { generateFakeField } from 'src/modules/workflow/workflow-builder/workflow-schema/utils/generate-fake-field';
+import { generateFakeFormField } from 'src/modules/workflow/workflow-builder/workflow-schema/utils/generate-fake-form-field';
 import { generateFakeObjectRecord } from 'src/modules/workflow/workflow-builder/workflow-schema/utils/generate-fake-object-record';
-import { FormFieldMetadata } from 'src/modules/workflow/workflow-executor/workflow-actions/form/types/workflow-form-action-settings.type';
-import { ObjectMetadataMaps } from 'src/engine/metadata-modules/types/object-metadata-maps';
-import { getObjectMetadataMapItemByNameSingular } from 'src/engine/metadata-modules/utils/get-object-metadata-map-item-by-name-singular.util';
+import { type FormFieldMetadata } from 'src/modules/workflow/workflow-executor/workflow-actions/form/types/workflow-form-action-settings.type';
 
-export const generateFakeFormResponse = async ({
-  formMetadata,
-  objectMetadataMaps,
-}: {
-  formMetadata: FormFieldMetadata[];
-  objectMetadataMaps: ObjectMetadataMaps;
-}): Promise<Record<string, Leaf | Node>> => {
-  const result = await Promise.all(
-    formMetadata.map(async (formFieldMetadata) => {
-      if (formFieldMetadata.type === 'RECORD') {
-        if (!formFieldMetadata?.settings?.objectName) {
-          return undefined;
-        }
+type GenerateFakeFormResponseArgs = {
+  formFieldMetadataItems: FormFieldMetadata[];
+  flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>;
+  flatFieldMetadataMaps: FlatEntityMaps<FlatFieldMetadata>;
+  objectIdByNameSingular: Record<string, string>;
+};
 
-        const objectMetadataItemWithFieldsMaps =
-          getObjectMetadataMapItemByNameSingular(
-            objectMetadataMaps,
-            formFieldMetadata?.settings?.objectName,
-          );
-
-        if (!objectMetadataItemWithFieldsMaps)
-          throw new Error(
-            `Object metadata not found for object name ${formFieldMetadata?.settings?.objectName}`,
-          );
-
-        return {
-          [formFieldMetadata.name]: {
-            isLeaf: false,
-            label: formFieldMetadata.label,
-            value: generateFakeObjectRecord({
-              objectMetadataMaps,
-              objectMetadataItemWithFieldsMaps,
-            }),
-          },
-        };
-      } else {
-        return {
-          [formFieldMetadata.name]: generateFakeField({
-            type: formFieldMetadata.type,
-            label: formFieldMetadata.label,
-          }),
-        };
+export const generateFakeFormResponse = ({
+  formFieldMetadataItems,
+  flatObjectMetadataMaps,
+  flatFieldMetadataMaps,
+  objectIdByNameSingular,
+}: GenerateFakeFormResponseArgs): Record<string, Leaf | Node> => {
+  const result = formFieldMetadataItems.map((formFieldMetadata) => {
+    if (formFieldMetadata.type === 'RECORD') {
+      if (!formFieldMetadata?.settings?.objectName) {
+        return undefined;
       }
-    }),
-  );
 
-  return result.filter(isDefined).reduce((acc, curr) => {
-    return { ...acc, ...curr };
-  }, {});
+      const objectId =
+        objectIdByNameSingular[formFieldMetadata?.settings?.objectName];
+
+      if (!isDefined(objectId)) {
+        throw new Error(
+          `Object metadata not found for object name ${formFieldMetadata?.settings?.objectName}`,
+        );
+      }
+
+      const flatObjectMetadata = findFlatEntityByIdInFlatEntityMaps({
+        flatEntityId: objectId,
+        flatEntityMaps: flatObjectMetadataMaps,
+      });
+
+      if (!isDefined(flatObjectMetadata)) {
+        throw new Error(
+          `Object metadata not found for object name ${formFieldMetadata?.settings?.objectName}`,
+        );
+      }
+
+      return {
+        [formFieldMetadata.name]: {
+          isLeaf: false,
+          label: formFieldMetadata.label,
+          value: generateFakeObjectRecord({
+            objectMetadataInfo: {
+              flatObjectMetadata,
+              flatObjectMetadataMaps,
+              flatFieldMetadataMaps,
+            },
+          }),
+        },
+      };
+    }
+    return {
+      [formFieldMetadata.name]: generateFakeFormField({
+        type: formFieldMetadata.type,
+        label: formFieldMetadata.label,
+        value: formFieldMetadata.placeholder,
+      }),
+    };
+  });
+
+  return result.filter(isDefined).reduce(
+    (acc, curr) => {
+      return { ...acc, ...curr };
+    },
+    {} as Record<string, Leaf | Node>,
+  );
 };

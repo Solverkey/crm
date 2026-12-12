@@ -1,5 +1,9 @@
+import { SocialLink } from '@/ui/field/display/components/SocialLink/SocialLink';
 import { isNonEmptyString } from '@sniptt/guards';
-import { LinkType, RoundedLink, SocialLink } from 'twenty-ui/navigation';
+import { getSafeUrl } from 'twenty-shared/utils';
+import { ChipLink } from 'twenty-ui/components/data-display';
+import { checkUrlType } from '@/ui/field/display/utils/checkUrlType';
+import { isSocialLinkType } from '@/ui/field/display/utils/isSocialLinkType';
 
 type LinkDisplayProps = {
   value: { url: string; label?: string | null };
@@ -12,25 +16,17 @@ export const LinkDisplay = ({ value }: LinkDisplayProps) => {
     return <></>;
   }
 
-  const absoluteUrl = url
-    ? url.startsWith('http')
-      ? url
-      : 'https://' + url
-    : '';
+  const absoluteUrl = getSafeUrl(url) ?? '';
 
   const displayedValue = isNonEmptyString(value.label)
     ? value.label
     : url?.replace(/^http[s]?:\/\/(?:[w]+\.)?/gm, '').replace(/^[w]+\./gm, '');
 
-  const type = displayedValue.startsWith('linkedin.')
-    ? LinkType.LinkedIn
-    : displayedValue.startsWith('twitter.')
-      ? LinkType.Twitter
-      : LinkType.Url;
+  const type = checkUrlType(absoluteUrl);
 
-  if (type === LinkType.LinkedIn || type === LinkType.Twitter) {
-    return <SocialLink href={absoluteUrl} type={type} label={displayedValue} />;
+  if (isSocialLinkType(type)) {
+    return <SocialLink href={absoluteUrl} type={type} label={value.label} />;
   }
 
-  return <RoundedLink href={absoluteUrl} label={displayedValue} />;
+  return <ChipLink href={absoluteUrl}>{displayedValue}</ChipLink>;
 };

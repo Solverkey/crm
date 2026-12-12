@@ -1,9 +1,9 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { expect } from '@storybook/jest';
-import type { Meta, StoryObj } from '@storybook/react';
-import { within } from '@storybook/testing-library';
-import { FieldMetadataType } from '~/generated/graphql';
-import { WorkflowFieldsMultiSelect } from '../WorkflowEditUpdateEventFieldsMultiSelect';
+import { ObjectOpenRecordIn } from 'twenty-shared/types';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { WorkflowFieldsMultiSelect } from '@/workflow/components/WorkflowEditUpdateEventFieldsMultiSelect';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 const meta: Meta<typeof WorkflowFieldsMultiSelect> = {
   title: 'Modules/Workflow/WorkflowFieldsMultiSelect',
@@ -16,8 +16,57 @@ const meta: Meta<typeof WorkflowFieldsMultiSelect> = {
 export default meta;
 type Story = StoryObj<typeof WorkflowFieldsMultiSelect>;
 
-const mockObjectMetadataItem: ObjectMetadataItem = {
+const fields = [
+  {
+    id: '1',
+    universalIdentifier: '1',
+    name: 'name',
+    label: 'Name',
+    type: FieldMetadataType.TEXT,
+    description: 'Company name',
+    isActive: true,
+    isSystem: false,
+    isAuditLogged: true,
+    isUIEditable: true,
+    isNullable: false,
+    createdAt: '',
+    updatedAt: '',
+  },
+  {
+    id: '2',
+    universalIdentifier: '2',
+    name: 'domainName',
+    label: 'Domain Name',
+    type: FieldMetadataType.TEXT,
+    description: 'Company domain name',
+    isActive: true,
+    isSystem: false,
+    isAuditLogged: true,
+    isUIEditable: true,
+    isNullable: true,
+    createdAt: '',
+    updatedAt: '',
+  },
+  {
+    id: '3',
+    universalIdentifier: '3',
+    name: 'employees',
+    label: 'Employees',
+    type: FieldMetadataType.NUMBER,
+    description: 'Number of employees',
+    isActive: true,
+    isSystem: false,
+    isAuditLogged: true,
+    isUIEditable: true,
+    isNullable: true,
+    createdAt: '',
+    updatedAt: '',
+  },
+];
+
+const mockObjectMetadataItem: EnrichedObjectMetadataItem = {
   id: '1',
+  universalIdentifier: '1',
   nameSingular: 'company',
   namePlural: 'companies',
   labelSingular: 'Company',
@@ -25,7 +74,10 @@ const mockObjectMetadataItem: ObjectMetadataItem = {
   description: 'A company',
   icon: 'IconBuilding',
   isSystem: false,
-  isCustom: false,
+  isAuditLogged: true,
+  isUIEditable: true,
+  isUICreatable: true,
+  openRecordIn: ObjectOpenRecordIn.USER_CHOICE,
   isActive: true,
   createdAt: '',
   updatedAt: '',
@@ -34,47 +86,10 @@ const mockObjectMetadataItem: ObjectMetadataItem = {
   isSearchable: true,
   labelIdentifierFieldMetadataId: '1',
   indexMetadatas: [],
-  fields: [
-    {
-      id: '1',
-      name: 'name',
-      label: 'Name',
-      type: FieldMetadataType.TEXT,
-      description: 'Company name',
-      isCustom: false,
-      isActive: true,
-      isSystem: false,
-      isNullable: false,
-      createdAt: '',
-      updatedAt: '',
-    },
-    {
-      id: '2',
-      name: 'domainName',
-      label: 'Domain Name',
-      type: FieldMetadataType.TEXT,
-      description: 'Company domain name',
-      isCustom: false,
-      isActive: true,
-      isSystem: false,
-      isNullable: true,
-      createdAt: '',
-      updatedAt: '',
-    },
-    {
-      id: '3',
-      name: 'employees',
-      label: 'Employees',
-      type: FieldMetadataType.NUMBER,
-      description: 'Number of employees',
-      isCustom: false,
-      isActive: true,
-      isSystem: false,
-      isNullable: true,
-      createdAt: '',
-      updatedAt: '',
-    },
-  ],
+  searchFieldMetadatas: [],
+  fields: fields,
+  readableFields: fields,
+  updatableFields: fields,
 };
 
 export const Default: Story = {
@@ -85,6 +100,7 @@ export const Default: Story = {
     handleFieldsChange: () => {},
     readonly: false,
     defaultFields: [],
+    actionType: 'UPDATE_RECORD',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -98,6 +114,7 @@ export const WithDefaultValues: Story = {
   args: {
     ...Default.args,
     defaultFields: ['name', 'domainName'],
+    actionType: 'UPDATE_RECORD',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -111,6 +128,7 @@ export const ReadOnly: Story = {
     ...Default.args,
     readonly: true,
     defaultFields: ['name', 'domainName'],
+    actionType: 'UPDATE_RECORD',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

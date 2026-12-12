@@ -1,3 +1,4 @@
+import { ObjectFilterDropdownDateRangeInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownDateRangeInput';
 import { ObjectFilterDropdownDateInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownDateInput';
 import { ObjectFilterDropdownNumberInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownNumberInput';
 import { ObjectFilterDropdownOptionSelect } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownOptionSelect';
@@ -5,25 +6,22 @@ import { ObjectFilterDropdownRatingInput } from '@/object-record/object-filter-d
 import { ObjectFilterDropdownRecordSelect } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownRecordSelect';
 import { ObjectFilterDropdownSearchInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownSearchInput';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { ViewBarFilterDropdownVectorSearchInput } from '@/views/components/ViewBarFilterDropdownVectorSearchInput';
-import { ViewFilterOperand } from '@/views/types/ViewFilterOperand';
+import { ViewFilterOperand } from 'twenty-shared/types';
 
-import { getFilterTypeFromFieldType } from '@/object-metadata/utils/formatFieldMetadataItemsAsFilterDefinitions';
 import { ObjectFilterDropdownBooleanSelect } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownBooleanSelect';
-import { ObjectFilterDropdownOperandDropdown } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownOperandDropdown';
+import { ObjectFilterDropdownDateTimeInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownDateTimeInput';
+import { ObjectFilterDropdownInnerSelectOperandDropdown } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownInnerSelectOperandDropdown';
 import { ObjectFilterDropdownTextInput } from '@/object-record/object-filter-dropdown/components/ObjectFilterDropdownTextInput';
-import { DATE_FILTER_TYPES } from '@/object-record/object-filter-dropdown/constants/DateFilterTypes';
-import { DATE_PICKER_DROPDOWN_CONTENT_WIDTH } from '@/object-record/object-filter-dropdown/constants/DatePickerDropdownContentWidth';
 import { NUMBER_FILTER_TYPES } from '@/object-record/object-filter-dropdown/constants/NumberFilterTypes';
 import { TEXT_FILTER_TYPES } from '@/object-record/object-filter-dropdown/constants/TextFilterTypes';
-import { fieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/fieldMetadataItemUsedInDropdownComponentSelector';
+import { filterValueFieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/filterValueFieldMetadataItemUsedInDropdownComponentSelector';
 import { selectedOperandInDropdownComponentState } from '@/object-record/object-filter-dropdown/states/selectedOperandInDropdownComponentState';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { isDefined } from 'twenty-shared/utils';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { getFilterTypeFromFieldType, isDefined } from 'twenty-shared/utils';
 
 type ObjectFilterDropdownFilterInputProps = {
-  filterDropdownId?: string;
+  filterDropdownId: string;
   recordFilterId?: string;
 };
 
@@ -31,96 +29,122 @@ export const ObjectFilterDropdownFilterInput = ({
   filterDropdownId,
   recordFilterId,
 }: ObjectFilterDropdownFilterInputProps) => {
-  const fieldMetadataItemUsedInDropdown = useRecoilComponentValueV2(
-    fieldMetadataItemUsedInDropdownComponentSelector,
-    filterDropdownId,
+  const filterValueFieldMetadataItem = useAtomComponentSelectorValue(
+    filterValueFieldMetadataItemUsedInDropdownComponentSelector,
   );
 
-  const selectedOperandInDropdown = useRecoilComponentValueV2(
+  const selectedOperandInDropdown = useAtomComponentStateValue(
     selectedOperandInDropdownComponentState,
-    filterDropdownId,
   );
 
-  const isConfigurable =
+  const isOperandWithFilterValue =
     selectedOperandInDropdown &&
     [
-      ViewFilterOperand.Is,
-      ViewFilterOperand.IsNotNull,
-      ViewFilterOperand.IsNot,
-      ViewFilterOperand.LessThan,
-      ViewFilterOperand.GreaterThan,
-      ViewFilterOperand.IsBefore,
-      ViewFilterOperand.IsAfter,
-      ViewFilterOperand.Contains,
-      ViewFilterOperand.DoesNotContain,
-      ViewFilterOperand.IsRelative,
+      ViewFilterOperand.IS,
+      ViewFilterOperand.IS_NOT_NULL,
+      ViewFilterOperand.IS_NOT,
+      ViewFilterOperand.LESS_THAN_OR_EQUAL,
+      ViewFilterOperand.GREATER_THAN_OR_EQUAL,
+      ViewFilterOperand.IS_BEFORE,
+      ViewFilterOperand.IS_AFTER,
+      ViewFilterOperand.IS_BETWEEN,
+      ViewFilterOperand.CONTAINS,
+      ViewFilterOperand.DOES_NOT_CONTAIN,
+      ViewFilterOperand.IS_RELATIVE,
     ].includes(selectedOperandInDropdown);
 
-  const isVectorSearchFilter =
-    selectedOperandInDropdown === ViewFilterOperand.VectorSearch;
-
-  if (isVectorSearchFilter && isDefined(filterDropdownId)) {
-    return (
-      <ViewBarFilterDropdownVectorSearchInput
-        filterDropdownId={filterDropdownId}
-      />
-    );
-  }
-
-  if (!isDefined(fieldMetadataItemUsedInDropdown)) {
+  if (!isDefined(filterValueFieldMetadataItem)) {
     return null;
   }
 
   const filterType = getFilterTypeFromFieldType(
-    fieldMetadataItemUsedInDropdown.type,
+    filterValueFieldMetadataItem.type,
   );
 
-  const isDateFilter = DATE_FILTER_TYPES.includes(filterType);
-  const isOnlyOperand = !isConfigurable;
+  const isOnlyOperand = !isOperandWithFilterValue;
+
+  const isDateRangeFilter =
+    (filterType === 'DATE' || filterType === 'DATE_TIME') &&
+    selectedOperandInDropdown === ViewFilterOperand.IS_BETWEEN;
 
   if (isOnlyOperand) {
     return (
-      <DropdownContent>
-        <ObjectFilterDropdownOperandDropdown />
-      </DropdownContent>
+      <>
+        <ObjectFilterDropdownInnerSelectOperandDropdown />
+      </>
     );
-  } else if (isDateFilter) {
+  } else if (isDateRangeFilter) {
     return (
-      <DropdownContent widthInPixels={DATE_PICKER_DROPDOWN_CONTENT_WIDTH}>
-        <ObjectFilterDropdownOperandDropdown />
+      <>
+        <ObjectFilterDropdownInnerSelectOperandDropdown />
+        <DropdownMenuSeparator />
+        <ObjectFilterDropdownDateRangeInput />
+      </>
+    );
+  } else if (filterType === 'DATE') {
+    return (
+      <>
+        <ObjectFilterDropdownInnerSelectOperandDropdown />
+        <DropdownMenuSeparator />
         <ObjectFilterDropdownDateInput />
-      </DropdownContent>
+      </>
     );
-  } else {
+  } else if (filterType === 'DATE_TIME') {
+    if (selectedOperandInDropdown === ViewFilterOperand.IS) {
+      return (
+        <>
+          <ObjectFilterDropdownInnerSelectOperandDropdown />
+          <DropdownMenuSeparator />
+          <ObjectFilterDropdownDateInput />
+        </>
+      );
+    }
     return (
-      <DropdownContent>
-        <ObjectFilterDropdownOperandDropdown />
-        {TEXT_FILTER_TYPES.includes(filterType) && (
-          <ObjectFilterDropdownTextInput />
-        )}
-        {NUMBER_FILTER_TYPES.includes(filterType) && (
-          <ObjectFilterDropdownNumberInput />
-        )}
-        {filterType === 'RATING' && <ObjectFilterDropdownRatingInput />}
-        {filterType === 'RELATION' && (
-          <>
-            <ObjectFilterDropdownSearchInput />
-            <DropdownMenuSeparator />
-            <ObjectFilterDropdownRecordSelect recordFilterId={recordFilterId} />
-          </>
-        )}
-        {filterType === 'ACTOR' && <ObjectFilterDropdownTextInput />}
-        {filterType === 'ADDRESS' && <ObjectFilterDropdownTextInput />}
-        {filterType === 'CURRENCY' && <ObjectFilterDropdownNumberInput />}
-        {['SELECT', 'MULTI_SELECT'].includes(filterType) && (
-          <>
-            <ObjectFilterDropdownSearchInput />
-            <DropdownMenuSeparator />
-            <ObjectFilterDropdownOptionSelect />
-          </>
-        )}
-        {filterType === 'BOOLEAN' && <ObjectFilterDropdownBooleanSelect />}
-      </DropdownContent>
+      <>
+        <ObjectFilterDropdownInnerSelectOperandDropdown />
+        <DropdownMenuSeparator />
+        <ObjectFilterDropdownDateTimeInput />
+      </>
     );
   }
+  return (
+    <>
+      <ObjectFilterDropdownInnerSelectOperandDropdown />
+      <DropdownMenuSeparator />
+      {TEXT_FILTER_TYPES.includes(filterType) && (
+        <ObjectFilterDropdownTextInput filterDropdownId={filterDropdownId} />
+      )}
+      {NUMBER_FILTER_TYPES.includes(filterType) && (
+        <ObjectFilterDropdownNumberInput filterDropdownId={filterDropdownId} />
+      )}
+      {filterType === 'RATING' && <ObjectFilterDropdownRatingInput />}
+      {filterType === 'RELATION' && (
+        <>
+          <ObjectFilterDropdownSearchInput />
+          <DropdownMenuSeparator />
+          <ObjectFilterDropdownRecordSelect
+            recordFilterId={recordFilterId}
+            dropdownId={filterDropdownId}
+          />
+        </>
+      )}
+      {filterType === 'ACTOR' && (
+        <ObjectFilterDropdownTextInput filterDropdownId={filterDropdownId} />
+      )}
+      {filterType === 'ADDRESS' && (
+        <ObjectFilterDropdownTextInput filterDropdownId={filterDropdownId} />
+      )}
+      {filterType === 'CURRENCY' && (
+        <ObjectFilterDropdownNumberInput filterDropdownId={filterDropdownId} />
+      )}
+      {['SELECT', 'MULTI_SELECT'].includes(filterType) && (
+        <>
+          <ObjectFilterDropdownSearchInput />
+          <DropdownMenuSeparator />
+          <ObjectFilterDropdownOptionSelect focusId={filterDropdownId} />
+        </>
+      )}
+      {filterType === 'BOOLEAN' && <ObjectFilterDropdownBooleanSelect />}
+    </>
+  );
 };

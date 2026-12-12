@@ -1,104 +1,121 @@
-import { useInitDraftValueV2 } from '@/object-record/record-field/hooks/useInitDraftValueV2';
-import { recordIndexFieldDefinitionsState } from '@/object-record/record-index/states/recordIndexFieldDefinitionsState';
-import { INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY } from '@/object-record/record-inline-cell/constants/InlineCellHotkeyScopeMemoizeKey';
-import { isInlineCellInEditModeScopedState } from '@/object-record/record-inline-cell/states/isInlineCellInEditModeScopedState';
-import { RecordTitleCellContainerType } from '@/object-record/record-title-cell/types/RecordTitleCellContainerType';
-import { getRecordTitleCellId } from '@/object-record/record-title-cell/utils/getRecordTitleCellId';
-import { TitleInputHotkeyScope } from '@/ui/input/types/TitleInputHotkeyScope';
-import { useGoBackToPreviousDropdownFocusId } from '@/ui/layout/dropdown/hooks/useGoBackToPreviousDropdownFocusId';
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import { HotkeyScope } from '@/ui/utilities/hotkey/types/HotkeyScope';
-import { useRecoilCallback } from 'recoil';
+import { useGetFieldMetadataItemByIdOrThrow } from '@/object-metadata/hooks/useGetFieldMetadataItemById';
+import { formatFieldMetadataItemAsColumnDefinition } from '@/object-metadata/utils/formatFieldMetadataItemAsColumnDefinition';
+import { useInitDraftValue } from '@/object-record/record-field/ui/hooks/useInitDraftValue';
+import { RecordTitleCellComponentInstanceContext } from '@/object-record/record-title-cell/states/contexts/RecordTitleCellComponentInstanceContext';
+import { isTitleCellInEditModeComponentState } from '@/object-record/record-title-cell/states/isTitleCellInEditModeComponentState';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useAvailableComponentInstanceId } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceId';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+
+type OpenTitleCellFunctionParams = {
+  recordId: string;
+  fieldMetadataItemId: string;
+  instanceId?: string;
+};
 
 export const useRecordTitleCell = () => {
-  const { goBackToPreviousDropdownFocusId } =
-    useGoBackToPreviousDropdownFocusId();
-
-  const {
-    setHotkeyScopeAndMemorizePreviousScope,
-    goBackToPreviousHotkeyScope,
-  } = usePreviousHotkeyScope();
-
-  const closeRecordTitleCell = useRecoilCallback(
-    ({ set }) =>
-      ({
-        recordId,
-        fieldMetadataId,
-        containerType,
-      }: {
-        recordId: string;
-        fieldMetadataId: string;
-        containerType: RecordTitleCellContainerType;
-      }) => {
-        set(
-          isInlineCellInEditModeScopedState(
-            getRecordTitleCellId(recordId, fieldMetadataId, containerType),
-          ),
-          false,
-        );
-
-        goBackToPreviousHotkeyScope(INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY);
-
-        goBackToPreviousDropdownFocusId();
-      },
-    [goBackToPreviousDropdownFocusId, goBackToPreviousHotkeyScope],
+  const instanceId = useAvailableComponentInstanceId(
+    RecordTitleCellComponentInstanceContext,
   );
 
-  const initFieldInputDraftValue = useInitDraftValueV2();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
-  const openRecordTitleCell = useRecoilCallback(
-    ({ set, snapshot }) =>
-      ({
+  const { getFieldMetadataItemByIdOrThrow } =
+    useGetFieldMetadataItemByIdOrThrow();
+
+  const store = useStore();
+
+  const closeRecordTitleCell = useCallback(
+    (instanceIdFromProps?: string) => {
+      const computedInstanceId = instanceIdFromProps ?? instanceId;
+
+      if (!isDefined(computedInstanceId)) {
+        throw new Error(
+          doNotTranslate(
+            'Instance ID is not defined in closeRecordTitleCell this should not happen.',
+          ),
+        );
+      }
+      store.set(
+        isTitleCellInEditModeComponentState.atomFamily({
+          instanceId: computedInstanceId,
+        }),
+        false,
+      );
+
+      removeFocusItemFromFocusStackById({
+        focusId: computedInstanceId,
+      });
+    },
+    [instanceId, removeFocusItemFromFocusStackById, store],
+  );
+
+  const initFieldInputDraftValue = useInitDraftValue();
+
+  const openRecordTitleCell = useCallback(
+    ({
+      recordId,
+      fieldMetadataItemId,
+      instanceId: instanceIdFromProps,
+    }: OpenTitleCellFunctionParams) => {
+      const computedInstanceId = instanceIdFromProps ?? instanceId;
+
+      if (!isDefined(computedInstanceId)) {
+        throw new Error(
+          doNotTranslate(
+            'Instance ID is not defined in openRecordTitleCell this should not happen.',
+          ),
+        );
+      }
+
+      pushFocusItemToFocusStack({
+        focusId: computedInstanceId,
+        component: {
+          type: FocusComponentType.OPENED_FIELD_INPUT,
+          instanceId: computedInstanceId,
+        },
+        globalHotkeysConfig: {
+          enableGlobalHotkeysConflictingWithKeyboard: false,
+          enableGlobalHotkeysWithModifiers: false,
+        },
+      });
+
+      store.set(
+        isTitleCellInEditModeComponentState.atomFamily({
+          instanceId: computedInstanceId,
+        }),
+        true,
+      );
+
+      const { fieldMetadataItem, objectMetadataItem } =
+        getFieldMetadataItemByIdOrThrow(fieldMetadataItemId);
+
+      const fieldDefinition = formatFieldMetadataItemAsColumnDefinition({
+        field: fieldMetadataItem,
+        objectMetadataItem,
+        position: 0,
+      });
+
+      initFieldInputDraftValue({
         recordId,
-        fieldMetadataId,
-        containerType,
-        customEditHotkeyScopeForField,
-      }: {
-        recordId: string;
-        fieldMetadataId: string;
-        containerType: RecordTitleCellContainerType;
-        customEditHotkeyScopeForField?: HotkeyScope;
-      }) => {
-        if (isDefined(customEditHotkeyScopeForField)) {
-          setHotkeyScopeAndMemorizePreviousScope({
-            scope: customEditHotkeyScopeForField.scope,
-            customScopes: customEditHotkeyScopeForField.customScopes,
-            memoizeKey: INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY,
-          });
-        } else {
-          setHotkeyScopeAndMemorizePreviousScope({
-            scope: TitleInputHotkeyScope.TitleInput,
-            memoizeKey: INLINE_CELL_HOTKEY_SCOPE_MEMOIZE_KEY,
-          });
-        }
-
-        const recordTitleCellId = getRecordTitleCellId(
-          recordId,
-          fieldMetadataId,
-          containerType,
-        );
-        set(isInlineCellInEditModeScopedState(recordTitleCellId), true);
-
-        const recordIndexFieldDefinitions = snapshot
-          .getLoadable(recordIndexFieldDefinitionsState)
-          .getValue();
-
-        const fieldDefinition = recordIndexFieldDefinitions.find(
-          (field) => field.fieldMetadataId === fieldMetadataId,
-        );
-
-        if (!fieldDefinition) {
-          return;
-        }
-
-        initFieldInputDraftValue({
-          recordId,
-          fieldDefinition,
-          fieldComponentInstanceId: recordTitleCellId,
-        });
-      },
-    [initFieldInputDraftValue, setHotkeyScopeAndMemorizePreviousScope],
+        fieldDefinition,
+        fieldComponentInstanceId: computedInstanceId,
+      });
+    },
+    [
+      instanceId,
+      pushFocusItemToFocusStack,
+      initFieldInputDraftValue,
+      getFieldMetadataItemByIdOrThrow,
+      store,
+    ],
   );
 
   return {

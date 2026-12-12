@@ -1,33 +1,31 @@
 /* @license Enterprise */
 
-import { ExecutionContext, Injectable } from '@nestjs/common';
+import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-
-import { Issuer } from 'openid-client';
+import { type Request } from 'express';
 
 import {
   AuthException,
   AuthExceptionCode,
 } from 'src/engine/core-modules/auth/auth.exception';
-import { OIDCAuthStrategy } from 'src/engine/core-modules/auth/strategies/oidc.auth.strategy';
-import { SSOService } from 'src/engine/core-modules/sso/services/sso.service';
+import { OidcAuthStrategy } from 'src/engine/core-modules/auth/strategies/oidc.auth.strategy';
+import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { GuardRedirectService } from 'src/engine/core-modules/guard-redirect/services/guard-redirect.service';
-import { SSOConfiguration } from 'src/engine/core-modules/sso/types/SSOConfigurations.type';
-import { WorkspaceSSOIdentityProvider } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
-import { DomainManagerService } from 'src/engine/core-modules/domain-manager/services/domain-manager.service';
+import { SsoService } from 'src/engine/core-modules/sso/services/sso.service';
+import { type SsoConfiguration } from 'src/engine/core-modules/sso/types/sso-configurations.type';
+import { type WorkspaceSsoIdentityProviderEntity } from 'src/engine/core-modules/sso/workspace-sso-identity-provider.entity';
 
 @Injectable()
-export class OIDCAuthGuard extends AuthGuard('openidconnect') {
+export class OidcAuthGuard extends AuthGuard('openidconnect') {
   constructor(
-    private readonly sSOService: SSOService,
+    private readonly ssoService: SsoService,
     private readonly guardRedirectService: GuardRedirectService,
-    private readonly domainManagerService: DomainManagerService,
+    private readonly workspaceDomainsService: WorkspaceDomainsService,
   ) {
     super();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private getStateByRequest(request: any): {
+  private getStateByRequest(request: Pick<Request, 'params' | 'query'>): {
     identityProviderId: string;
   } {
     if (request.params.identityProviderId) {
@@ -56,7 +54,7 @@ export class OIDCAuthGuard extends AuthGuard('openidconnect') {
     const request = context.switchToHttp().getRequest<Request>();
 
     let identityProvider:
-      | (SSOConfiguration & WorkspaceSSOIdentityProvider)
+      | (SsoConfiguration & WorkspaceSsoIdentityProviderEntity)
       | null = null;
 
     try {
@@ -69,7 +67,7 @@ export class OIDCAuthGuard extends AuthGuard('openidconnect') {
         );
       }
 
-      identityProvider = await this.sSOService.findSSOIdentityProviderById(
+      identityProvider = await this.ssoService.findSsoIdentityProviderById(
         state.identityProviderId,
       );
 
@@ -79,10 +77,12 @@ export class OIDCAuthGuard extends AuthGuard('openidconnect') {
           AuthExceptionCode.INVALID_DATA,
         );
       }
-      const issuer = await Issuer.discover(identityProvider.issuer);
+      const issuer = await this.ssoService.discoverOidcIssuer(
+        identityProvider.issuer,
+      );
 
-      new OIDCAuthStrategy(
-        this.sSOService.getOIDCClient(identityProvider, issuer),
+      new OidcAuthStrategy(
+        this.ssoService.getOidcClient(identityProvider, issuer),
         identityProvider.id,
       );
 
@@ -91,7 +91,7 @@ export class OIDCAuthGuard extends AuthGuard('openidconnect') {
       this.guardRedirectService.dispatchErrorFromGuard(
         context,
         err,
-        this.domainManagerService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
+        this.workspaceDomainsService.getSubdomainAndCustomDomainFromWorkspaceFallbackOnDefaultSubdomain(
           identityProvider?.workspace,
         ),
       );

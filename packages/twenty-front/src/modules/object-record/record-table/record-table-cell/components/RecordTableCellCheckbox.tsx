@@ -1,40 +1,56 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
+import { useLingui } from '@lingui/react/macro';
 import { useCallback } from 'react';
+import { themeCssVariables } from 'twenty-ui/theme';
 
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidth';
+import { RECORD_TABLE_COLUMN_CHECKBOX_WIDTH_CLASS_NAME } from '@/object-record/record-table/constants/RecordTableColumnCheckboxWidthClassName';
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
 import { useRecordTableRowContextOrThrow } from '@/object-record/record-table/contexts/RecordTableRowContext';
-import { RecordTableTd } from '@/object-record/record-table/record-table-cell/components/RecordTableTd';
-import { useSetCurrentRowSelected } from '@/object-record/record-table/record-table-row/hooks/useSetCurrentRowSelected';
-import { Checkbox } from 'twenty-ui/input';
-
-export const TABLE_CELL_CHECKBOX_MIN_WIDTH = '24px';
+import { useRecordTableRowDraggableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableRowDraggableContext';
+import { useToggleRecordSelection } from '@/object-record/record-selection/hooks/useToggleRecordSelection';
+import { RecordTableCellStyleWrapper } from '@/object-record/record-table/record-table-cell/components/RecordTableCellStyleWrapper';
+import { Checkbox } from 'twenty-ui/primitives/input';
 
 const StyledContainer = styled.div`
   align-items: center;
   cursor: pointer;
   display: flex;
-  height: 32px;
+  height: ${RECORD_TABLE_ROW_HEIGHT}px;
   justify-content: center;
-  min-width: ${TABLE_CELL_CHECKBOX_MIN_WIDTH};
-`;
-
-const StyledRecordTableTd = styled(RecordTableTd)`
-  border-left: 1px solid transparent;
+  min-width: ${RECORD_TABLE_COLUMN_CHECKBOX_WIDTH};
+  padding-right: ${themeCssVariables.spacing[1]};
+  width: ${RECORD_TABLE_COLUMN_CHECKBOX_WIDTH};
 `;
 
 export const RecordTableCellCheckbox = () => {
-  const { isSelected } = useRecordTableRowContextOrThrow();
+  const { t } = useLingui();
 
-  const { setCurrentRowSelected } = useSetCurrentRowSelected();
+  const { isSelected, recordId } = useRecordTableRowContextOrThrow();
+  const { isDragging } = useRecordTableRowDraggableContextOrThrow();
 
-  const handleClick = useCallback(() => {
-    setCurrentRowSelected(!isSelected);
-  }, [isSelected, setCurrentRowSelected]);
+  const { toggleRecordSelection } = useToggleRecordSelection();
+
+  const handleClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      toggleRecordSelection({
+        recordId,
+        shouldSelectRange: event.shiftKey,
+      });
+    },
+    [recordId, toggleRecordSelection],
+  );
 
   return (
-    <StyledRecordTableTd isSelected={isSelected} hasRightBorder={false}>
+    <RecordTableCellStyleWrapper
+      isSelected={isSelected}
+      isDragging={isDragging}
+      hasRightBorder={false}
+      widthClassName={RECORD_TABLE_COLUMN_CHECKBOX_WIDTH_CLASS_NAME}
+    >
       <StyledContainer onClick={handleClick} data-select-disable>
-        <Checkbox hoverable checked={isSelected} />
+        <Checkbox hoverable checked={isSelected} aria-label={t`Select row`} />
       </StyledContainer>
-    </StyledRecordTableTd>
+    </RecordTableCellStyleWrapper>
   );
 };

@@ -1,212 +1,469 @@
-import { UseFilters, UseGuards } from '@nestjs/common';
+import {
+  UseFilters,
+  UseGuards,
+  UseInterceptors,
+  UsePipes,
+} from '@nestjs/common';
 import {
   Args,
+  Context,
   Mutation,
   Parent,
   Query,
   ResolveField,
-  Resolver,
 } from '@nestjs/graphql';
 
-import { FeatureFlagKey } from 'src/engine/core-modules/feature-flag/enums/feature-flag-key.enum';
-import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
-import { FileService } from 'src/engine/core-modules/file/services/file.service';
-import { UserWorkspaceService } from 'src/engine/core-modules/user-workspace/user-workspace.service';
-import { WorkspaceMember } from 'src/engine/core-modules/user/dtos/workspace-member.dto';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { AuthWorkspaceMemberId } from 'src/engine/decorators/auth/auth-workspace-member-id.decorator';
+import { isDefined } from 'twenty-shared/utils';
+
+import { MetadataResolver } from 'src/engine/api/graphql/graphql-config/decorators/metadata-resolver.decorator';
+import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
+import { ApplicationService } from 'src/engine/core-modules/application/application.service';
+import { PreventNestToAutoLogGraphqlErrorsFilter } from 'src/engine/core-modules/graphql/filters/prevent-nest-to-auto-log-graphql-errors.filter';
+import { ResolverValidationPipe } from 'src/engine/core-modules/graphql/pipes/resolver-validation.pipe';
+import { WorkspaceMemberDTO } from 'src/engine/core-modules/user/dtos/workspace-member.dto';
+import { type FlatWorkspaceMember } from 'src/engine/core-modules/user/types/flat-workspace-member.type';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { type IDataloaders } from 'src/engine/dataloaders/dataloader.interface';
+import { AuthUserWorkspaceId } from 'src/engine/decorators/auth/auth-user-workspace-id.decorator';
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
-import { SettingsPermissionsGuard } from 'src/engine/guards/settings-permissions.guard';
-import { UserAuthGuard } from 'src/engine/guards/user-auth.guard';
-import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
+import { ADMIN_ROLE_UNIVERSAL_IDENTIFIER } from 'src/engine/metadata-modules/role/constants/admin-role-universal-identifier.constant';
+import { isPrivatableEntityVisibleToCaller } from 'src/engine/permissions/metadata-permissions/utils/is-privatable-entity-visible-to-caller.util';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
+import { AiAgentRoleService } from 'src/engine/metadata-modules/ai/ai-agent-role/ai-agent-role.service';
+import { AgentDTO } from 'src/engine/metadata-modules/ai/ai-agent/dtos/agent.dto';
+import { FieldPermissionDTO } from 'src/engine/metadata-modules/object-permission/dtos/field-permission.dto';
 import { ObjectPermissionDTO } from 'src/engine/metadata-modules/object-permission/dtos/object-permission.dto';
+import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
+import { UpsertFieldPermissionsInput } from 'src/engine/metadata-modules/object-permission/dtos/upsert-field-permissions.input';
 import { UpsertObjectPermissionsInput } from 'src/engine/metadata-modules/object-permission/dtos/upsert-object-permissions.input';
+import { FieldPermissionService } from 'src/engine/metadata-modules/object-permission/field-permission/field-permission.service';
 import { ObjectPermissionService } from 'src/engine/metadata-modules/object-permission/object-permission.service';
-import { SettingPermissionType } from 'src/engine/metadata-modules/permissions/constants/setting-permission-type.constants';
+import { fromFlatFieldPermissionToFieldPermissionDto } from 'src/engine/metadata-modules/object-permission/utils/from-flat-field-permission-to-field-permission-dto.util';
+import { fromFlatObjectPermissionToObjectPermissionDto } from 'src/engine/metadata-modules/object-permission/utils/from-flat-object-permission-to-object-permission-dto.util';
+import { RolePermissionFlagDTO } from 'src/engine/metadata-modules/role-permission-flag/dtos/role-permission-flag.dto';
+import { UpsertPermissionFlagsInput } from 'src/engine/metadata-modules/role-permission-flag/dtos/upsert-permission-flags.input';
+import { RolePermissionFlagService } from 'src/engine/metadata-modules/role-permission-flag/role-permission-flag.service';
+import { fromFlatRolePermissionFlagToRolePermissionFlagDto } from 'src/engine/metadata-modules/role-permission-flag/utils/from-flat-role-permission-flag-to-role-permission-flag-dto.util';
 import {
   PermissionsException,
   PermissionsExceptionCode,
   PermissionsExceptionMessage,
-} from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/metadata-modules/permissions/utils/permissions-graphql-api-exception.filter';
-import { CreateRoleInput } from 'src/engine/metadata-modules/role/dtos/create-role-input.dto';
-import { RoleDTO } from 'src/engine/metadata-modules/role/dtos/role.dto';
-import { UpdateRoleInput } from 'src/engine/metadata-modules/role/dtos/update-role-input.dto';
+} from 'src/engine/permissions/permissions.exception';
+import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/permissions/utils/permissions-graphql-api-exception.filter';
+import { ROLE_ASSIGNMENT_ACCESS_POLICY } from 'src/engine/metadata-modules/role/constants/role-assignment-access-policy.constant';
+import { ROLE_READ_ACCESS_POLICY } from 'src/engine/metadata-modules/role/constants/role-read-access-policy.constant';
+import { ROLE_WRITE_ACCESS_POLICY } from 'src/engine/metadata-modules/role/constants/role-write-access-policy.constant';
+import { CreateRoleInput } from 'src/engine/metadata-modules/role/dtos/create-role.input';
+import {
+  ApiKeyForRoleDTO,
+  RoleDTO,
+} from 'src/engine/metadata-modules/role/dtos/role.dto';
+import { UpdateRoleInput } from 'src/engine/metadata-modules/role/dtos/update-role.input';
 import { RoleService } from 'src/engine/metadata-modules/role/role.service';
-import { SettingPermissionDTO } from 'src/engine/metadata-modules/setting-permission/dtos/setting-permission.dto';
-import { UpsertSettingPermissionsInput } from 'src/engine/metadata-modules/setting-permission/dtos/upsert-setting-permission-input';
-import { SettingPermissionService } from 'src/engine/metadata-modules/setting-permission/setting-permission.service';
-import { UserRoleService } from 'src/engine/metadata-modules/user-role/user-role.service';
-import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
+import { UpsertRowLevelPermissionRulesInput } from 'src/engine/metadata-modules/row-level-permission-predicate/dtos/inputs/upsert-row-level-permission-rules.input';
+import { RowLevelPermissionPredicateGroupDTO } from 'src/engine/metadata-modules/row-level-permission-predicate/dtos/row-level-permission-predicate-group.dto';
+import { RowLevelPermissionRuleDTO } from 'src/engine/metadata-modules/row-level-permission-predicate/dtos/row-level-permission-rule.dto';
+import { RowLevelPermissionPredicateDTO } from 'src/engine/metadata-modules/row-level-permission-predicate/dtos/row-level-permission-predicate.dto';
+import { UpsertRowLevelPermissionRulesResultDTO } from 'src/engine/metadata-modules/row-level-permission-predicate/dtos/upsert-row-level-permission-rules-result.dto';
+import { RowLevelPermissionPredicateGraphqlApiExceptionFilter } from 'src/engine/metadata-modules/row-level-permission-predicate/filters/row-level-permission-predicate-graphql-api-exception.filter';
+import { RowLevelPermissionPredicateService } from 'src/engine/metadata-modules/row-level-permission-predicate/services/row-level-permission-predicate.service';
+import { AccessGroupPropagationProgressReadService } from 'src/engine/permissions/access-group-propagation-progress-read.service';
+import { AccessGroupPropagationProgressDTO } from 'src/engine/permissions/dtos/access-group-propagation-progress.dto';
+import { RolePermissionsService } from 'src/engine/permissions/role-permissions.service';
+import { RoleAssignmentWriteService } from 'src/engine/permissions/role-assignment/role-assignment-write.service';
+import { WorkspaceMigrationGraphqlApiExceptionInterceptor } from 'src/engine/workspace-manager/workspace-migration/interceptors/workspace-migration-graphql-api-exception.interceptor';
+import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 
-@Resolver(() => RoleDTO)
-@UseGuards(WorkspaceAuthGuard)
-@UseGuards(SettingsPermissionsGuard(SettingPermissionType.ROLES))
-@UseFilters(PermissionsGraphqlApiExceptionFilter)
+@MetadataResolver(() => RoleDTO)
+@UsePipes(ResolverValidationPipe)
+@UseFilters(
+  RowLevelPermissionPredicateGraphqlApiExceptionFilter,
+  PermissionsGraphqlApiExceptionFilter,
+  PreventNestToAutoLogGraphqlErrorsFilter,
+  AuthGraphqlApiExceptionFilter,
+)
+@UseInterceptors(WorkspaceMigrationGraphqlApiExceptionInterceptor)
 export class RoleResolver {
   constructor(
-    private readonly userRoleService: UserRoleService,
+    private readonly roleAssignmentWriteService: RoleAssignmentWriteService,
+    private readonly rolePermissionsService: RolePermissionsService,
     private readonly roleService: RoleService,
-    private readonly userWorkspaceService: UserWorkspaceService,
-    private readonly featureFlagService: FeatureFlagService,
     private readonly objectPermissionService: ObjectPermissionService,
-    private readonly settingPermissionService: SettingPermissionService,
-    private readonly fileService: FileService,
+    private readonly rolePermissionFlagService: RolePermissionFlagService,
+    private readonly agentRoleService: AiAgentRoleService,
+    private readonly fieldPermissionService: FieldPermissionService,
+    private readonly applicationService: ApplicationService,
+    private readonly rowLevelPermissionPredicateService: RowLevelPermissionPredicateService,
+    private readonly workspaceManyOrAllFlatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
+    private readonly accessGroupPropagationProgressReadService: AccessGroupPropagationProgressReadService,
   ) {}
 
   @Query(() => [RoleDTO])
-  async getRoles(@AuthWorkspace() workspace: Workspace): Promise<RoleDTO[]> {
+  @UseGuards(AccessPolicyGuard(ROLE_READ_ACCESS_POLICY))
+  async getRoles(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+  ): Promise<RoleDTO[]> {
     return this.roleService.getWorkspaceRoles(workspace.id);
   }
 
-  @Mutation(() => WorkspaceMember)
-  @UseGuards(UserAuthGuard)
-  async updateWorkspaceMemberRole(
-    @AuthWorkspace() workspace: Workspace,
-    @Args('workspaceMemberId') workspaceMemberId: string,
-    @Args('roleId', { type: () => String }) roleId: string,
-    @AuthWorkspaceMemberId()
-    updatorWorkspaceMemberId: string,
-  ): Promise<WorkspaceMember> {
-    if (updatorWorkspaceMemberId === workspaceMemberId) {
+  @Query(() => RoleDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_READ_ACCESS_POLICY))
+  async getRole(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('id', { type: () => UUIDScalarType }) id: string,
+  ): Promise<RoleDTO> {
+    const role = await this.roleService.getRoleById(id, workspace.id);
+
+    if (!isDefined(role)) {
       throw new PermissionsException(
-        PermissionsExceptionMessage.CANNOT_UPDATE_SELF_ROLE,
-        PermissionsExceptionCode.CANNOT_UPDATE_SELF_ROLE,
+        PermissionsExceptionMessage.ROLE_NOT_FOUND,
+        PermissionsExceptionCode.ROLE_NOT_FOUND,
       );
     }
 
-    const workspaceMember =
-      await this.userWorkspaceService.getWorkspaceMemberOrThrow({
+    return role;
+  }
+
+  @Query(() => AccessGroupPropagationProgressDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_READ_ACCESS_POLICY))
+  async accessGroupPropagationProgress(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+  ): Promise<AccessGroupPropagationProgressDTO> {
+    return this.accessGroupPropagationProgressReadService.findProgress(
+      workspace.id,
+    );
+  }
+
+  @Mutation(() => WorkspaceMemberDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_ASSIGNMENT_ACCESS_POLICY))
+  async updateWorkspaceMemberRole(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('workspaceMemberId', { type: () => UUIDScalarType })
+    workspaceMemberId: string,
+    @Args('roleId', { type: () => UUIDScalarType }) roleId: string,
+    @AuthUserWorkspaceId()
+    actingUserWorkspaceId: string,
+  ): Promise<WorkspaceMemberDTO> {
+    const { workspaceMember, userWorkspaceId } =
+      await this.roleAssignmentWriteService.assignRoleToWorkspaceMember({
+        workspaceId: workspace.id,
         workspaceMemberId,
-        workspaceId: workspace.id,
+        roleId,
+        actingUserWorkspaceId,
       });
 
-    const userWorkspace =
-      await this.userWorkspaceService.getUserWorkspaceForUserOrThrow({
-        userId: workspaceMember.userId,
-        workspaceId: workspace.id,
-      });
-
-    await this.userRoleService.assignRoleToUserWorkspace({
-      userWorkspaceId: userWorkspace.id,
-      workspaceId: workspace.id,
-      roleId,
-    });
-
-    const roles = await this.userRoleService
-      .getRolesByUserWorkspaces({
-        userWorkspaceIds: [userWorkspace.id],
+    const roles = await this.rolePermissionsService
+      .findRolesByUserWorkspaceIds({
+        userWorkspaceIds: [userWorkspaceId],
         workspaceId: workspace.id,
       })
       .then(
         (rolesByUserWorkspaces) =>
-          rolesByUserWorkspaces?.get(userWorkspace.id) ?? [],
+          rolesByUserWorkspaces?.get(userWorkspaceId) ?? [],
       );
 
     return {
       ...workspaceMember,
-      userWorkspaceId: userWorkspace.id,
+      userWorkspaceId,
       roles,
-    } as WorkspaceMember;
+    } as WorkspaceMemberDTO;
   }
 
   @Mutation(() => RoleDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
   async createOneRole(
-    @AuthWorkspace() workspace: Workspace,
+    @AuthWorkspace() workspace: WorkspaceEntity,
     @Args('createRoleInput') createRoleInput: CreateRoleInput,
   ): Promise<RoleDTO> {
-    await this.validatePermissionsV2EnabledOrThrow(workspace);
+    const { id: workspaceId } = workspace;
+    const { workspaceCustomFlatApplication } =
+      await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
+        {
+          workspaceId,
+        },
+      );
 
     return await this.roleService.createRole({
-      workspaceId: workspace.id,
+      workspaceId,
       input: createRoleInput,
+      ownerFlatApplication: workspaceCustomFlatApplication,
     });
   }
 
   @Mutation(() => RoleDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
   async updateOneRole(
-    @AuthWorkspace() workspace: Workspace,
+    @AuthWorkspace() workspace: WorkspaceEntity,
     @Args('updateRoleInput') updateRoleInput: UpdateRoleInput,
+    @AuthUserWorkspaceId({ allowUndefined: true })
+    actingUserWorkspaceId?: string,
   ): Promise<RoleDTO> {
-    await this.validatePermissionsV2EnabledOrThrow(workspace);
-
     const role = await this.roleService.updateRole({
       input: updateRoleInput,
       workspaceId: workspace.id,
+      actingRoleIds: await this.getActingRoleIds({
+        workspaceId: workspace.id,
+        actingUserWorkspaceId,
+      }),
     });
 
     return role;
   }
 
   @Mutation(() => String)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
   async deleteOneRole(
-    @AuthWorkspace() workspace: Workspace,
-    @Args('roleId') roleId: string,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('roleId', { type: () => UUIDScalarType }) roleId: string,
+    @AuthUserWorkspaceId({ allowUndefined: true })
+    actingUserWorkspaceId?: string,
   ): Promise<string> {
-    await this.validatePermissionsV2EnabledOrThrow(workspace);
-
-    const deletedRoleId = await this.roleService.deleteRole(
+    const deletedRole = await this.roleService.deleteRole({
       roleId,
-      workspace.id,
-    );
+      workspaceId: workspace.id,
+      actingRoleIds: await this.getActingRoleIds({
+        workspaceId: workspace.id,
+        actingUserWorkspaceId,
+      }),
+    });
 
-    return deletedRoleId;
+    return deletedRole.id;
+  }
+
+  // Lockout protection only applies to human actors; API-key callers have no user workspace
+  private async getActingRoleIds({
+    workspaceId,
+    actingUserWorkspaceId,
+  }: {
+    workspaceId: string;
+    actingUserWorkspaceId?: string;
+  }): Promise<string[] | undefined> {
+    if (!isDefined(actingUserWorkspaceId)) {
+      return undefined;
+    }
+
+    return this.rolePermissionsService.findUserWorkspaceRoleIdsOrThrow({
+      workspaceId,
+      userWorkspaceId: actingUserWorkspaceId,
+    });
   }
 
   @Mutation(() => [ObjectPermissionDTO])
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
   async upsertObjectPermissions(
-    @AuthWorkspace() workspace: Workspace,
+    @AuthWorkspace() workspace: WorkspaceEntity,
     @Args('upsertObjectPermissionsInput')
     upsertObjectPermissionsInput: UpsertObjectPermissionsInput,
   ): Promise<ObjectPermissionDTO[]> {
-    await this.validatePermissionsV2EnabledOrThrow(workspace);
-
-    return this.objectPermissionService.upsertObjectPermissions({
-      workspaceId: workspace.id,
-      input: upsertObjectPermissionsInput,
-    });
+    const flatObjectPermissions =
+      await this.objectPermissionService.upsertObjectPermissions({
+        workspaceId: workspace.id,
+        input: upsertObjectPermissionsInput,
+      });
+    return flatObjectPermissions.map(
+      fromFlatObjectPermissionToObjectPermissionDto,
+    );
   }
 
-  @Mutation(() => [SettingPermissionDTO])
-  async upsertSettingPermissions(
-    @AuthWorkspace() workspace: Workspace,
-    @Args('upsertSettingPermissionsInput')
-    upsertSettingPermissionsInput: UpsertSettingPermissionsInput,
-  ): Promise<SettingPermissionDTO[]> {
-    await this.validatePermissionsV2EnabledOrThrow(workspace);
+  @Mutation(() => [RolePermissionFlagDTO])
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
+  async upsertPermissionFlags(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('upsertPermissionFlagsInput')
+    upsertPermissionFlagsInput: UpsertPermissionFlagsInput,
+  ): Promise<RolePermissionFlagDTO[]> {
+    const flatRolePermissionFlags =
+      await this.rolePermissionFlagService.upsertPermissionFlags({
+        workspaceId: workspace.id,
+        input: upsertPermissionFlagsInput,
+      });
+    const { flatPermissionFlagMaps } =
+      await this.workspaceManyOrAllFlatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId: workspace.id,
+          flatMapsKeys: ['flatPermissionFlagMaps'],
+        },
+      );
 
-    return this.settingPermissionService.upsertSettingPermissions({
-      workspaceId: workspace.id,
-      input: upsertSettingPermissionsInput,
-    });
+    return flatRolePermissionFlags.map((flatRolePermissionFlag) =>
+      fromFlatRolePermissionFlagToRolePermissionFlagDto(
+        flatRolePermissionFlag,
+        flatPermissionFlagMaps,
+      ),
+    );
   }
 
-  @ResolveField('workspaceMembers', () => [WorkspaceMember])
+  @Mutation(() => [FieldPermissionDTO])
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
+  async upsertFieldPermissions(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('upsertFieldPermissionsInput')
+    upsertFieldPermissionsInput: UpsertFieldPermissionsInput,
+  ): Promise<FieldPermissionDTO[]> {
+    const flatFieldPermissions =
+      await this.fieldPermissionService.upsertFieldPermissions({
+        workspaceId: workspace.id,
+        input: upsertFieldPermissionsInput,
+      });
+    return flatFieldPermissions.map(
+      fromFlatFieldPermissionToFieldPermissionDto,
+    );
+  }
+
+  @Mutation(() => UpsertRowLevelPermissionRulesResultDTO)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
+  async upsertRowLevelPermissionRules(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('input')
+    input: UpsertRowLevelPermissionRulesInput,
+  ): Promise<UpsertRowLevelPermissionRulesResultDTO> {
+    return this.rowLevelPermissionPredicateService.upsertRowLevelPermissionRules(
+      {
+        workspaceId: workspace.id,
+        input,
+      },
+    );
+  }
+
+  @Mutation(() => Boolean)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
+  async assignRoleToAgent(
+    @Args('agentId', { type: () => UUIDScalarType }) agentId: string,
+    @Args('roleId', { type: () => UUIDScalarType }) roleId: string,
+    @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
+  ) {
+    await this.agentRoleService.assignRoleToAgent({
+      agentId,
+      roleId,
+      workspaceId,
+    });
+
+    return true;
+  }
+
+  @Mutation(() => Boolean)
+  @UseGuards(AccessPolicyGuard(ROLE_WRITE_ACCESS_POLICY))
+  async removeRoleFromAgent(
+    @Args('agentId', { type: () => UUIDScalarType }) agentId: string,
+    @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
+  ) {
+    await this.agentRoleService.removeRoleFromAgent({
+      agentId,
+      workspaceId,
+    });
+
+    return true;
+  }
+
+  // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+  @ResolveField('areRecordPermissionsEditable', () => Boolean)
+  @UseGuards(NoPermissionGuard)
+  getAreRecordPermissionsEditable(@Parent() role: RoleDTO): boolean {
+    return (
+      role.isEditable ||
+      role.universalIdentifier === ADMIN_ROLE_UNIVERSAL_IDENTIFIER
+    );
+  }
+
+  @ResolveField('workspaceMembers', () => [WorkspaceMemberDTO])
+  @UseGuards(NoPermissionGuard)
   async getWorkspaceMembersAssignedToRole(
     @Parent() role: RoleDTO,
-    @AuthWorkspace() workspace: Workspace,
-  ): Promise<WorkspaceMemberWorkspaceEntity[]> {
-    const workspaceMembers =
-      await this.userRoleService.getWorkspaceMembersAssignedToRole(
-        role.id,
-        workspace.id,
-      );
-
-    return workspaceMembers;
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<FlatWorkspaceMember[]> {
+    return context.loaders.workspaceMembersByRoleIdLoader.load({
+      workspaceId: workspace.id,
+      roleId: role.id,
+    });
   }
 
-  private async validatePermissionsV2EnabledOrThrow(workspace: Workspace) {
-    const isPermissionsV2Enabled =
-      await this.featureFlagService.isFeatureEnabled(
-        FeatureFlagKey.IS_PERMISSIONS_V2_ENABLED,
-        workspace.id,
-      );
+  @ResolveField('agents', () => [AgentDTO])
+  @UseGuards(NoPermissionGuard)
+  async getAgentsAssignedToRole(
+    @Parent() role: RoleDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<AgentDTO[]> {
+    const agents = await context.loaders.agentsByRoleIdLoader.load({
+      workspaceId: workspace.id,
+      roleId: role.id,
+    });
 
-    if (!isPermissionsV2Enabled) {
-      throw new PermissionsException(
-        PermissionsExceptionMessage.PERMISSIONS_V2_NOT_ENABLED,
-        PermissionsExceptionCode.PERMISSIONS_V2_NOT_ENABLED,
-      );
-    }
+    return agents.filter((agent) =>
+      isPrivatableEntityVisibleToCaller({ privatableEntity: agent }),
+    );
+  }
+
+  @ResolveField('apiKeys', () => [ApiKeyForRoleDTO])
+  @UseGuards(NoPermissionGuard)
+  async getApiKeysAssignedToRole(
+    @Parent() role: RoleDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<ApiKeyForRoleDTO[]> {
+    return context.loaders.apiKeysByRoleIdLoader.load({
+      workspaceId: workspace.id,
+      roleId: role.id,
+    });
+  }
+
+  @ResolveField(
+    'rowLevelPermissionPredicates',
+    () => [RowLevelPermissionPredicateDTO],
+    { nullable: true },
+  )
+  @UseGuards(NoPermissionGuard)
+  async getRowLevelPermissionPredicatesForRole(
+    @Parent() role: RoleDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<RowLevelPermissionPredicateDTO[]> {
+    const { rowLevelPermissionPredicates } =
+      await context.loaders.rowLevelPermissionsByRoleIdLoader.load({
+        workspaceId: workspace.id,
+        roleId: role.id,
+      });
+
+    return rowLevelPermissionPredicates;
+  }
+
+  @ResolveField(
+    'rowLevelPermissionPredicateGroups',
+    () => [RowLevelPermissionPredicateGroupDTO],
+    { nullable: true },
+  )
+  @UseGuards(NoPermissionGuard)
+  async getRowLevelPermissionPredicateGroupsForRole(
+    @Parent() role: RoleDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<RowLevelPermissionPredicateGroupDTO[]> {
+    const { rowLevelPermissionPredicateGroups } =
+      await context.loaders.rowLevelPermissionsByRoleIdLoader.load({
+        workspaceId: workspace.id,
+        roleId: role.id,
+      });
+
+    return rowLevelPermissionPredicateGroups;
+  }
+
+  @ResolveField('rowLevelPermissionRules', () => [RowLevelPermissionRuleDTO], {
+    nullable: true,
+  })
+  @UseGuards(NoPermissionGuard)
+  async getRowLevelPermissionRulesForRole(
+    @Parent() role: RoleDTO,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Context() context: { loaders: IDataloaders },
+  ): Promise<RowLevelPermissionRuleDTO[]> {
+    const { rowLevelPermissionRules } =
+      await context.loaders.rowLevelPermissionsByRoleIdLoader.load({
+        workspaceId: workspace.id,
+        roleId: role.id,
+      });
+
+    return rowLevelPermissionRules;
   }
 }

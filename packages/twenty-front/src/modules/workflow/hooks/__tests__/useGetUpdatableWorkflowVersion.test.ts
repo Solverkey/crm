@@ -1,8 +1,17 @@
+import { useGetUpdatableWorkflowVersionOrThrow } from '@/workflow/hooks/useGetUpdatableWorkflowVersionOrThrow';
+import { type WorkflowWithCurrentVersion } from '@/workflow/types/Workflow';
 import { renderHook } from '@testing-library/react';
-import { useGetUpdatableWorkflowVersion } from '@/workflow/hooks/useGetUpdatableWorkflowVersion';
-import { WorkflowWithCurrentVersion } from '@/workflow/types/Workflow';
 
 const mockCreateDraftFromWorkflowVersion = jest.fn().mockResolvedValue('457');
+const mockWorkflowId = '123';
+const mockInstanceId = 'workflow-visualizer-instance';
+const mockWorkflow = {
+  id: mockWorkflowId,
+  currentVersion: {
+    id: '456',
+    status: 'DRAFT',
+  },
+} as WorkflowWithCurrentVersion;
 
 jest.mock('@/workflow/hooks/useCreateDraftFromWorkflowVersion', () => ({
   useCreateDraftFromWorkflowVersion: () => ({
@@ -10,43 +19,78 @@ jest.mock('@/workflow/hooks/useCreateDraftFromWorkflowVersion', () => ({
   }),
 }));
 
-describe('useGetUpdatableWorkflowVersion', () => {
-  const mockWorkflow = (status: 'ACTIVE' | 'DRAFT') =>
-    ({
-      id: '123',
-      __typename: 'Workflow',
-      statuses: [],
-      lastPublishedVersionId: '1',
-      name: 'toto',
-      versions: [],
-      currentVersion: {
-        id: '456',
-        name: 'toto',
-        createdAt: '2024-07-03T20:03:35.064Z',
-        updatedAt: '2024-07-03T20:03:35.064Z',
-        workflowId: '123',
-        __typename: 'WorkflowVersion',
-        status,
-        steps: [],
-        trigger: null,
-      },
-    }) as WorkflowWithCurrentVersion;
+jest.mock('@/object-metadata/hooks/useApolloCoreClient', () => ({
+  useApolloCoreClient: () => ({ query: jest.fn() }),
+}));
 
-  it('should not create workflow version if draft version exists', async () => {
-    const { result } = renderHook(() => useGetUpdatableWorkflowVersion());
-    const workflowVersionId = await result.current.getUpdatableWorkflowVersion(
-      mockWorkflow('DRAFT'),
+jest.mock(
+  '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue',
+  () => ({
+    useAtomComponentStateValue: jest.fn(() => mockWorkflowId),
+  }),
+);
+
+jest.mock('@/workflow/hooks/useWorkflowWithCurrentVersion', () => ({
+  useWorkflowWithCurrentVersion: jest.fn((workflowId) =>
+    workflowId === mockWorkflowId ? mockWorkflow : undefined,
+  ),
+}));
+
+describe('useGetUpdatableWorkflowVersionOrThrow', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should return draft version id when current version is draft', async () => {
+    const { result } = renderHook(() =>
+      useGetUpdatableWorkflowVersionOrThrow(mockInstanceId),
     );
+    const workflowVersionId =
+      await result.current.getUpdatableWorkflowVersion();
+
     expect(mockCreateDraftFromWorkflowVersion).not.toHaveBeenCalled();
     expect(workflowVersionId).toEqual('456');
   });
 
-  it('should create workflow version if no draft version exists', async () => {
-    const { result } = renderHook(() => useGetUpdatableWorkflowVersion());
-    const workflowVersionId = await result.current.getUpdatableWorkflowVersion(
-      mockWorkflow('ACTIVE'),
+  it('should create draft from active version when current version is active', async () => {
+    const mockActiveWorkflow = {
+      ...mockWorkflow,
+      currentVersion: {
+        ...mockWorkflow.currentVersion,
+        status: 'ACTIVE',
+      },
+    } as WorkflowWithCurrentVersion;
+
+    const {
+      useWorkflowWithCurrentVersion,
+    } = require('@/workflow/hooks/useWorkflowWithCurrentVersion');
+    useWorkflowWithCurrentVersion.mockReturnValue(mockActiveWorkflow);
+
+    const { result } = renderHook(() =>
+      useGetUpdatableWorkflowVersionOrThrow(mockInstanceId),
     );
-    expect(mockCreateDraftFromWorkflowVersion).toHaveBeenCalled();
+    const workflowVersionId =
+      await result.current.getUpdatableWorkflowVersion();
+
+    expect(mockCreateDraftFromWorkflowVersion).toHaveBeenCalledWith({
+      workflowId: mockWorkflowId,
+      workflowVersionIdToCopy: '456',
+    });
     expect(workflowVersionId).toEqual('457');
+  });
+
+  it('should throw an error when workflow is not found', async () => {
+    const {
+      useWorkflowWithCurrentVersion,
+    } = require('@/workflow/hooks/useWorkflowWithCurrentVersion');
+    useWorkflowWithCurrentVersion.mockReturnValue(undefined);
+
+    const { result } = renderHook(() =>
+      useGetUpdatableWorkflowVersionOrThrow(mockInstanceId),
+    );
+
+    await expect(result.current.getUpdatableWorkflowVersion()).rejects.toThrow(
+      'Failed to get updatable workflow version',
+    );
   });
 });

@@ -1,103 +1,152 @@
-import { MockedResponse } from '@apollo/client/testing';
 import { act, renderHook } from '@testing-library/react';
-import { useRecoilValue, useSetRecoilState } from 'recoil';
 
 import { useOpenCreateActivityDrawer } from '@/activities/hooks/useOpenCreateActivityDrawer';
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { viewableRecordIdState } from '@/object-record/record-right-drawer/states/viewableRecordIdState';
-import gql from 'graphql-tag';
-import pick from 'lodash.pick';
+import { activityTargetableEntityArrayState } from '@/activities/states/activityTargetableEntityArrayState';
+import { isUpsertingActivityInDBState } from '@/activities/states/isCreatingActivityInDBState';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
-import { mockedTasks } from '~/testing/mock-data/tasks';
 
-const mockedDate = '2024-03-15T12:00:00.000Z';
-const toISOStringMock = jest.fn(() => mockedDate);
-global.Date.prototype.toISOString = toISOStringMock;
+const mockCreateOneNote = jest.fn();
+const mockCreateManyNoteTargets = jest.fn();
 
-const mockedActivity = {
-  ...pick(mockedTasks[0], ['id', 'title', 'body', 'type', 'status', 'dueAt']),
-  updatedAt: mockedDate,
-};
+jest.mock('@/object-record/hooks/useCreateOneRecord', () => ({
+  useCreateOneRecord: () => ({ createOneRecord: mockCreateOneNote }),
+}));
 
-const mocks: MockedResponse[] = [
-  {
-    request: {
-      query: gql`
-        mutation CreateOneActivity($input: ActivityCreateInput!) {
-          createActivity(data: $input) {
-            __typename
-            createdAt
-            reminderAt
-            authorId
-            title
-            status
-            updatedAt
-            body
-            dueAt
-            type
-            id
-            assigneeId
-          }
-        }
-      `,
-      variables: {
-        input: mockedActivity,
-      },
-    },
-    result: jest.fn(() => ({
-      data: {
-        createActivity: {
-          ...mockedActivity,
-          __typename: 'Activity',
-          assigneeId: '',
-          authorId: '1',
-          reminderAt: null,
-          createdAt: mockedDate,
-        },
-      },
-    })),
-  },
-];
+jest.mock('@/object-record/hooks/useCreateManyRecords', () => ({
+  useCreateManyRecords: () => ({
+    createManyRecords: mockCreateManyNoteTargets,
+  }),
+}));
+
+const mockOpenRecordInSidePanel = jest.fn();
+
+jest.mock('@/side-panel/hooks/useOpenRecordInSidePanel', () => ({
+  useOpenRecordInSidePanel: () => ({
+    openRecordInSidePanel: mockOpenRecordInSidePanel,
+  }),
+}));
 
 const Wrapper = getJestMetadataAndApolloMocksWrapper({
-  apolloMocks: mocks,
+  apolloMocks: [],
 });
 
-const mockObjectMetadataItems = generatedMockObjectMetadataItems;
+const fakeNoteId = 'fake-note-id';
 
 describe('useOpenCreateActivityDrawer', () => {
-  it('works as expected', async () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCreateOneNote.mockResolvedValue({ id: fakeNoteId });
+    mockCreateManyNoteTargets.mockResolvedValue([]);
+  });
+
+  it('should create a note without an empty junction record then open the side panel', async () => {
     const { result } = renderHook(
-      () => {
-        const openActivityRightDrawer = useOpenCreateActivityDrawer({
-          activityObjectNameSingular: CoreObjectNameSingular.Note,
-        });
-        const viewableRecordId = useRecoilValue(viewableRecordIdState);
-        const setObjectMetadataItems = useSetRecoilState(
-          objectMetadataItemsState,
-        );
-        return {
-          openActivityRightDrawer,
-          viewableRecordId,
-          setObjectMetadataItems,
-        };
-      },
-      {
-        wrapper: Wrapper,
-      },
+      () =>
+        useOpenCreateActivityDrawer({
+          activityObjectNameSingular: StandardObjectNameSingular.Note,
+        }),
+      { wrapper: Wrapper },
     );
 
-    act(() => {
-      result.current.setObjectMetadataItems(mockObjectMetadataItems);
-    });
-
-    expect(result.current.viewableRecordId).toBeNull();
     await act(async () => {
-      result.current.openActivityRightDrawer({
+      await result.current({
         targetableObjects: [],
       });
     });
+
+    expect(mockCreateOneNote).toHaveBeenCalledWith({
+      position: 'last',
+    });
+
+    expect(mockCreateManyNoteTargets).not.toHaveBeenCalled();
+
+    expect(mockOpenRecordInSidePanel).toHaveBeenCalledWith({
+      recordId: fakeNoteId,
+      objectNameSingular: StandardObjectNameSingular.Note,
+      isNewRecord: true,
+    });
+
+    expect(jotaiStore.get(activityTargetableEntityArrayState.atom)).toEqual([]);
+    expect(jotaiStore.get(isUpsertingActivityInDBState.atom)).toBe(false);
+  });
+
+  it('should create every requested target through junction metadata', async () => {
+    const targetableObjects = [
+      {
+        id: 'company-id',
+        targetObjectNameSingular: StandardObjectNameSingular.Company,
+      },
+      {
+        id: 'person-id',
+        targetObjectNameSingular: StandardObjectNameSingular.Person,
+      },
+    ];
+
+    const { result } = renderHook(
+      () =>
+        useOpenCreateActivityDrawer({
+          activityObjectNameSingular: StandardObjectNameSingular.Note,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current({
+        targetableObjects,
+      });
+    });
+
+    expect(mockCreateOneNote).toHaveBeenCalledWith({
+      position: 'last',
+    });
+
+    expect(mockCreateManyNoteTargets).toHaveBeenCalledWith({
+      recordsToCreate: [
+        expect.objectContaining({
+          noteId: fakeNoteId,
+          targetCompanyId: 'company-id',
+        }),
+        expect.objectContaining({
+          noteId: fakeNoteId,
+          targetPersonId: 'person-id',
+        }),
+      ],
+      upsert: true,
+    });
+
+    expect(jotaiStore.get(activityTargetableEntityArrayState.atom)).toEqual(
+      targetableObjects,
+    );
+  });
+
+  it('should ignore targets not supported by the junction metadata', async () => {
+    const unsupportedTarget = {
+      id: 'unsupported-id',
+      targetObjectNameSingular: 'unsupportedObject',
+    };
+
+    const { result } = renderHook(
+      () =>
+        useOpenCreateActivityDrawer({
+          activityObjectNameSingular: StandardObjectNameSingular.Note,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current({
+        targetableObjects: [unsupportedTarget],
+      });
+    });
+
+    expect(mockCreateManyNoteTargets).not.toHaveBeenCalled();
+    expect(mockOpenRecordInSidePanel).toHaveBeenCalledWith({
+      recordId: fakeNoteId,
+      objectNameSingular: StandardObjectNameSingular.Note,
+      isNewRecord: true,
+    });
+    expect(jotaiStore.get(activityTargetableEntityArrayState.atom)).toEqual([]);
   });
 });

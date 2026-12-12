@@ -1,21 +1,11 @@
 import 'reflect-metadata';
+import { type FeatureFlagKey } from 'twenty-shared/types';
 
-import { Gate } from 'src/engine/twenty-orm/interfaces/gate.interface';
-
-import { WorkspaceEntityDuplicateCriteria } from 'src/engine/api/graphql/workspace-query-builder/types/workspace-entity-duplicate-criteria.type';
-import { ConfigVariablesMetadataMap } from 'src/engine/core-modules/twenty-config/decorators/config-variables-metadata.decorator';
+import { type ConfigVariablesMetadataMap } from 'src/engine/core-modules/twenty-config/decorators/config-variables-metadata.decorator';
 
 export interface ReflectMetadataTypeMap {
-  ['workspace:is-nullable-metadata-args']: true;
-  ['workspace:gate-metadata-args']: Gate;
-  ['workspace:is-system-metadata-args']: true;
-  ['workspace:is-audit-logged-metadata-args']: false;
-  ['workspace:is-primary-field-metadata-args']: true;
-  ['workspace:is-deprecated-field-metadata-args']: true;
-  ['workspace:is-unique-metadata-args']: true;
-  ['workspace:duplicate-criteria-metadata-args']: WorkspaceEntityDuplicateCriteria[];
   ['config-variables']: ConfigVariablesMetadataMap;
-  ['workspace:is-searchable-metadata-args']: boolean;
+  ['feature-flag-metadata-args']: FeatureFlagKey;
 }
 
 export class TypedReflect {
@@ -68,8 +58,7 @@ export class TypedReflect {
   ) {
     if (propertyKeyOrUndefined === undefined) {
       return Reflect.getMetadata(metadataKey, target);
-    } else {
-      return Reflect.getMetadata(metadataKey, target, propertyKeyOrUndefined);
     }
+    return Reflect.getMetadata(metadataKey, target, propertyKeyOrUndefined);
   }
 }

@@ -1,24 +1,27 @@
+import { DateFormat } from '@/localization/constants/DateFormat';
+import { TimeFormat } from '@/localization/constants/TimeFormat';
 import { SettingsRoleAssignment } from '@/settings/roles/role-assignment/components/SettingsRoleAssignment';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
-import { Meta, StoryObj } from '@storybook/react';
-import { useSetRecoilState } from 'recoil';
+import { useSetAtomFamilyState } from '@/ui/utilities/state/jotai/hooks/useSetAtomFamilyState';
+import { UserContext } from '@/users/contexts/UserContext';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { isDefined } from 'twenty-shared/utils';
-import { PENDING_ROLE_ID } from '~/pages/settings/roles/SettingsRoleCreate';
-import { I18nFrontDecorator } from '~/testing/decorators/I18nFrontDecorator';
-import { getRolesMock } from '~/testing/mock-data/roles';
-import { ComponentDecorator, RouterDecorator } from 'twenty-ui/testing';
+import { ComponentDecorator } from 'twenty-ui/testing';
+import { mockedRoles } from '~/testing/mock-data/generated/metadata/roles/mock-roles-data';
+import { MemoryRouterDecorator } from '~/testing/decorators/MemoryRouterDecorator';
 
 const SettingsRoleAssignmentWrapper = (
   args: React.ComponentProps<typeof SettingsRoleAssignment>,
 ) => {
-  const setDraftRole = useSetRecoilState(
-    settingsDraftRoleFamilyState(args.roleId),
+  const setSettingsDraftRole = useSetAtomFamilyState(
+    settingsDraftRoleFamilyState,
+    args.roleId,
   );
 
-  const role = getRolesMock().find((role) => role.id === args.roleId);
+  const role = mockedRoles.find((role) => role.id === args.roleId);
 
   if (isDefined(role)) {
-    setDraftRole(role);
+    setSettingsDraftRole(role);
   }
 
   return <SettingsRoleAssignment roleId={args.roleId} />;
@@ -27,7 +30,21 @@ const SettingsRoleAssignmentWrapper = (
 const meta: Meta<typeof SettingsRoleAssignmentWrapper> = {
   title: 'Modules/Settings/Roles/RoleAssignment/SettingsRoleAssignment',
   component: SettingsRoleAssignmentWrapper,
-  decorators: [RouterDecorator, ComponentDecorator, I18nFrontDecorator],
+  decorators: [
+    (Story) => (
+      <UserContext.Provider
+        value={{
+          dateFormat: DateFormat.DAY_FIRST,
+          timeFormat: TimeFormat.HOUR_24,
+          timeZone: 'UTC',
+        }}
+      >
+        <Story />
+      </UserContext.Provider>
+    ),
+    MemoryRouterDecorator,
+    ComponentDecorator,
+  ],
 };
 
 export default meta;
@@ -35,12 +52,12 @@ type Story = StoryObj<typeof SettingsRoleAssignmentWrapper>;
 
 export const Default: Story = {
   args: {
-    roleId: '1',
+    roleId: mockedRoles[0].id,
   },
 };
 
 export const PendingRole: Story = {
   args: {
-    roleId: PENDING_ROLE_ID,
+    roleId: 'newRoleId',
   },
 };

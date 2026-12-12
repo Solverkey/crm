@@ -1,35 +1,52 @@
-import styled from '@emotion/styled';
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { styled } from '@linaria/react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
-import { LightCopyIconButton } from '@/object-record/record-field/components/LightCopyIconButton';
-import { useRegisterInputEvents } from '@/object-record/record-field/meta-types/input/hooks/useRegisterInputEvents';
-import { TEXT_INPUT_STYLE } from 'twenty-ui/theme';
+import { LightCopyIconButton } from '@/ui/input/components/LightCopyIconButton';
+import { useRegisterInputEvents } from '@/ui/input/hooks/useRegisterInputEvents';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 export const StyledTextInput = styled.input`
+  background-color: transparent;
+  border: none;
+  color: ${themeCssVariables.font.color.primary};
+  font-family: ${themeCssVariables.font.family};
+  font-size: inherit;
+  font-weight: inherit;
   margin: 0;
-  ${TEXT_INPUT_STYLE}
+  outline: none;
+  padding: ${themeCssVariables.spacing[0]} ${themeCssVariables.spacing[2]};
+
+  &::placeholder,
+  &::-webkit-input-placeholder {
+    color: ${themeCssVariables.font.color.light};
+    font-family: ${themeCssVariables.font.family};
+    font-weight: ${themeCssVariables.font.weight.medium};
+  }
+
   width: 100%;
 
   &:disabled {
-    color: ${({ theme }) => theme.font.color.tertiary};
+    color: ${themeCssVariables.font.color.tertiary};
   }
 `;
 
-type TextInputProps = {
-  inputId?: string;
+export type TextInputProps = {
+  instanceId: string;
   placeholder?: string;
   autoFocus?: boolean;
+  selectOnFocus?: boolean;
   value: string;
   onEnter?: (newText: string) => void;
   onEscape?: (newText: string) => void;
   onTab?: (newText: string) => void;
   onShiftTab?: (newText: string) => void;
   onClickOutside?: (event: MouseEvent | TouchEvent, inputValue: string) => void;
-  hotkeyScope: string;
   onChange?: (newText: string) => void;
   copyButton?: boolean;
   shouldTrim?: boolean;
   disabled?: boolean;
+  className?: string;
+  'aria-label'?: string;
 };
 
 const getValue = (value: string, shouldTrim: boolean) => {
@@ -41,11 +58,11 @@ const getValue = (value: string, shouldTrim: boolean) => {
 };
 
 export const TextInput = ({
-  inputId,
+  instanceId,
   placeholder,
   autoFocus,
+  selectOnFocus = false,
   value,
-  hotkeyScope,
   onEnter,
   onEscape,
   onTab,
@@ -55,6 +72,8 @@ export const TextInput = ({
   copyButton = true,
   shouldTrim = true,
   disabled,
+  className,
+  'aria-label': ariaLabel,
 }: TextInputProps) => {
   const [internalText, setInternalText] = useState(value);
 
@@ -70,6 +89,7 @@ export const TextInput = ({
   }, [value, shouldTrim]);
 
   useRegisterInputEvents({
+    focusId: instanceId,
     inputRef: wrapperRef,
     copyRef: copyRef,
     inputValue: internalText,
@@ -78,20 +98,24 @@ export const TextInput = ({
     onClickOutside,
     onTab,
     onShiftTab,
-    hotkeyScope,
   });
 
   return (
     <>
       <StyledTextInput
-        id={inputId}
+        id={instanceId}
         autoComplete="off"
         ref={wrapperRef}
         placeholder={placeholder}
         onChange={handleChange}
         autoFocus={autoFocus}
+        onFocus={
+          selectOnFocus ? (event) => event.currentTarget.select() : undefined
+        }
         value={internalText}
         disabled={disabled}
+        className={className}
+        aria-label={ariaLabel}
       />
       {copyButton && (
         <div ref={copyRef}>

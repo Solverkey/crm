@@ -1,42 +1,44 @@
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
 import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
-import { prefetchViewFromViewIdFamilySelector } from '@/prefetch/states/selector/prefetchViewFromViewIdFamilySelector';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import { useRecoilCallback } from 'recoil';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { viewFromViewIdFamilySelector } from '@/views/states/selectors/viewFromViewIdFamilySelector';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 import { useMapViewFiltersToFilters } from './useMapViewFiltersToFilters';
 
 export const useApplyCurrentViewFiltersToCurrentRecordFilters = () => {
-  const currentViewId = useRecoilComponentValueV2(
+  const contextStoreCurrentViewId = useAtomComponentStateValue(
     contextStoreCurrentViewIdComponentState,
   );
 
-  const setCurrentRecordFilters = useSetRecoilComponentStateV2(
+  const setCurrentRecordFilters = useSetAtomComponentState(
     currentRecordFiltersComponentState,
   );
 
   const { mapViewFiltersToRecordFilters } = useMapViewFiltersToFilters();
 
-  const applyCurrentViewFiltersToCurrentRecordFilters = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const currentView = snapshot
-          .getLoadable(
-            prefetchViewFromViewIdFamilySelector({
-              viewId: currentViewId ?? '',
-            }),
-          )
-          .getValue();
+  const store = useStore();
 
-        if (isDefined(currentView)) {
-          setCurrentRecordFilters(
-            mapViewFiltersToRecordFilters(currentView.viewFilters),
-          );
-        }
-      },
-    [currentViewId, mapViewFiltersToRecordFilters, setCurrentRecordFilters],
-  );
+  const applyCurrentViewFiltersToCurrentRecordFilters = useCallback(() => {
+    const currentView = store.get(
+      viewFromViewIdFamilySelector.selectorFamily({
+        viewId: contextStoreCurrentViewId ?? '',
+      }),
+    );
+
+    if (isDefined(currentView)) {
+      setCurrentRecordFilters(
+        mapViewFiltersToRecordFilters(currentView.viewFilters),
+      );
+    }
+  }, [
+    contextStoreCurrentViewId,
+    mapViewFiltersToRecordFilters,
+    setCurrentRecordFilters,
+    store,
+  ]);
 
   return {
     applyCurrentViewFiltersToCurrentRecordFilters,

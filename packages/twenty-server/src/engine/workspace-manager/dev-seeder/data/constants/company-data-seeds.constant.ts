@@ -1,5 +1,3 @@
-/* eslint-disable */
-// @ts-nocheck
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
 
 type CompanyDataSeed = {
@@ -7,11 +5,15 @@ type CompanyDataSeed = {
   name: string;
   domainNamePrimaryLinkUrl: string;
   addressAddressCity: string;
-  employees: number;
   linkedinLinkPrimaryLinkUrl: string;
   createdBySource: string;
   createdByWorkspaceMemberId: string;
   createdByName: string;
+  accountOwnerId: string;
+  updatedBySource: string;
+  updatedByWorkspaceMemberId: string;
+  updatedByName: string;
+  position: number;
 };
 
 export const COMPANY_DATA_SEED_COLUMNS: (keyof CompanyDataSeed)[] = [
@@ -19,11 +21,15 @@ export const COMPANY_DATA_SEED_COLUMNS: (keyof CompanyDataSeed)[] = [
   'name',
   'domainNamePrimaryLinkUrl',
   'addressAddressCity',
-  'employees',
   'linkedinLinkPrimaryLinkUrl',
   'createdBySource',
   'createdByWorkspaceMemberId',
   'createdByName',
+  'accountOwnerId',
+  'updatedBySource',
+  'updatedByWorkspaceMemberId',
+  'updatedByName',
+  'position',
 ];
 
 // prettier-ignore
@@ -630,17 +636,17 @@ export const COMPANY_DATA_SEED_IDS = {
 };
 
 // prettier-ignore
-export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
+const COMPANY_DATA_SEEDS_RAW = [
   {
     id: COMPANY_DATA_SEED_IDS.ID_1,
     name: 'Google',
     domainNamePrimaryLinkUrl: 'goo.gle',
     addressAddressCity: 'Mountain View',
-    employees: 284571,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/google',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -648,11 +654,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Microsoft',
     domainNamePrimaryLinkUrl: 'microsoft.com',
     addressAddressCity: 'Redmond',
-    employees: 226067,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/microsoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -660,11 +666,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Meta',
     domainNamePrimaryLinkUrl: 'metacareers.com',
     addressAddressCity: 'Menlo Park',
-    employees: 119511,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/meta',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -672,11 +678,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SLB',
     domainNamePrimaryLinkUrl: 'slb.com',
     addressAddressCity: 'Houston',
-    employees: 113151,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/slbglobal',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -684,11 +690,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cisco',
     domainNamePrimaryLinkUrl: 'cisco.com',
     addressAddressCity: 'San Jose',
-    employees: 99625,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cisco',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -696,11 +702,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Uber',
     domainNamePrimaryLinkUrl: 'uber.com',
     addressAddressCity: 'San Francisco',
-    employees: 90545,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/uber-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -708,11 +714,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Salesforce',
     domainNamePrimaryLinkUrl: 'salesforce.com',
     addressAddressCity: 'San Francisco',
-    employees: 71322,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/salesforce',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -720,11 +726,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Amdocs',
     domainNamePrimaryLinkUrl: 'amdocs.com',
     addressAddressCity: 'Chesterfield',
-    employees: 35731,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/amdocs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -732,11 +738,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'VMware',
     domainNamePrimaryLinkUrl: 'vmware.com',
     addressAddressCity: 'Palo Alto',
-    employees: 34759,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/vmware',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -744,11 +750,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'GlobalLogic',
     domainNamePrimaryLinkUrl: 'globallogic.com',
     addressAddressCity: 'Santa Clara',
-    employees: 24461,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/globallogic',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -756,11 +762,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ServiceNow',
     domainNamePrimaryLinkUrl: 'servicenow.com',
     addressAddressCity: 'Santa Clara',
-    employees: 24104,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/servicenow',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -768,12 +774,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SS&C Technologies',
     domainNamePrimaryLinkUrl: 'ssctech.com',
     addressAddressCity: 'Windsor',
-    employees: 20311,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/ss-c-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -781,11 +787,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Workday',
     domainNamePrimaryLinkUrl: 'workday.com',
     addressAddressCity: 'Pleasanton',
-    employees: 20036,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/workday',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -793,11 +799,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Red Hat',
     domainNamePrimaryLinkUrl: 'redhat.com',
     addressAddressCity: 'Raleigh',
-    employees: 19945,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/red-hat',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -805,11 +811,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NetSuite',
     domainNamePrimaryLinkUrl: 'netsuite.com',
     addressAddressCity: 'Austin',
-    employees: 19269,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/netsuite',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -817,11 +823,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Synopsys Inc',
     domainNamePrimaryLinkUrl: 'synopsys.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 18061,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/synopsys',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -829,11 +835,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Siemens Digital Industries Software',
     domainNamePrimaryLinkUrl: 'sw.siemens.com',
     addressAddressCity: 'Plano',
-    employees: 17262,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/siemenssoftware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -841,11 +847,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SAS',
     domainNamePrimaryLinkUrl: 'sas.com',
     addressAddressCity: 'Cary',
-    employees: 16287,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sas',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -853,11 +859,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Intuit',
     domainNamePrimaryLinkUrl: 'intuit.com',
     addressAddressCity: 'Mountain View',
-    employees: 15851,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/intuit',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -865,11 +871,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Broadcom Software',
     domainNamePrimaryLinkUrl: 'broadcom.com',
     addressAddressCity: 'San Jose',
-    employees: 15127,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/broadcomsoftware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -877,11 +883,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Autodesk',
     domainNamePrimaryLinkUrl: 'autodesk.com',
     addressAddressCity: 'San Francisco',
-    employees: 14593,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/autodesk',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -889,11 +895,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Epic',
     domainNamePrimaryLinkUrl: 'epic.com',
     addressAddressCity: 'Verona',
-    employees: 13765,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/epic1979',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -901,11 +907,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bosch USA',
     domainNamePrimaryLinkUrl: 'bosch.us',
     addressAddressCity: 'Farmington',
-    employees: 13754,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/boschusa',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -913,12 +919,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cloud Software Group',
     domainNamePrimaryLinkUrl: 'cloudsoftwaregroup.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 13111,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/cloudsoftwaregroup',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -926,11 +932,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Pitney Bowes',
     domainNamePrimaryLinkUrl: 'pitneybowes.com',
     addressAddressCity: 'Stamford',
-    employees: 12306,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pitney-bowes',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -938,11 +944,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Juniper Networks',
     domainNamePrimaryLinkUrl: 'juniper.net',
     addressAddressCity: 'Sunnyvale',
-    employees: 11928,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/juniper-networks',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -950,11 +956,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Chegg Inc.',
     domainNamePrimaryLinkUrl: 'chegg.com',
     addressAddressCity: 'Santa Clara',
-    employees: 10790,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/chegg-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -962,11 +968,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Teradata',
     domainNamePrimaryLinkUrl: 'teradata.com',
     addressAddressCity: 'San Diego',
-    employees: 10748,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/teradata',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -974,11 +980,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NICE',
     domainNamePrimaryLinkUrl: 'nice.com',
     addressAddressCity: 'Hoboken',
-    employees: 10258,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/nice-systems',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -986,12 +992,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cadence Design Systems',
     domainNamePrimaryLinkUrl: 'cadence.com',
     addressAddressCity: 'San Jose',
-    employees: 9377,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/cadence-design-systems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -999,12 +1005,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cox Automotive Inc.',
     domainNamePrimaryLinkUrl: 'coxautoinc.com',
     addressAddressCity: 'Atlanta',
-    employees: 9331,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/cox-automotive-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1012,11 +1018,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Trimble Inc.',
     domainNamePrimaryLinkUrl: 'trimble.com',
     addressAddressCity: 'Broomfield',
-    employees: 9311,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/trimble',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1024,11 +1030,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: '[24]7.ai',
     domainNamePrimaryLinkUrl: '247.ai',
     addressAddressCity: 'San Jose',
-    employees: 9170,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/24-7-ai',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1036,12 +1042,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Akamai Technologies',
     domainNamePrimaryLinkUrl: 'akamai.com',
     addressAddressCity: 'Cambridge',
-    employees: 9168,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/akamai-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1049,11 +1055,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Splunk',
     domainNamePrimaryLinkUrl: 'splunk.com',
     addressAddressCity: 'San Francisco',
-    employees: 8891,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/splunk',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1061,11 +1067,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Okta',
     domainNamePrimaryLinkUrl: 'okta.com',
     addressAddressCity: 'San Francisco',
-    employees: 8860,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/okta-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1073,11 +1079,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ceridian',
     domainNamePrimaryLinkUrl: 'ceridian.com',
     addressAddressCity: 'Minneapolis',
-    employees: 8813,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ceridian',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1085,11 +1091,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'RealPage, Inc.',
     domainNamePrimaryLinkUrl: 'realpage.com',
     addressAddressCity: 'Richardson',
-    employees: 8227,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/realpage',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1097,11 +1103,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Freelance',
     domainNamePrimaryLinkUrl: 'jobicy.com',
     addressAddressCity: 'Ny',
-    employees: 8180,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pro-freelance',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1109,11 +1115,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Stripe',
     domainNamePrimaryLinkUrl: 'stripe.com',
     addressAddressCity: 'South San Francisco',
-    employees: 8145,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/stripe',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1121,11 +1127,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Shutterfly',
     domainNamePrimaryLinkUrl: 'shutterflyinc.com',
     addressAddressCity: 'San Jose',
-    employees: 8070,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/shutterfly',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1133,11 +1139,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Unity',
     domainNamePrimaryLinkUrl: 'unity.com',
     addressAddressCity: 'San Francisco',
-    employees: 8063,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/unity',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1145,11 +1151,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Veeva Systems',
     domainNamePrimaryLinkUrl: 'veeva.com',
     addressAddressCity: 'Pleasanton',
-    employees: 7831,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/veeva-systems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1157,12 +1163,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Nuance Communications',
     domainNamePrimaryLinkUrl: 'nuance.com',
     addressAddressCity: 'Burlington',
-    employees: 7761,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/nuance-communications',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1170,11 +1176,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Freshworks',
     domainNamePrimaryLinkUrl: 'freshworks.com',
     addressAddressCity: 'San Mateo',
-    employees: 7687,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/freshworks-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1182,12 +1188,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Seal Software, a DocuSign Company',
     domainNamePrimaryLinkUrl: 'seal-software.com',
     addressAddressCity: 'Walnut Creek',
-    employees: 7586,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/seal-software-group',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1195,11 +1201,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'DocuSign',
     domainNamePrimaryLinkUrl: 'docusign.com',
     addressAddressCity: 'San Francisco',
-    employees: 7557,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/docusign',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1207,11 +1213,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Nutanix',
     domainNamePrimaryLinkUrl: 'nutanix.com',
     addressAddressCity: 'San Jose',
-    employees: 7454,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/nutanix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1219,11 +1225,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Genesys',
     domainNamePrimaryLinkUrl: 'genesys.com',
     addressAddressCity: 'Menlo Park',
-    employees: 7371,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/genesys',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1231,11 +1237,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SAP Concur',
     domainNamePrimaryLinkUrl: 'concur.com',
     addressAddressCity: 'Bellevue',
-    employees: 7305,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sapconcur',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1243,11 +1249,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Square',
     domainNamePrimaryLinkUrl: 'squareup.com',
     addressAddressCity: 'San Francisco',
-    employees: 7233,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/joinsquare',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1255,11 +1261,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Snap Inc.',
     domainNamePrimaryLinkUrl: 'snap.com',
     addressAddressCity: 'Santa Monica',
-    employees: 7219,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/snap-inc-co',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1267,11 +1273,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MathWorks',
     domainNamePrimaryLinkUrl: 'mathworks.com',
     addressAddressCity: 'Natick',
-    employees: 7188,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/the-mathworks_2',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1279,11 +1285,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PTC',
     domainNamePrimaryLinkUrl: 'ptc.co',
     addressAddressCity: 'Boston',
-    employees: 7119,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ptcinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1291,11 +1297,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ansys',
     domainNamePrimaryLinkUrl: 'ansys.com',
     addressAddressCity: 'Canonsburg',
-    employees: 7112,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ansys-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1303,11 +1309,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aricent',
     domainNamePrimaryLinkUrl: 'altran.com',
     addressAddressCity: 'Santa Clara',
-    employees: 7016,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aricent',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1315,11 +1321,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Databricks',
     domainNamePrimaryLinkUrl: 'databricks.com',
     addressAddressCity: 'San Francisco',
-    employees: 6927,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/databricks',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1327,11 +1333,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Shipt',
     domainNamePrimaryLinkUrl: 'shipt.com',
     addressAddressCity: 'Birmingham',
-    employees: 6902,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/shipt',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1339,11 +1345,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CSG',
     domainNamePrimaryLinkUrl: 'csgi.com',
     addressAddressCity: 'Englewood',
-    employees: 6849,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/csg-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1351,11 +1357,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Twilio',
     domainNamePrimaryLinkUrl: 'twilio.com',
     addressAddressCity: 'San Francisco',
-    employees: 6721,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/twilio-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1363,12 +1369,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Veritas Technologies LLC',
     domainNamePrimaryLinkUrl: 'veritas.com',
     addressAddressCity: 'Santa Clara',
-    employees: 6718,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/veritas-technologies-llc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1376,11 +1382,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Citrix',
     domainNamePrimaryLinkUrl: 'citrix.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 6528,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/citrix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1388,12 +1394,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tyler Technologies',
     domainNamePrimaryLinkUrl: 'tylertech.com',
     addressAddressCity: 'Plano',
-    employees: 6496,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/tyler-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1401,11 +1407,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Esri',
     domainNamePrimaryLinkUrl: 'esri.com',
     addressAddressCity: 'Redlands',
-    employees: 6463,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/esri',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1413,11 +1419,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Paycom',
     domainNamePrimaryLinkUrl: 'paycom.com',
     addressAddressCity: 'Oklahoma City',
-    employees: 6378,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/paycom',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1425,11 +1431,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Roblox',
     domainNamePrimaryLinkUrl: 'roblox.com',
     addressAddressCity: 'San Mateo',
-    employees: 6297,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/roblox',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1437,11 +1443,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zendesk',
     domainNamePrimaryLinkUrl: 'zendesk.com',
     addressAddressCity: 'San Francisco',
-    employees: 6255,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zendesk',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1449,11 +1455,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Newfold Digital',
     domainNamePrimaryLinkUrl: 'newfold.com',
     addressAddressCity: 'Jacksonville',
-    employees: 6213,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/newfold',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1461,11 +1467,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Informatica',
     domainNamePrimaryLinkUrl: 'informatica.com',
     addressAddressCity: 'Redwood City',
-    employees: 5850,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/informatica',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1473,11 +1479,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Caf\u00e9',
     domainNamePrimaryLinkUrl: 'at.cafe',
     addressAddressCity: 'New York',
-    employees: 5795,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/get-cafe',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1485,11 +1491,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mavenir',
     domainNamePrimaryLinkUrl: 'mavenir.com',
     addressAddressCity: 'Richardson',
-    employees: 5763,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mavenir',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1497,11 +1503,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Allscripts',
     domainNamePrimaryLinkUrl: 'allscripts.com',
     addressAddressCity: 'Chicago',
-    employees: 5719,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/allscripts',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1509,11 +1515,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Yardi',
     domainNamePrimaryLinkUrl: 'yardi.com',
     addressAddressCity: 'Goleta',
-    employees: 5583,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/yardi',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1521,11 +1527,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Datadog',
     domainNamePrimaryLinkUrl: 'datadoghq.com',
     addressAddressCity: 'New York',
-    employees: 5470,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/datadog',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1533,12 +1539,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Epicor',
     domainNamePrimaryLinkUrl: 'epicor.com',
     addressAddressCity: 'Austin',
-    employees: 5310,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/epicor-software-corp',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1546,12 +1552,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Hexagon Asset Lifecycle Intelligence',
     domainNamePrimaryLinkUrl: 'hexagonppm.com',
     addressAddressCity: 'Madison',
-    employees: 5262,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/hexagonassetlifecycleintelligence',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1559,11 +1565,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Blue Yonder',
     domainNamePrimaryLinkUrl: 'blueyonder.com',
     addressAddressCity: 'Scottsdale',
-    employees: 5205,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/blueyonder',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1571,11 +1577,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MongoDB',
     domainNamePrimaryLinkUrl: 'mongodb.com',
     addressAddressCity: 'New York',
-    employees: 5182,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mongodbinc',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1583,11 +1589,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'uTest',
     domainNamePrimaryLinkUrl: 'utest.com',
     addressAddressCity: 'Framingham',
-    employees: 5125,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/utest',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1595,11 +1601,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Paylocity',
     domainNamePrimaryLinkUrl: 'paylocity.com',
     addressAddressCity: 'Schaumburg',
-    employees: 5095,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/paylocity',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1607,11 +1613,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'IAC',
     domainNamePrimaryLinkUrl: 'iac.com',
     addressAddressCity: 'New York',
-    employees: 5040,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/iac',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1619,11 +1625,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Toast',
     domainNamePrimaryLinkUrl: 'toasttab.com',
     addressAddressCity: 'Boston',
-    employees: 5008,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/toast-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1631,11 +1637,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bentley Systems',
     domainNamePrimaryLinkUrl: 'bentley.com',
     addressAddressCity: 'Exton',
-    employees: 4862,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bentley-systems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1643,11 +1649,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Owner.com',
     domainNamePrimaryLinkUrl: 'owner.com',
     addressAddressCity: 'Palo Alto',
-    employees: 4677,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/profitboss',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1655,11 +1661,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'eClinicalWorks',
     domainNamePrimaryLinkUrl: 'eclinicalworks.com',
     addressAddressCity: 'Westborough',
-    employees: 4661,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/eclinicalworks',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1667,11 +1673,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Altimetrik',
     domainNamePrimaryLinkUrl: 'altimetrik.com',
     addressAddressCity: 'Southfield',
-    employees: 4629,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/altimetrik',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1679,11 +1685,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CA Technologies',
     domainNamePrimaryLinkUrl: 'ca.com',
     addressAddressCity: 'San Jose',
-    employees: 4616,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ca-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1691,11 +1697,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dynatrace',
     domainNamePrimaryLinkUrl: 'dynatrace.com',
     addressAddressCity: 'Waltham',
-    employees: 4502,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dynatrace',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1703,11 +1709,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sprinklr',
     domainNamePrimaryLinkUrl: 'sprinklr.com',
     addressAddressCity: 'New York',
-    employees: 4495,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sprinklr',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1715,11 +1721,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'UiPath',
     domainNamePrimaryLinkUrl: 'uipath.com',
     addressAddressCity: 'New York',
-    employees: 4484,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/uipath',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1727,12 +1733,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'The Reynolds and Reynolds Company',
     domainNamePrimaryLinkUrl: 'reyrey.com',
     addressAddressCity: 'Dayton',
-    employees: 4473,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/the-reynolds-and-reynolds-company',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1740,11 +1746,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Stealth',
     domainNamePrimaryLinkUrl: 'stealthstartup.com',
     addressAddressCity: 'San Francisco',
-    employees: 4472,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/stealthstartup',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1752,11 +1758,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WEX',
     domainNamePrimaryLinkUrl: 'wexinc.com',
     addressAddressCity: 'Portland',
-    employees: 4377,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wexinc',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1764,11 +1770,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HighRadius',
     domainNamePrimaryLinkUrl: 'highradius.com',
     addressAddressCity: 'Houston',
-    employees: 4316,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/highradius',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1776,11 +1782,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Avalara',
     domainNamePrimaryLinkUrl: 'avalara.com',
     addressAddressCity: 'Seattle',
-    employees: 4311,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avalara',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1788,12 +1794,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Manhattan Associates',
     domainNamePrimaryLinkUrl: 'manh.com',
     addressAddressCity: 'Atlanta',
-    employees: 4236,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/manhattan-associates',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1801,11 +1807,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aspen Technology',
     domainNamePrimaryLinkUrl: 'aspentech.com',
     addressAddressCity: 'Bedford',
-    employees: 4194,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aspen-technology',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1813,11 +1819,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Hyland',
     domainNamePrimaryLinkUrl: 'hyland.com',
     addressAddressCity: 'Westlake',
-    employees: 4166,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hyland-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1825,12 +1831,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Palantir Technologies',
     domainNamePrimaryLinkUrl: 'palantir.com',
     addressAddressCity: 'Denver',
-    employees: 4104,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/palantir-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1838,12 +1844,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Market America, Inc.',
     domainNamePrimaryLinkUrl: 'marketamerica.com',
     addressAddressCity: 'Greensboro',
-    employees: 4091,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/market-america-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1851,12 +1857,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Procore Technologies',
     domainNamePrimaryLinkUrl: 'procore.com',
     addressAddressCity: 'Carpinteria',
-    employees: 4010,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/procore-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1864,11 +1870,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ZoomInfo',
     domainNamePrimaryLinkUrl: 'zoominfo.com',
     addressAddressCity: 'Vancouver',
-    employees: 3875,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zoominfo',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1876,11 +1882,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'TIBCO',
     domainNamePrimaryLinkUrl: 'tibco.com',
     addressAddressCity: 'Palo Alto',
-    employees: 3871,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tibco',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1888,11 +1894,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'GE Digital',
     domainNamePrimaryLinkUrl: 'ge.com',
     addressAddressCity: 'San Ramon',
-    employees: 3849,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ge-digital',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1900,11 +1906,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'RMS',
     domainNamePrimaryLinkUrl: 'rms.com',
     addressAddressCity: 'Newark',
-    employees: 3844,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rms',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1912,11 +1918,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tableau',
     domainNamePrimaryLinkUrl: 'tableau.com',
     addressAddressCity: 'Seattle',
-    employees: 3838,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tableau-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1924,11 +1930,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Extreme Networks',
     domainNamePrimaryLinkUrl: 'extremenetworks.com',
     addressAddressCity: 'Morrisville',
-    employees: 3799,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/extreme-networks',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1936,11 +1942,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Smartsheet',
     domainNamePrimaryLinkUrl: 'smartsheet.com',
     addressAddressCity: 'Bellevue',
-    employees: 3798,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/smartsheet-com',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1948,11 +1954,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Quest Software',
     domainNamePrimaryLinkUrl: 'quest.com',
     addressAddressCity: 'Aliso Viejo',
-    employees: 3795,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/quest-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -1960,11 +1966,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Motive',
     domainNamePrimaryLinkUrl: 'gomotive.com',
     addressAddressCity: 'San Francisco',
-    employees: 3788,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/motive-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1972,11 +1978,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Retired Life',
     domainNamePrimaryLinkUrl: 'swde.com',
     addressAddressCity: 'San Jose',
-    employees: 3774,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/retired-life',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -1984,11 +1990,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dropbox',
     domainNamePrimaryLinkUrl: 'dropbox.com',
     addressAddressCity: 'San Francisco',
-    employees: 3751,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dropbox',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -1996,11 +2002,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Deltek',
     domainNamePrimaryLinkUrl: 'deltek.com',
     addressAddressCity: 'Herndon',
-    employees: 3727,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/deltek',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2008,11 +2014,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'e2open',
     domainNamePrimaryLinkUrl: 'e2open.com',
     addressAddressCity: 'Austin',
-    employees: 3694,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/e2open',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2020,12 +2026,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Altair',
     domainNamePrimaryLinkUrl: 'altair.com',
     addressAddressCity: 'Troy',
-    employees: 3596,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/altair-engineering',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2033,11 +2039,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Gopuff',
     domainNamePrimaryLinkUrl: 'gopuff.com',
     addressAddressCity: 'Philadelphia',
-    employees: 3574,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/gopuff',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2045,11 +2051,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'FICO',
     domainNamePrimaryLinkUrl: 'fico.com',
     addressAddressCity: 'Bozeman',
-    employees: 3511,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fico',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2057,11 +2063,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Elastic',
     domainNamePrimaryLinkUrl: 'elastic.co',
     addressAddressCity: 'Mountain View',
-    employees: 3489,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/elastic-co',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2069,11 +2075,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Blackbaud',
     domainNamePrimaryLinkUrl: 'blackbaud.com',
     addressAddressCity: 'Charleston',
-    employees: 3478,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/blackbaud',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2081,11 +2087,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MicroStrategy',
     domainNamePrimaryLinkUrl: 'microstrategy.com',
     addressAddressCity: 'Vienna',
-    employees: 3469,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/microstrategy',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2093,11 +2099,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Discord',
     domainNamePrimaryLinkUrl: 'discord.com',
     addressAddressCity: 'San Francisco',
-    employees: 3467,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/discord',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2105,11 +2111,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Inovalon',
     domainNamePrimaryLinkUrl: 'inovalon.com',
     addressAddressCity: 'Bowie',
-    employees: 3459,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/inovalon',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2117,12 +2123,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Progress',
     domainNamePrimaryLinkUrl: 'progress.com',
     addressAddressCity: 'Burlington',
-    employees: 3428,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/progress-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2130,11 +2136,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Rubrik',
     domainNamePrimaryLinkUrl: 'rbrk.co',
     addressAddressCity: 'Palo Alto',
-    employees: 3370,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rubrik-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2142,11 +2148,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Axtria - Ingenious Insights',
     domainNamePrimaryLinkUrl: 'axtria.com',
     addressAddressCity: 'Berkeley Heights',
-    employees: 3367,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/axtria',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2154,11 +2160,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Audible',
     domainNamePrimaryLinkUrl: 'audible.com',
     addressAddressCity: 'Newark',
-    employees: 3192,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/audible',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2166,11 +2172,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kaseya',
     domainNamePrimaryLinkUrl: 'kaseya.com',
     addressAddressCity: 'Miami',
-    employees: 3191,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kaseya',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2178,11 +2184,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MRI Software',
     domainNamePrimaryLinkUrl: 'mrisoftware.com',
     addressAddressCity: 'Solon',
-    employees: 3107,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mri-software-llc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2190,12 +2196,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CyberArk',
     domainNamePrimaryLinkUrl: 'cyberark.com',
     addressAddressCity: 'Newton Center',
-    employees: 3099,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/cyber-ark-software',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2203,12 +2209,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cornerstone OnDemand',
     domainNamePrimaryLinkUrl: 'cornerstoneondemand.com',
     addressAddressCity: 'Santa Monica',
-    employees: 3089,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/cornerstone-ondemand',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2216,11 +2222,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Reddit, Inc.',
     domainNamePrimaryLinkUrl: 'redditinc.com',
     addressAddressCity: 'San Francisco',
-    employees: 3061,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/reddit-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2228,11 +2234,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ivanti',
     domainNamePrimaryLinkUrl: 'ivanti.com',
     addressAddressCity: 'South Jordan',
-    employees: 3056,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ivanti',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2240,11 +2246,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cloudera',
     domainNamePrimaryLinkUrl: 'cloudera.com',
     addressAddressCity: 'Santa Clara',
-    employees: 3007,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cloudera',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2252,12 +2258,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Medidata Solutions',
     domainNamePrimaryLinkUrl: 'medidata.com',
     addressAddressCity: 'New York',
-    employees: 3001,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/medidata-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2265,11 +2271,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Commvault',
     domainNamePrimaryLinkUrl: 'commvault.com',
     addressAddressCity: 'Eatontown',
-    employees: 2974,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/commvault',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2277,11 +2283,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ConnectWise',
     domainNamePrimaryLinkUrl: 'connectwise.com',
     addressAddressCity: 'Tampa',
-    employees: 2937,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/connectwise',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2289,11 +2295,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'BILL',
     domainNamePrimaryLinkUrl: 'bill.com',
     addressAddressCity: 'Alviso',
-    employees: 2932,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bill',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2301,11 +2307,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Alteryx',
     domainNamePrimaryLinkUrl: 'alteryx.com',
     addressAddressCity: 'Irvine',
-    employees: 2916,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/alteryx',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2313,11 +2319,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MNC Software',
     domainNamePrimaryLinkUrl: 'mncsoftware.com',
     addressAddressCity: 'San Diego',
-    employees: 2912,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mnc-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2325,11 +2331,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Celonis',
     domainNamePrimaryLinkUrl: 'celonis.com',
     addressAddressCity: 'New York',
-    employees: 2906,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/celonis',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2337,11 +2343,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Attachmate',
     domainNamePrimaryLinkUrl: 'microfocus.com',
     addressAddressCity: 'Seattle',
-    employees: 2889,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/attachmate',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2349,11 +2355,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NETSCOUT',
     domainNamePrimaryLinkUrl: 'netscout.com',
     addressAddressCity: 'Westford',
-    employees: 2853,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/netscout',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2361,11 +2367,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Confluent',
     domainNamePrimaryLinkUrl: 'confluent.io',
     addressAddressCity: 'Mountain View',
-    employees: 2844,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/confluent',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2373,11 +2379,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Samsara',
     domainNamePrimaryLinkUrl: 'samsara.com',
     addressAddressCity: 'San Francisco',
-    employees: 2824,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/samsara',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2385,11 +2391,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Chetu, Inc.',
     domainNamePrimaryLinkUrl: 'chetu.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 2809,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/chetu-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2397,11 +2403,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kronos Incorporated',
     domainNamePrimaryLinkUrl: 'ukg.com',
     addressAddressCity: 'Lowell',
-    employees: 2808,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kronos',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2409,11 +2415,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Qlik',
     domainNamePrimaryLinkUrl: 'qlik.com',
     addressAddressCity: 'King Of Prussia',
-    employees: 2779,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/qlik',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2421,11 +2427,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Vertafore',
     domainNamePrimaryLinkUrl: 'vertafore.com',
     addressAddressCity: 'Denver',
-    employees: 2768,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/vertafore',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2433,11 +2439,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Asana',
     domainNamePrimaryLinkUrl: 'asana.com',
     addressAddressCity: 'San Francisco',
-    employees: 2753,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/asana',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2445,11 +2451,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Jamf',
     domainNamePrimaryLinkUrl: 'jamf.com',
     addressAddressCity: 'Minneapolis',
-    employees: 2721,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jamf-software',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2457,11 +2463,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Paycor',
     domainNamePrimaryLinkUrl: 'paycor.com',
     addressAddressCity: 'Cincinnati',
-    employees: 2719,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/paycor',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2469,11 +2475,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Hudl',
     domainNamePrimaryLinkUrl: 'hudl.com',
     addressAddressCity: 'Lincoln',
-    employees: 2709,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hudl',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2481,11 +2487,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Precisely',
     domainNamePrimaryLinkUrl: 'precisely.com',
     addressAddressCity: 'Burlington',
-    employees: 2662,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/preciselydata',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2493,11 +2499,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'New Relic',
     domainNamePrimaryLinkUrl: 'newrelic.com',
     addressAddressCity: 'San Francisco',
-    employees: 2636,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/new-relic-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2505,11 +2511,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aptean',
     domainNamePrimaryLinkUrl: 'aptean.com',
     addressAddressCity: 'Alpharetta',
-    employees: 2617,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aptean',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2517,11 +2523,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'o9 Solutions, Inc.',
     domainNamePrimaryLinkUrl: 'o9solutions.com',
     addressAddressCity: 'Dallas',
-    employees: 2612,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/o9solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2529,11 +2535,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SpotOn',
     domainNamePrimaryLinkUrl: 'spoton.com',
     addressAddressCity: 'San Francisco',
-    employees: 2608,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/spoton',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2541,12 +2547,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Automation Anywhere',
     domainNamePrimaryLinkUrl: 'automationanywhere.com',
     addressAddressCity: 'San Jose',
-    employees: 2588,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/automation-anywhere',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2554,11 +2560,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tekion Corp',
     domainNamePrimaryLinkUrl: 'tekion.com',
     addressAddressCity: 'Pleasanton',
-    employees: 2579,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tekion',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2566,11 +2572,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aurora',
     domainNamePrimaryLinkUrl: 'aurora.tech',
     addressAddressCity: 'Mountain View',
-    employees: 2557,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aurora-inc.',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2578,11 +2584,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SolarWinds',
     domainNamePrimaryLinkUrl: 'solarwinds.com',
     addressAddressCity: 'Austin',
-    employees: 2529,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/solarwinds',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2590,11 +2596,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'GoTo',
     domainNamePrimaryLinkUrl: 'goto.com',
     addressAddressCity: 'Boston',
-    employees: 2505,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/goto',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2602,11 +2608,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PROS',
     domainNamePrimaryLinkUrl: 'pros.com',
     addressAddressCity: 'Houston',
-    employees: 2479,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pros',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2614,11 +2620,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Miro',
     domainNamePrimaryLinkUrl: 'miro.com',
     addressAddressCity: 'San Francisco',
-    employees: 2445,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mirohq',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2626,11 +2632,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kofax',
     domainNamePrimaryLinkUrl: 'kofax.com',
     addressAddressCity: 'Irvine',
-    employees: 2442,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kofax',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2638,11 +2644,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Accolite Digital',
     domainNamePrimaryLinkUrl: 'accolite.com',
     addressAddressCity: 'Addison',
-    employees: 2438,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/accolitedigital',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2650,11 +2656,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HashiCorp',
     domainNamePrimaryLinkUrl: 'hashicorp.com',
     addressAddressCity: 'San Francisco',
-    employees: 2436,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hashicorp',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2662,11 +2668,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Pluralsight',
     domainNamePrimaryLinkUrl: 'pluralsight.com',
     addressAddressCity: 'Draper',
-    employees: 2433,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pluralsight',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2674,12 +2680,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bottomline Technologies',
     domainNamePrimaryLinkUrl: 'bottomline.com',
     addressAddressCity: 'Portsmouth',
-    employees: 2407,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/bottomline-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2687,11 +2693,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Anaplan',
     domainNamePrimaryLinkUrl: 'anaplan.com',
     addressAddressCity: 'San Francisco',
-    employees: 2401,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/anaplan',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2699,11 +2705,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OneTrust',
     domainNamePrimaryLinkUrl: 'onetrust.com',
     addressAddressCity: 'Atlanta',
-    employees: 2383,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/onetrust',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2711,11 +2717,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Medallia',
     domainNamePrimaryLinkUrl: 'medallia.com',
     addressAddressCity: 'Pleasanton',
-    employees: 2381,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/medallia-inc.',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2723,12 +2729,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SailPoint',
     domainNamePrimaryLinkUrl: 'sailpoint.com',
     addressAddressCity: 'Austin',
-    employees: 2366,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/sailpoint-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2736,12 +2742,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Appian Corporation',
     domainNamePrimaryLinkUrl: 'appian.com',
     addressAddressCity: 'Mc Lean',
-    employees: 2345,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/appian-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2749,11 +2755,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dealertrack',
     domainNamePrimaryLinkUrl: 'dealertrack.com',
     addressAddressCity: 'New Hyde Park',
-    employees: 2335,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dealertrack',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2761,11 +2767,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'impact.com',
     domainNamePrimaryLinkUrl: 'impact.com',
     addressAddressCity: 'Santa Barbara',
-    employees: 2327,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/impactdotcom',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2773,11 +2779,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Inhabit\u00ae',
     domainNamePrimaryLinkUrl: 'inhabitiq.com',
     addressAddressCity: 'Knoxville',
-    employees: 2286,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/inhabit-iq',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2785,11 +2791,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SymphonyAI',
     domainNamePrimaryLinkUrl: 'symphonyai.com',
     addressAddressCity: 'Palo Alto',
-    employees: 2282,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/symphonyai',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2797,12 +2803,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CCC Intelligent Solutions',
     domainNamePrimaryLinkUrl: 'cccis.com',
     addressAddressCity: 'Chicago',
-    employees: 2282,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/ccc-intelligent-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2810,11 +2816,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Toshiba Global Commerce Solutions',
     domainNamePrimaryLinkUrl: 'toshiba.com',
     addressAddressCity: 'Durham',
-    employees: 2281,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/toshibacommerce',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2822,11 +2828,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Vertex Inc.',
     domainNamePrimaryLinkUrl: 'vertexinc.com',
     addressAddressCity: 'King Of Prussia',
-    employees: 2265,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/vertex-inc.',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2834,11 +2840,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PRO Unlimited',
     domainNamePrimaryLinkUrl: 'magnitglobal.com',
     addressAddressCity: 'San Francisco',
-    employees: 2264,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/prounlimited',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2846,11 +2852,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Five9',
     domainNamePrimaryLinkUrl: 'five9.com',
     addressAddressCity: 'San Ramon',
-    employees: 2253,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/five9',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2858,11 +2864,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cohesity',
     domainNamePrimaryLinkUrl: 'cohesity.com',
     addressAddressCity: 'San Jose',
-    employees: 2252,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cohesity',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2870,11 +2876,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Wind River',
     domainNamePrimaryLinkUrl: 'windriver.com',
     addressAddressCity: 'Alameda',
-    employees: 2244,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wind-river',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2882,11 +2888,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Icertis',
     domainNamePrimaryLinkUrl: 'icertis.com',
     addressAddressCity: 'Bellevue',
-    employees: 2233,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/icertis',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2894,11 +2900,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Navan',
     domainNamePrimaryLinkUrl: 'navan.com',
     addressAddressCity: 'Palo Alto',
-    employees: 2221,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/navan',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2906,12 +2912,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Diligent',
     domainNamePrimaryLinkUrl: 'diligent.com',
     addressAddressCity: 'New York',
-    employees: 2215,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/diligent-board-member-services',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2919,11 +2925,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Applied Systems',
     domainNamePrimaryLinkUrl: 'appliedsystems.com',
     addressAddressCity: 'University Park',
-    employees: 2198,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/applied-systems',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2931,11 +2937,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Forcepoint',
     domainNamePrimaryLinkUrl: 'forcepoint.com',
     addressAddressCity: 'Austin',
-    employees: 2196,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/forcepoint',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2943,11 +2949,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Compuware',
     domainNamePrimaryLinkUrl: 'bmc.com',
     addressAddressCity: 'Detroit',
-    employees: 2183,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/compuware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -2955,11 +2961,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Netsmart',
     domainNamePrimaryLinkUrl: 'ntst.com',
     addressAddressCity: 'Leawood',
-    employees: 2177,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/netsmart',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2967,12 +2973,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'The Apache Software Foundation',
     domainNamePrimaryLinkUrl: 'apache.org',
     addressAddressCity: 'Wilmington',
-    employees: 2177,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/the-apache-software-foundation',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -2980,11 +2986,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ArisGlobal',
     domainNamePrimaryLinkUrl: 'arisglobal.com',
     addressAddressCity: 'Miami',
-    employees: 2168,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aris-global',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -2992,12 +2998,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WORKING BY MY SELF',
     domainNamePrimaryLinkUrl: 'fcutechnologies.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 2148,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/working-by-my-self',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3005,11 +3011,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Varonis',
     domainNamePrimaryLinkUrl: 'varonis.com',
     addressAddressCity: 'New York',
-    employees: 2140,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/varonis',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3017,11 +3023,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Fever',
     domainNamePrimaryLinkUrl: 'feverup.com',
     addressAddressCity: 'New York',
-    employees: 2125,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fever-up',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3029,11 +3035,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Agilysys',
     domainNamePrimaryLinkUrl: 'agilysys.com',
     addressAddressCity: 'Alpharetta',
-    employees: 2081,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/agilysys',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3041,11 +3047,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OutSystems',
     domainNamePrimaryLinkUrl: 'outsystems.com',
     addressAddressCity: 'Boston',
-    employees: 2057,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/outsystems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3053,11 +3059,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Entrata',
     domainNamePrimaryLinkUrl: 'entrata.com',
     addressAddressCity: 'Lehi',
-    employees: 2045,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/entratasoftware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3065,11 +3071,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Verkada',
     domainNamePrimaryLinkUrl: 'verkada.com',
     addressAddressCity: 'San Mateo',
-    employees: 2044,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/verkada',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3077,11 +3083,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Majesco',
     domainNamePrimaryLinkUrl: 'majesco.com',
     addressAddressCity: 'Morristown',
-    employees: 2021,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/majesco',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3089,11 +3095,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Boomi',
     domainNamePrimaryLinkUrl: 'boomi.com',
     addressAddressCity: 'Wayne',
-    employees: 2009,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/boomi-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3101,11 +3107,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PDI Technologies',
     domainNamePrimaryLinkUrl: 'pditechnologies.com',
     addressAddressCity: 'Alpharetta',
-    employees: 2005,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pdi-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3113,11 +3119,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ServiceTitan',
     domainNamePrimaryLinkUrl: 'servicetitan.com',
     addressAddressCity: 'Glendale',
-    employees: 1997,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/servicetitan',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3125,11 +3131,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sitecore',
     domainNamePrimaryLinkUrl: 'sitecore.com',
     addressAddressCity: 'San Francisco',
-    employees: 1943,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sitecore',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3137,11 +3143,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SAP SuccessFactors',
     domainNamePrimaryLinkUrl: 'sap.com',
     addressAddressCity: 'South San Francisco',
-    employees: 1941,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/successfactors',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3149,11 +3155,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Postman',
     domainNamePrimaryLinkUrl: 'postman.com',
     addressAddressCity: 'San Francisco',
-    employees: 1928,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/postman-platform',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3161,11 +3167,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Scale AI',
     domainNamePrimaryLinkUrl: 'scale.com',
     addressAddressCity: 'San Francisco',
-    employees: 1906,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/scaleai',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3173,12 +3179,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Duck Creek Technologies',
     domainNamePrimaryLinkUrl: 'duckcreek.com',
     addressAddressCity: 'Boston',
-    employees: 1894,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/duck-creek-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3186,12 +3192,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MICROS Systems Inc',
     domainNamePrimaryLinkUrl: 'oracle.com',
     addressAddressCity: 'Columbia',
-    employees: 1882,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/micros-systems-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3199,12 +3205,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Riverbed Technology',
     domainNamePrimaryLinkUrl: 'riverbed.com',
     addressAddressCity: 'San Francisco',
-    employees: 1874,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/riverbed-technology',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3212,11 +3218,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Fast Enterprises, LLC',
     domainNamePrimaryLinkUrl: 'fastenterprises.com',
     addressAddressCity: 'Englewood',
-    employees: 1833,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fast-enterprises',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3224,11 +3230,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Alvaria, Inc.',
     domainNamePrimaryLinkUrl: 'alvaria.com',
     addressAddressCity: 'Westford',
-    employees: 1830,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/alvaria-inc',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3236,11 +3242,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'BlackLine',
     domainNamePrimaryLinkUrl: 'blackline.com',
     addressAddressCity: 'Woodland Hills',
-    employees: 1826,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/blackline',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3248,11 +3254,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: '3Pillar Global',
     domainNamePrimaryLinkUrl: '3pillarglobal.com',
     addressAddressCity: 'Fairfax',
-    employees: 1824,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/3pillar-global',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3260,12 +3266,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Saama',
     domainNamePrimaryLinkUrl: 'saama.com',
     addressAddressCity: 'Campbell',
-    employees: 1809,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/saama-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3273,11 +3279,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ancestry',
     domainNamePrimaryLinkUrl: 'ancestry.com',
     addressAddressCity: 'Lehi',
-    employees: 1794,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ancestry.com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3285,12 +3291,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'insightsoftware',
     domainNamePrimaryLinkUrl: 'insightsoftware.com',
     addressAddressCity: 'Raleigh',
-    employees: 1788,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/outcomes-by-insightsoftware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3298,11 +3304,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ebix',
     domainNamePrimaryLinkUrl: 'ebix.com',
     addressAddressCity: 'Duluth',
-    employees: 1757,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ebix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3310,11 +3316,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zuora',
     domainNamePrimaryLinkUrl: 'zuora.com',
     addressAddressCity: 'Redwood City',
-    employees: 1746,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zuora',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3322,11 +3328,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'IntelyCare',
     domainNamePrimaryLinkUrl: 'intelycare.com',
     addressAddressCity: 'Quincy',
-    employees: 1731,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/intelycare',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3334,11 +3340,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Axway',
     domainNamePrimaryLinkUrl: 'axway.com',
     addressAddressCity: 'Scottsdale',
-    employees: 1731,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/axway',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3346,11 +3352,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Community Brands',
     domainNamePrimaryLinkUrl: 'communitybrands.com',
     addressAddressCity: 'Saint Petersburg',
-    employees: 1731,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/communitybrands',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3358,11 +3364,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'InterSystems',
     domainNamePrimaryLinkUrl: 'intersystems.com',
     addressAddressCity: 'Cambridge',
-    employees: 1730,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/intersystems',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3370,12 +3376,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mozilla',
     domainNamePrimaryLinkUrl: 'mozilla.org',
     addressAddressCity: 'San Francisco',
-    employees: 1721,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/mozilla-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3383,11 +3389,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Semrush',
     domainNamePrimaryLinkUrl: 'semrush.com',
     addressAddressCity: 'Boston',
-    employees: 1706,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/semrush',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3395,11 +3401,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Avid',
     domainNamePrimaryLinkUrl: 'avid.com',
     addressAddressCity: 'Burlington',
-    employees: 1705,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avid-technology',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3407,11 +3413,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Conga',
     domainNamePrimaryLinkUrl: 'conga.com',
     addressAddressCity: 'Broomfield',
-    employees: 1695,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/conga',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3419,11 +3425,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'InfoBeans',
     domainNamePrimaryLinkUrl: 'infobeans.com',
     addressAddressCity: 'Danville',
-    employees: 1691,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/infobeans',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3431,11 +3437,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AppFolio, Inc.',
     domainNamePrimaryLinkUrl: 'appfolioinc.com',
     addressAddressCity: 'Goleta',
-    employees: 1688,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/appfolio-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3443,11 +3449,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sovos',
     domainNamePrimaryLinkUrl: 'sovos.com',
     addressAddressCity: 'Wilmington',
-    employees: 1684,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sovos',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3455,11 +3461,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'nCino, Inc.',
     domainNamePrimaryLinkUrl: 'ncino.com',
     addressAddressCity: 'Wilmington',
-    employees: 1680,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ncino-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3467,11 +3473,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Vistex',
     domainNamePrimaryLinkUrl: 'vistex.com',
     addressAddressCity: 'Hoffman Estates',
-    employees: 1677,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/vistex',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3479,11 +3485,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Taboola',
     domainNamePrimaryLinkUrl: 'taboola.com',
     addressAddressCity: 'New York',
-    employees: 1677,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/taboola',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3491,11 +3497,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'EverCommerce',
     domainNamePrimaryLinkUrl: 'evercommerce.com',
     addressAddressCity: 'Denver',
-    employees: 1673,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/evercommerce',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3503,11 +3509,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Virgin Pulse',
     domainNamePrimaryLinkUrl: 'virginpulse.com',
     addressAddressCity: 'Providence',
-    employees: 1666,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/virgin-pulse',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3515,11 +3521,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Houzz',
     domainNamePrimaryLinkUrl: 'houzz.com',
     addressAddressCity: 'Palo Alto',
-    employees: 1641,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/houzz',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3527,11 +3533,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AvidXchange, Inc.',
     domainNamePrimaryLinkUrl: 'avidxchange.com',
     addressAddressCity: 'Charlotte',
-    employees: 1639,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avidxchange-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3539,11 +3545,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Planview, Inc.',
     domainNamePrimaryLinkUrl: 'planview.com',
     addressAddressCity: 'Austin',
-    employees: 1634,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/planview',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3551,11 +3557,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HackerRank',
     domainNamePrimaryLinkUrl: 'hackerrank.com',
     addressAddressCity: 'Mountain View',
-    employees: 1632,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hackerrank',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3563,12 +3569,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Clearwater Analytics',
     domainNamePrimaryLinkUrl: 'clearwateranalytics.com',
     addressAddressCity: 'Boise',
-    employees: 1615,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/clearwateranalytics',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3576,11 +3582,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Outreach',
     domainNamePrimaryLinkUrl: 'outreach.io',
     addressAddressCity: 'Seattle',
-    employees: 1612,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/outreach-saas',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3588,11 +3594,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Everbridge',
     domainNamePrimaryLinkUrl: 'everbridge.com',
     addressAddressCity: 'Burlington',
-    employees: 1607,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/everbridge',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3600,11 +3606,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zycus',
     domainNamePrimaryLinkUrl: 'zycus.com',
     addressAddressCity: 'Princeton',
-    employees: 1604,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zycus',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3612,11 +3618,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bullhorn',
     domainNamePrimaryLinkUrl: 'bullhorn.com',
     addressAddressCity: 'Boston',
-    employees: 1604,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bullhorn',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3624,11 +3630,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'LivePerson',
     domainNamePrimaryLinkUrl: 'liveperson.com',
     addressAddressCity: 'New York',
-    employees: 1603,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/liveperson',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3636,11 +3642,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Relativity',
     domainNamePrimaryLinkUrl: 'relativity.com',
     addressAddressCity: 'Chicago',
-    employees: 1601,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/relativityhq',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3648,11 +3654,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HealthEdge',
     domainNamePrimaryLinkUrl: 'healthedge.com',
     addressAddressCity: 'Burlington',
-    employees: 1600,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/healthedge',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3660,11 +3666,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'QAD',
     domainNamePrimaryLinkUrl: 'qad.com',
     addressAddressCity: 'Santa Barbara',
-    employees: 1598,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/qad',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3672,11 +3678,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Braze',
     domainNamePrimaryLinkUrl: 'braze.com',
     addressAddressCity: 'New York',
-    employees: 1598,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/braze-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3684,11 +3690,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Exadel',
     domainNamePrimaryLinkUrl: 'exadel.com',
     addressAddressCity: 'Walnut Creek',
-    employees: 1592,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/exadel',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3696,11 +3702,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Phenom',
     domainNamePrimaryLinkUrl: 'phenom.com',
     addressAddressCity: 'Ambler',
-    employees: 1592,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/phenomtxm',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3708,11 +3714,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bazaarvoice',
     domainNamePrimaryLinkUrl: 'bazaarvoice.com',
     addressAddressCity: 'Austin',
-    employees: 1587,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bazaarvoice',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3720,11 +3726,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AppDynamics',
     domainNamePrimaryLinkUrl: 'appdynamics.com',
     addressAddressCity: 'San Francisco',
-    employees: 1553,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/appdynamics',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3732,12 +3738,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mitchell International',
     domainNamePrimaryLinkUrl: 'mitchell.com',
     addressAddressCity: 'San Diego',
-    employees: 1548,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/mitchell-international',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3745,11 +3751,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Talkdesk',
     domainNamePrimaryLinkUrl: 'talkdesk.com',
     addressAddressCity: 'San Francisco',
-    employees: 1491,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/talkdesk',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3757,11 +3763,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Hughes Systique Corporation (HSC)',
     domainNamePrimaryLinkUrl: 'hsc.com',
     addressAddressCity: 'Rockville',
-    employees: 1481,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hsc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3769,11 +3775,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Avature',
     domainNamePrimaryLinkUrl: 'avature.net',
     addressAddressCity: 'New York',
-    employees: 1478,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avature',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3781,11 +3787,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Anyone Home Inc',
     domainNamePrimaryLinkUrl: 'anyonehome.com',
     addressAddressCity: 'Lake Forest',
-    employees: 1476,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/anyone-home-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3793,11 +3799,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Engineer.ai',
     domainNamePrimaryLinkUrl: 'builder.ai',
     addressAddressCity: 'Venice',
-    employees: 1474,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/engineer.ai',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3805,11 +3811,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Apptio',
     domainNamePrimaryLinkUrl: 'apptio.com',
     addressAddressCity: 'Bellevue',
-    employees: 1467,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/apptio',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3817,11 +3823,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'KMS Technology, Inc.',
     domainNamePrimaryLinkUrl: 'kms-technology.com',
     addressAddressCity: 'Atlanta',
-    employees: 1464,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kms-technology',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3829,11 +3835,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'JFrog',
     domainNamePrimaryLinkUrl: 'jfrog.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 1459,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jfrog-ltd',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3841,11 +3847,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ASG Technologies',
     domainNamePrimaryLinkUrl: 'asg.com',
     addressAddressCity: 'Naples',
-    employees: 1459,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/asg',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3853,11 +3859,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Seismic',
     domainNamePrimaryLinkUrl: 'seismic.com',
     addressAddressCity: 'San Diego',
-    employees: 1457,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/seismic',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3865,12 +3871,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ModMed',
     domainNamePrimaryLinkUrl: 'modmed.com',
     addressAddressCity: 'Boca Raton',
-    employees: 1452,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/modernizing-medicine',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3878,11 +3884,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ACV Auctions',
     domainNamePrimaryLinkUrl: 'acvauctions.com',
     addressAddressCity: 'Buffalo',
-    employees: 1450,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/acv-auctions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3890,11 +3896,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cerence Inc.',
     domainNamePrimaryLinkUrl: 'cerence.com',
     addressAddressCity: 'Burlington',
-    employees: 1448,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cerence',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3902,11 +3908,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Via',
     domainNamePrimaryLinkUrl: 'ridewithvia.com',
     addressAddressCity: 'New York',
-    employees: 1446,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ridewithvia',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3914,11 +3920,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kingsoft',
     domainNamePrimaryLinkUrl: 'ksosoft.com',
     addressAddressCity: 'Palo Alto',
-    employees: 1445,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kingsoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -3926,11 +3932,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Model N',
     domainNamePrimaryLinkUrl: 'modeln.com',
     addressAddressCity: 'San Mateo',
-    employees: 1445,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/modeln',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3938,11 +3944,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ThoughtSpot',
     domainNamePrimaryLinkUrl: 'thoughtspot.com',
     addressAddressCity: 'Mountain View',
-    employees: 1436,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/thoughtspot',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3950,12 +3956,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SSS',
     domainNamePrimaryLinkUrl: 'getebs.com',
     addressAddressCity: 'Littleton',
-    employees: 1431,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/employee-based-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3963,11 +3969,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'BeyondTrust',
     domainNamePrimaryLinkUrl: 'beyondtrust.com',
     addressAddressCity: 'Duluth',
-    employees: 1428,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/beyondtrust',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3975,11 +3981,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MetricStream',
     domainNamePrimaryLinkUrl: 'metricstream.com',
     addressAddressCity: 'Alviso',
-    employees: 1426,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/metricstream',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -3987,11 +3993,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'LogMeIn',
     domainNamePrimaryLinkUrl: 'logmeininc.com',
     addressAddressCity: 'Boston',
-    employees: 1425,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/logmein',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -3999,11 +4005,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Khoros',
     domainNamePrimaryLinkUrl: 'khoros.com',
     addressAddressCity: 'Austin',
-    employees: 1424,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/khoros',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4011,12 +4017,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sprout Social, Inc.',
     domainNamePrimaryLinkUrl: 'sproutsocial.com',
     addressAddressCity: 'Chicago',
-    employees: 1416,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/sprout-social-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4024,11 +4030,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Odessa',
     domainNamePrimaryLinkUrl: 'odessainc.com',
     addressAddressCity: 'Philadelphia',
-    employees: 1415,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/odessa-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4036,11 +4042,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Enverus',
     domainNamePrimaryLinkUrl: 'enverus.com',
     addressAddressCity: 'Austin',
-    employees: 1404,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/enverus-energy',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4048,11 +4054,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AvePoint',
     domainNamePrimaryLinkUrl: 'avepoint.com',
     addressAddressCity: 'Jersey City',
-    employees: 1404,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avepoint',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4060,11 +4066,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Gong',
     domainNamePrimaryLinkUrl: 'gong.io',
     addressAddressCity: 'San Francisco',
-    employees: 1398,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/gong-io',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4072,11 +4078,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Syncfusion',
     domainNamePrimaryLinkUrl: 'syncfusion.com',
     addressAddressCity: 'Morrisville',
-    employees: 1397,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/syncfusion',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4084,11 +4090,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ping Identity',
     domainNamePrimaryLinkUrl: 'pingidentity.com',
     addressAddressCity: 'Denver',
-    employees: 1388,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ping-identity',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4096,11 +4102,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WellSky',
     domainNamePrimaryLinkUrl: 'wellsky.com',
     addressAddressCity: 'Overland Park',
-    employees: 1387,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wellsky',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4108,11 +4114,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tricentis',
     domainNamePrimaryLinkUrl: 'tricentis.com',
     addressAddressCity: 'Austin',
-    employees: 1383,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tricentis',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4120,11 +4126,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Taskrabbit',
     domainNamePrimaryLinkUrl: 'taskrabbit.com',
     addressAddressCity: 'San Francisco',
-    employees: 1383,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/taskrabbit',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4132,11 +4138,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Syniti',
     domainNamePrimaryLinkUrl: 'syniti.com',
     addressAddressCity: 'Needham Heights',
-    employees: 1372,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/synitidata',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4144,11 +4150,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'BigCommerce',
     domainNamePrimaryLinkUrl: 'bigcommerce.com',
     addressAddressCity: 'Austin',
-    employees: 1360,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bigcommerce',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4156,11 +4162,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OEC',
     domainNamePrimaryLinkUrl: 'oeconnection.com',
     addressAddressCity: 'Richfield',
-    employees: 1357,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/oeconnection',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4168,11 +4174,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Calsoft',
     domainNamePrimaryLinkUrl: 'calsoftinc.com',
     addressAddressCity: 'San Jose',
-    employees: 1357,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/calsoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4180,12 +4186,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Taller',
     domainNamePrimaryLinkUrl: 'tallertechnologies.com',
     addressAddressCity: 'San Francisco',
-    employees: 1351,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/taller-technologies',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4193,11 +4199,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Planet',
     domainNamePrimaryLinkUrl: 'planet.com',
     addressAddressCity: 'San Francisco',
-    employees: 1348,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/planet-labs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4205,11 +4211,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: '6sense',
     domainNamePrimaryLinkUrl: '6sense.com',
     addressAddressCity: 'San Francisco',
-    employees: 1346,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/6sense',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4217,12 +4223,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Vitech Systems Group',
     domainNamePrimaryLinkUrl: 'vitechinc.com',
     addressAddressCity: 'New York',
-    employees: 1345,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/vitech-systems-group',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4230,11 +4236,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Smarsh',
     domainNamePrimaryLinkUrl: 'smarsh.com',
     addressAddressCity: 'Portland',
-    employees: 1344,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/smarsh',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4242,11 +4248,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NICE Actimize',
     domainNamePrimaryLinkUrl: 'niceactimize.com',
     addressAddressCity: 'Hoboken',
-    employees: 1343,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/actimize',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4254,11 +4260,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dataiku',
     domainNamePrimaryLinkUrl: 'dataiku.com',
     addressAddressCity: 'New York',
-    employees: 1340,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dataiku',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4266,11 +4272,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Liferay',
     domainNamePrimaryLinkUrl: 'liferay.com',
     addressAddressCity: 'Diamond Bar',
-    employees: 1329,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/liferay-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4278,11 +4284,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Gainsight',
     domainNamePrimaryLinkUrl: 'gainsight.com',
     addressAddressCity: 'San Francisco',
-    employees: 1328,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/gainsight',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4290,11 +4296,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Infotech',
     domainNamePrimaryLinkUrl: 'infotechinc.com',
     addressAddressCity: 'Gainesville',
-    employees: 1322,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/infotech-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4302,11 +4308,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'JAGGAER',
     domainNamePrimaryLinkUrl: 'jaggaer.com',
     addressAddressCity: 'Morrisville',
-    employees: 1317,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jaggaer',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4314,11 +4320,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Checkr, Inc.',
     domainNamePrimaryLinkUrl: 'checkr.com',
     addressAddressCity: 'San Francisco',
-    employees: 1304,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/checkr-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4326,11 +4332,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CARFAX',
     domainNamePrimaryLinkUrl: 'carfax.com',
     addressAddressCity: 'Centreville',
-    employees: 1296,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/carfax',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4338,11 +4344,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Lucid Software',
     domainNamePrimaryLinkUrl: 'lucid.co',
     addressAddressCity: 'South Jordan',
-    employees: 1295,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lucidsoftware',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4350,11 +4356,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Domo',
     domainNamePrimaryLinkUrl: 'domo.com',
     addressAddressCity: 'American Fork',
-    employees: 1293,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/domotalk',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4362,11 +4368,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Podium',
     domainNamePrimaryLinkUrl: 'podium.com',
     addressAddressCity: 'Lehi',
-    employees: 1292,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/podium',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4374,11 +4380,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mendix',
     domainNamePrimaryLinkUrl: 'mendix.com',
     addressAddressCity: 'Boston',
-    employees: 1290,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mendix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4386,11 +4392,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'EDB',
     domainNamePrimaryLinkUrl: 'edbpostgres.com',
     addressAddressCity: 'Bedford',
-    employees: 1289,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/edbpostgres',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4398,12 +4404,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OneStream Software',
     domainNamePrimaryLinkUrl: 'onestreamsoftware.com',
     addressAddressCity: 'Birmingham',
-    employees: 1288,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/onestream-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4411,11 +4417,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Rent.',
     domainNamePrimaryLinkUrl: 'rent.com',
     addressAddressCity: 'Atlanta',
-    employees: 1285,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rentsolutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4423,11 +4429,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Waystar',
     domainNamePrimaryLinkUrl: 'waystar.com',
     addressAddressCity: 'Louisville',
-    employees: 1273,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/waystar',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4435,11 +4441,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: '2020',
     domainNamePrimaryLinkUrl: '2020spaces.com',
     addressAddressCity: 'Westford',
-    employees: 1267,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/2020spaces',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4447,11 +4453,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'isolved',
     domainNamePrimaryLinkUrl: 'isolvedhcm.com',
     addressAddressCity: 'Charlotte',
-    employees: 1261,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/isolved',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4459,11 +4465,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Art Technology Group',
     domainNamePrimaryLinkUrl: 'atg.com',
     addressAddressCity: 'Cambridge',
-    employees: 1259,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/atg',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4471,11 +4477,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CAST',
     domainNamePrimaryLinkUrl: 'castsoftware.com',
     addressAddressCity: 'New York',
-    employees: 1259,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cast',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4483,11 +4489,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OCLC',
     domainNamePrimaryLinkUrl: 'oc.lc',
     addressAddressCity: 'Dublin',
-    employees: 1258,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/oclc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4495,11 +4501,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mediaocean',
     domainNamePrimaryLinkUrl: 'mediaocean.com',
     addressAddressCity: 'New York',
-    employees: 1255,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mediaocean',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4507,11 +4513,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bandwidth Inc.',
     domainNamePrimaryLinkUrl: 'bandwidth.com',
     addressAddressCity: 'Raleigh',
-    employees: 1252,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bandwidth-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4519,12 +4525,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Hexagon Safety, Infrastructure & Geospatial',
     domainNamePrimaryLinkUrl: 'hexagonsafetyinfrastructure.com',
     addressAddressCity: 'Madison',
-    employees: 1252,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/hexagon-geospatial',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4532,11 +4538,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Wish',
     domainNamePrimaryLinkUrl: 'wish.com',
     addressAddressCity: 'San Francisco',
-    employees: 1248,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wishshopping',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4544,12 +4550,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sagitec Solutions',
     domainNamePrimaryLinkUrl: 'sagitec.com',
     addressAddressCity: 'Saint Paul',
-    employees: 1244,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/sagitec-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4557,11 +4563,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zinnia ',
     domainNamePrimaryLinkUrl: 'zinnia.com',
     addressAddressCity: 'Greenwich',
-    employees: 1243,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zinniatm',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4569,11 +4575,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CureMD',
     domainNamePrimaryLinkUrl: 'curemd.com',
     addressAddressCity: 'New York',
-    employees: 1243,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/curemd',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4581,11 +4587,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Druva',
     domainNamePrimaryLinkUrl: 'druva.com',
     addressAddressCity: 'Santa Clara',
-    employees: 1238,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/druva',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4593,12 +4599,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Restaurant365',
     domainNamePrimaryLinkUrl: 'restaurant365.com',
     addressAddressCity: 'Irvine',
-    employees: 1234,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/restaurant365-cloud-erp-for-restaurants',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4606,11 +4612,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Lawson Software',
     domainNamePrimaryLinkUrl: 'lawson.com',
     addressAddressCity: 'New York',
-    employees: 1231,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lawson-software',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4618,11 +4624,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AlphaSense',
     domainNamePrimaryLinkUrl: 'alpha-sense.com',
     addressAddressCity: 'New York',
-    employees: 1223,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/alphasense',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4630,12 +4636,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ECI Software Solutions',
     domainNamePrimaryLinkUrl: 'ecisolutions.com',
     addressAddressCity: 'Fort Worth',
-    employees: 1223,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/eci-software--solutions',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4643,11 +4649,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Wrike',
     domainNamePrimaryLinkUrl: 'wrike.com',
     addressAddressCity: 'San Diego',
-    employees: 1210,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wrike',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4655,11 +4661,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Syndigo',
     domainNamePrimaryLinkUrl: 'syndigo.com',
     addressAddressCity: 'Chicago',
-    employees: 1208,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/syndigo',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4667,11 +4673,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Gigamon',
     domainNamePrimaryLinkUrl: 'gigamon.com',
     addressAddressCity: 'Santa Clara',
-    employees: 1196,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/gigamon',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4679,11 +4685,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Fastly',
     domainNamePrimaryLinkUrl: 'fastly.com',
     addressAddressCity: 'San Francisco',
-    employees: 1188,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fastly',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4691,11 +4697,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Cantaloupe Inc',
     domainNamePrimaryLinkUrl: 'cantaloupe.com',
     addressAddressCity: 'Malvern',
-    employees: 1187,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cantaloupeinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4703,12 +4709,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'EagleView',
     domainNamePrimaryLinkUrl: 'eagleview.com',
     addressAddressCity: 'Bellevue',
-    employees: 1184,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/eagleview-technologies-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4716,12 +4722,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Litera',
     domainNamePrimaryLinkUrl: 'litera.com',
     addressAddressCity: 'Chicago',
-    employees: 1183,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/literamicrosystems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4729,11 +4735,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Collibra',
     domainNamePrimaryLinkUrl: 'collibra.com',
     addressAddressCity: 'New York',
-    employees: 1183,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/collibra',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4741,12 +4747,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Picsart',
     domainNamePrimaryLinkUrl: 'picsart.com',
     addressAddressCity: 'Miami Beach',
-    employees: 1180,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/picsart-photo-studio',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4754,11 +4760,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CalAmp',
     domainNamePrimaryLinkUrl: 'calamp.com',
     addressAddressCity: 'Irvine',
-    employees: 1180,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/calamp-corp',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4766,11 +4772,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ESS',
     domainNamePrimaryLinkUrl: 'ess-home.com',
     addressAddressCity: 'Tempe',
-    employees: 1178,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ess',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4778,11 +4784,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Grafana Labs',
     domainNamePrimaryLinkUrl: 'grafana.com',
     addressAddressCity: 'New York',
-    employees: 1178,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/grafana-labs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4790,11 +4796,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Fivetran',
     domainNamePrimaryLinkUrl: '5tran.co',
     addressAddressCity: 'Oakland',
-    employees: 1176,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fivetran',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4802,11 +4808,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CentralSquare Technologies',
     domainNamePrimaryLinkUrl: 'centralsquare.com',
     addressAddressCity: 'Lake Mary',
-    employees: 1175,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/centralsqtech',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4814,11 +4820,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'StubHub',
     domainNamePrimaryLinkUrl: 'stubhub.com',
     addressAddressCity: 'New York',
-    employees: 1164,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/stubhub',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4826,11 +4832,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'EIS Ltd',
     domainNamePrimaryLinkUrl: 'eisgroup.com',
     addressAddressCity: 'San Francisco',
-    employees: 1154,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/eisgroupltd',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4838,11 +4844,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tebra',
     domainNamePrimaryLinkUrl: 'tebra.com',
     addressAddressCity: 'Corona Del Mar',
-    employees: 1151,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tebra',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4850,11 +4856,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Benefitfocus',
     domainNamePrimaryLinkUrl: 'benefitfocus.com',
     addressAddressCity: 'Charleston',
-    employees: 1148,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/benefitfocus',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4862,11 +4868,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NISC',
     domainNamePrimaryLinkUrl: 'nisc.coop',
     addressAddressCity: 'Lake Saint Louis',
-    employees: 1140,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/nisc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4874,11 +4880,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dell Compellent',
     domainNamePrimaryLinkUrl: 'dell.com',
     addressAddressCity: 'Eden Prairie',
-    employees: 1138,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dell-compellent',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4886,11 +4892,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Radancy',
     domainNamePrimaryLinkUrl: 'radancy.com',
     addressAddressCity: 'New York',
-    employees: 1137,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/radancy',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4898,11 +4904,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Granicus',
     domainNamePrimaryLinkUrl: 'granicus.com',
     addressAddressCity: 'Denver',
-    employees: 1134,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/granicusinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4910,12 +4916,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ACTIVE Network',
     domainNamePrimaryLinkUrl: 'activenetwork.com',
     addressAddressCity: 'Plano',
-    employees: 1134,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/the-active-network',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4923,11 +4929,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Acquia',
     domainNamePrimaryLinkUrl: 'acquia.com',
     addressAddressCity: 'Boston',
-    employees: 1134,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/acquia',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4935,11 +4941,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WalkMe\u2122',
     domainNamePrimaryLinkUrl: 'walkme.com',
     addressAddressCity: 'San Francisco',
-    employees: 1127,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/walkme',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -4947,11 +4953,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Outbrain',
     domainNamePrimaryLinkUrl: 'outbrain.com',
     addressAddressCity: 'New York',
-    employees: 1123,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/outbrain',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -4959,11 +4965,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WillowTree',
     domainNamePrimaryLinkUrl: 'willowtreeapps.com',
     addressAddressCity: 'Charlottesville',
-    employees: 1117,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/willowtreeapps',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4971,11 +4977,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'LogicMonitor',
     domainNamePrimaryLinkUrl: 'logicmonitor.com',
     addressAddressCity: 'Santa Barbara',
-    employees: 1113,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/logicmonitor',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4983,11 +4989,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Jellysmack',
     domainNamePrimaryLinkUrl: 'jellysmack.com',
     addressAddressCity: 'New York',
-    employees: 1109,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jellysmack',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -4995,11 +5001,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Henry Schein One',
     domainNamePrimaryLinkUrl: 'henryscheinone.com',
     addressAddressCity: 'American Fork',
-    employees: 1108,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/henry-schein-one',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5007,11 +5013,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Prometheus Group',
     domainNamePrimaryLinkUrl: 'prometheusgroup.com',
     addressAddressCity: 'Raleigh',
-    employees: 1102,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/prometheusgroup',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5019,11 +5025,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Atlas',
     domainNamePrimaryLinkUrl: 'atlashxm.com',
     addressAddressCity: 'Chicago',
-    employees: 1101,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/atlashxm',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5031,11 +5037,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dialpad',
     domainNamePrimaryLinkUrl: 'dialpad.com',
     addressAddressCity: 'San Ramon',
-    employees: 1101,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dialpad',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5043,11 +5049,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Accruent',
     domainNamePrimaryLinkUrl: 'accruent.com',
     addressAddressCity: 'Austin',
-    employees: 1098,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/accruent',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5055,12 +5061,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Charles River Development',
     domainNamePrimaryLinkUrl: 'crd.com',
     addressAddressCity: 'Burlington',
-    employees: 1090,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/charles-river-development',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5068,11 +5074,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Flexera',
     domainNamePrimaryLinkUrl: 'flexera.com',
     addressAddressCity: 'Itasca',
-    employees: 1089,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/flexera',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5080,12 +5086,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Quotient Technology Inc.',
     domainNamePrimaryLinkUrl: 'quotient.com',
     addressAddressCity: 'Salt Lake City',
-    employees: 1087,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/quotient-technology',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5093,11 +5099,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sage Intacct, Inc.',
     domainNamePrimaryLinkUrl: 'sageintacct.com',
     addressAddressCity: 'San Jose',
-    employees: 1087,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sageintacct',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5105,11 +5111,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Plaid',
     domainNamePrimaryLinkUrl: 'plaid.com',
     addressAddressCity: 'San Francisco',
-    employees: 1081,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/plaid-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5117,11 +5123,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'C3 AI',
     domainNamePrimaryLinkUrl: 'c3.ai',
     addressAddressCity: 'Redwood City',
-    employees: 1077,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/c3-ai',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5129,11 +5135,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Upland Software',
     domainNamePrimaryLinkUrl: 'uplandsoftware.com',
     addressAddressCity: 'Austin',
-    employees: 1072,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/upland-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5141,11 +5147,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zapier',
     domainNamePrimaryLinkUrl: 'zapier.com',
     addressAddressCity: 'San Francisco',
-    employees: 1066,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zapier',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5153,11 +5159,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WSO2',
     domainNamePrimaryLinkUrl: 'wso2.com',
     addressAddressCity: 'Santa Clara',
-    employees: 1065,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wso2',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5165,11 +5171,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Auctane',
     domainNamePrimaryLinkUrl: 'auctane.com',
     addressAddressCity: 'Austin',
-    employees: 1055,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/auctane',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5177,11 +5183,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Salesloft',
     domainNamePrimaryLinkUrl: 'salesloft.com',
     addressAddressCity: 'Atlanta',
-    employees: 1055,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/salesloft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5189,11 +5195,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'RLDatix',
     domainNamePrimaryLinkUrl: 'rldatix.com',
     addressAddressCity: 'Chicago',
-    employees: 1048,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rldatix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5201,12 +5207,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SS&C Blue Prism',
     domainNamePrimaryLinkUrl: 'blueprism.com',
     addressAddressCity: 'Windsor',
-    employees: 1048,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/blue-prism-limited',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5214,11 +5220,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Waitr',
     domainNamePrimaryLinkUrl: 'waitrapp.com',
     addressAddressCity: 'Lafayette',
-    employees: 1043,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/waitr-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5226,12 +5232,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Software Engineering Institute | Carnegie Mellon University',
     domainNamePrimaryLinkUrl: 'sei.cmu.edu',
     addressAddressCity: 'Pittsburgh',
-    employees: 1043,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/software-engineering-institute',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5239,12 +5245,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Downey Unified School District',
     domainNamePrimaryLinkUrl: 'dusd.net',
     addressAddressCity: 'Downey',
-    employees: 1038,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/downey-unified-school-district',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5252,12 +5258,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Private Access, Inc.',
     domainNamePrimaryLinkUrl: 'privateaccess.com',
     addressAddressCity: 'Irvine',
-    employees: 1037,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/private-access-inc.',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5265,11 +5271,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'iManage',
     domainNamePrimaryLinkUrl: 'imanage.com',
     addressAddressCity: 'Chicago',
-    employees: 1036,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/imanage',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5277,11 +5283,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'QASource',
     domainNamePrimaryLinkUrl: 'qasource.com',
     addressAddressCity: 'Pleasanton',
-    employees: 1032,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/qasource',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5289,11 +5295,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Azuga, Inc.',
     domainNamePrimaryLinkUrl: 'azuga.com',
     addressAddressCity: 'San Jose',
-    employees: 1026,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/azuga-inc-',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5301,12 +5307,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Talent Systems, LLC',
     domainNamePrimaryLinkUrl: 'talentsystems.com',
     addressAddressCity: 'Los Angeles',
-    employees: 1022,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/talent-systems-llc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5314,11 +5320,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Datasite',
     domainNamePrimaryLinkUrl: 'datasite.com',
     addressAddressCity: 'Minneapolis',
-    employees: 1021,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/datasiteglobal',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5326,11 +5332,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AVASOFT',
     domainNamePrimaryLinkUrl: 'avasoft.com',
     addressAddressCity: 'Blue Bell',
-    employees: 1017,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/avasoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5338,11 +5344,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'DataRobot',
     domainNamePrimaryLinkUrl: 'datarobot.com',
     addressAddressCity: 'Boston',
-    employees: 1015,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/datarobot',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5350,11 +5356,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Technisys',
     domainNamePrimaryLinkUrl: 'technisys.com',
     addressAddressCity: 'Miami',
-    employees: 1014,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/technisys',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5362,11 +5368,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'project44',
     domainNamePrimaryLinkUrl: 'project44.com',
     addressAddressCity: 'Chicago',
-    employees: 1013,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/project-44',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5374,11 +5380,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Imprivata',
     domainNamePrimaryLinkUrl: 'imprivata.com',
     addressAddressCity: 'Waltham',
-    employees: 1013,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/imprivata',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5386,11 +5392,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Webflow',
     domainNamePrimaryLinkUrl: 'webflow.com',
     addressAddressCity: 'San Francisco',
-    employees: 1011,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/webflow-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5398,11 +5404,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Blend',
     domainNamePrimaryLinkUrl: 'blend.com',
     addressAddressCity: 'San Francisco',
-    employees: 1011,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/blend-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5410,11 +5416,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Egnyte',
     domainNamePrimaryLinkUrl: 'egnyte.com',
     addressAddressCity: 'Mountain View',
-    employees: 1009,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/egnyte',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5422,11 +5428,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SS&C Eze',
     domainNamePrimaryLinkUrl: 'ezesoft.com',
     addressAddressCity: 'Windsor',
-    employees: 1008,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ezesoftware',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5434,11 +5440,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tipalti',
     domainNamePrimaryLinkUrl: 'tipalti.com',
     addressAddressCity: 'San Mateo',
-    employees: 1007,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tipalti',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5446,11 +5452,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Altium\u00ae',
     domainNamePrimaryLinkUrl: 'altium.com',
     addressAddressCity: 'La Jolla',
-    employees: 1005,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/altium',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5458,11 +5464,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'airSlate',
     domainNamePrimaryLinkUrl: 'airslate.com',
     addressAddressCity: 'Brookline',
-    employees: 1001,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/airslate',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5470,11 +5476,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Arbisoft',
     domainNamePrimaryLinkUrl: 'arbisoft.com',
     addressAddressCity: 'Mckinney',
-    employees: 996,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/arbisoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5482,11 +5488,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Airtable',
     domainNamePrimaryLinkUrl: 'airtable.com',
     addressAddressCity: 'San Francisco',
-    employees: 989,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/airtable',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5494,11 +5500,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Birdeye',
     domainNamePrimaryLinkUrl: 'birdeye.com',
     addressAddressCity: 'Palo Alto',
-    employees: 988,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/birdeye',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5506,12 +5512,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ultimate Software',
     domainNamePrimaryLinkUrl: 'ultimatesoftware.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 988,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/ultimate-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5519,12 +5525,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Homecare Homebase',
     domainNamePrimaryLinkUrl: 'hchb.com',
     addressAddressCity: 'Dallas',
-    employees: 987,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/homecare-homebase',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5532,11 +5538,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'DISCO',
     domainNamePrimaryLinkUrl: 'csdisco.com',
     addressAddressCity: 'Austin',
-    employees: 984,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/cs-disco-llc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5544,11 +5550,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Highspot',
     domainNamePrimaryLinkUrl: 'highspot.com',
     addressAddressCity: 'Seattle',
-    employees: 982,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/highspot',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5556,12 +5562,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sagent',
     domainNamePrimaryLinkUrl: 'sagent.com',
     addressAddressCity: 'King Of Prussia',
-    employees: 981,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/sagent-lending-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5569,11 +5575,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Apollo.io',
     domainNamePrimaryLinkUrl: 'apollo.io',
     addressAddressCity: 'San Francisco',
-    employees: 981,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/apolloio',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5581,11 +5587,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PAS',
     domainNamePrimaryLinkUrl: 'pas.com',
     addressAddressCity: 'Houston',
-    employees: 981,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pas',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5593,12 +5599,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Wikimedia Foundation',
     domainNamePrimaryLinkUrl: 'wikimediafoundation.org',
     addressAddressCity: 'San Francisco',
-    employees: 981,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/wikimedia-foundation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5606,11 +5612,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Nintex',
     domainNamePrimaryLinkUrl: 'nintex.com',
     addressAddressCity: 'Bellevue',
-    employees: 978,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/nintex',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5618,11 +5624,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'RUCKUS Networks',
     domainNamePrimaryLinkUrl: 'commscope.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 978,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ruckus-networks',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5630,11 +5636,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ForgeRock',
     domainNamePrimaryLinkUrl: 'forgerock.com',
     addressAddressCity: 'San Francisco',
-    employees: 977,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/forgerock',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5642,12 +5648,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Trading Technologies',
     domainNamePrimaryLinkUrl: 'tradingtechnologies.com',
     addressAddressCity: 'Chicago',
-    employees: 975,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/trading-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5655,11 +5661,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'KANINI',
     domainNamePrimaryLinkUrl: 'kanini.com',
     addressAddressCity: 'Nashville',
-    employees: 972,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kanini',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5667,11 +5673,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dealer.com',
     domainNamePrimaryLinkUrl: 'dealer.com',
     addressAddressCity: 'Burlington',
-    employees: 962,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dealer-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5679,11 +5685,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WS',
     domainNamePrimaryLinkUrl: 'ws-inc.com',
     addressAddressCity: 'Pinehurst',
-    employees: 960,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wbem-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5691,11 +5697,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kyriba',
     domainNamePrimaryLinkUrl: 'kyriba.com',
     addressAddressCity: 'San Diego',
-    employees: 960,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kyriba',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5703,11 +5709,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Demandbase',
     domainNamePrimaryLinkUrl: 'demandbase.com',
     addressAddressCity: 'San Francisco',
-    employees: 958,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/demandbase',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5715,11 +5721,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sumo Logic',
     domainNamePrimaryLinkUrl: 'sumologic.com',
     addressAddressCity: 'Redwood City',
-    employees: 954,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sumo-logic',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5727,11 +5733,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Edifecs',
     domainNamePrimaryLinkUrl: 'edifecs.com',
     addressAddressCity: 'Bellevue',
-    employees: 949,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/edifecs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5739,12 +5745,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ibi | Information Builders',
     domainNamePrimaryLinkUrl: 'ibi.com',
     addressAddressCity: 'Fort Lauderdale',
-    employees: 948,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/information-builders',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5752,11 +5758,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Emburse',
     domainNamePrimaryLinkUrl: 'emburse.com',
     addressAddressCity: 'Los Angeles',
-    employees: 941,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/emburse',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5764,11 +5770,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ConstructConnect',
     domainNamePrimaryLinkUrl: 'constructconnect.com',
     addressAddressCity: 'Cincinnati',
-    employees: 940,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/constructconnect',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5776,11 +5782,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Perforce Software',
     domainNamePrimaryLinkUrl: 'perforce.com',
     addressAddressCity: 'Minneapolis',
-    employees: 939,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/perforce',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5788,11 +5794,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Insurity',
     domainNamePrimaryLinkUrl: 'insurity.com',
     addressAddressCity: 'Hartford',
-    employees: 938,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/insurity',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5800,11 +5806,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'webOS',
     domainNamePrimaryLinkUrl: 'developer.lge.com',
     addressAddressCity: 'Santa Clara',
-    employees: 936,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/webos',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5812,11 +5818,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zenoti',
     domainNamePrimaryLinkUrl: 'zenoti.com',
     addressAddressCity: 'Bellevue',
-    employees: 934,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zenoti',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5824,11 +5830,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Intapp',
     domainNamePrimaryLinkUrl: 'intapp.com',
     addressAddressCity: 'Palo Alto',
-    employees: 930,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/intapp',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5836,11 +5842,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OATI',
     domainNamePrimaryLinkUrl: 'oati.com',
     addressAddressCity: 'Minneapolis',
-    employees: 930,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/oati',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5848,12 +5854,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Frontline Education',
     domainNamePrimaryLinkUrl: 'frontlineeducation.com',
     addressAddressCity: 'Malvern',
-    employees: 926,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/frontline-education',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5861,11 +5867,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aspect Software',
     domainNamePrimaryLinkUrl: 'aspect.com',
     addressAddressCity: 'Westford',
-    employees: 920,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aspect-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5873,11 +5879,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'GreyOrange',
     domainNamePrimaryLinkUrl: 'greyorange.com',
     addressAddressCity: 'Roswell',
-    employees: 919,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/gogreyorange',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5885,11 +5891,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sirion',
     domainNamePrimaryLinkUrl: 'sirionlabs.com',
     addressAddressCity: 'Bellevue',
-    employees: 918,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sirionlabs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5897,11 +5903,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'In Time Tec',
     domainNamePrimaryLinkUrl: 'intimetec.com',
     addressAddressCity: 'Meridian',
-    employees: 917,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/in-time-tec',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5909,11 +5915,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Operative',
     domainNamePrimaryLinkUrl: 'operative.com',
     addressAddressCity: 'New York',
-    employees: 910,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/operative',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5921,11 +5927,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Kore.ai',
     domainNamePrimaryLinkUrl: 'kore.ai',
     addressAddressCity: 'Orlando',
-    employees: 908,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kore-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5933,11 +5939,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Redis',
     domainNamePrimaryLinkUrl: 'redis.com',
     addressAddressCity: 'Mountain View',
-    employees: 908,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/redisinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5945,11 +5951,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Addepar',
     domainNamePrimaryLinkUrl: 'addepar.com',
     addressAddressCity: 'Mountain View',
-    employees: 907,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/addepar',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -5957,11 +5963,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'TCP Software',
     domainNamePrimaryLinkUrl: 'tcpsoftware.com',
     addressAddressCity: 'Austin',
-    employees: 902,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tcpsoftware',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5969,11 +5975,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'TraceLink',
     domainNamePrimaryLinkUrl: 'tracelink.com',
     addressAddressCity: 'Wilmington',
-    employees: 897,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tracelink',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -5981,11 +5987,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Benchling',
     domainNamePrimaryLinkUrl: 'benchling.com',
     addressAddressCity: 'San Francisco',
-    employees: 895,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/benchling',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -5993,11 +5999,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Housecall Pro',
     domainNamePrimaryLinkUrl: 'housecallpro.com',
     addressAddressCity: 'Denver',
-    employees: 894,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/housecallpro',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6005,11 +6011,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Turnitin',
     domainNamePrimaryLinkUrl: 'turnitin.com',
     addressAddressCity: 'Oakland',
-    employees: 885,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/turnitin',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6017,11 +6023,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Schr\u00f6dinger',
     domainNamePrimaryLinkUrl: 'schrodinger.com',
     addressAddressCity: 'New York',
-    employees: 885,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/schr-dinger',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6029,12 +6035,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'eGain Corporation',
     domainNamePrimaryLinkUrl: 'egain.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 879,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/egain-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6042,11 +6048,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Brightly',
     domainNamePrimaryLinkUrl: 'brightlysoftware.com',
     addressAddressCity: 'Cary',
-    employees: 878,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/brightlysoftware',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6054,12 +6060,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Snap-on Business Solutions',
     domainNamePrimaryLinkUrl: 'snapon.com',
     addressAddressCity: 'Richfield',
-    employees: 876,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/snap-on-business-solutions',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6067,11 +6073,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ACS Technologies',
     domainNamePrimaryLinkUrl: 'acstechnologies.com',
     addressAddressCity: 'Florence',
-    employees: 874,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/acs-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6079,11 +6085,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Uniphore',
     domainNamePrimaryLinkUrl: 'uniphore.com',
     addressAddressCity: 'Palo Alto',
-    employees: 872,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/uniphore',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6091,11 +6097,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Folio3 Software',
     domainNamePrimaryLinkUrl: 'folio3.com',
     addressAddressCity: 'Belmont',
-    employees: 872,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/folio3',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6103,11 +6109,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MHC',
     domainNamePrimaryLinkUrl: 'mhcautomation.com',
     addressAddressCity: 'Burnsville',
-    employees: 871,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mhcautomation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6115,12 +6121,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Xactly Corp',
     domainNamePrimaryLinkUrl: 'xactlycorp.com',
     addressAddressCity: 'Los Gatos',
-    employees: 865,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/xactly-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6128,11 +6134,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Weave',
     domainNamePrimaryLinkUrl: 'getweave.com',
     addressAddressCity: 'Lehi',
-    employees: 864,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/getweave',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6140,11 +6146,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Microworkers',
     domainNamePrimaryLinkUrl: 'microworkers.com',
     addressAddressCity: 'Frisco',
-    employees: 862,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/microworkers.com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6152,11 +6158,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Trilogy',
     domainNamePrimaryLinkUrl: 'trilogy.com',
     addressAddressCity: 'Austin',
-    employees: 861,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/trilogy',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6164,11 +6170,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Akvelon, Inc.',
     domainNamePrimaryLinkUrl: 'akvelon.com',
     addressAddressCity: 'Bellevue',
-    employees: 860,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/akvelon',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6176,11 +6182,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'iPipeline',
     domainNamePrimaryLinkUrl: 'ipipeline.com',
     addressAddressCity: 'Exton',
-    employees: 856,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ipipeline',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6188,11 +6194,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Salary.com',
     domainNamePrimaryLinkUrl: 'salary.com',
     addressAddressCity: 'Wellesley Hills',
-    employees: 854,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/salarydotcom',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6200,11 +6206,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PandaDoc',
     domainNamePrimaryLinkUrl: 'pandadoc.com',
     addressAddressCity: 'San Francisco',
-    employees: 851,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pandadoc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6212,11 +6218,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MSC Software',
     domainNamePrimaryLinkUrl: 'mscsoftware.com',
     addressAddressCity: 'Newport Beach',
-    employees: 849,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/msc-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6224,11 +6230,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Harness',
     domainNamePrimaryLinkUrl: 'harness.io',
     addressAddressCity: 'San Francisco',
-    employees: 848,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/harnessinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6236,12 +6242,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ActiveCampaign',
     domainNamePrimaryLinkUrl: 'activecampaign.com',
     addressAddressCity: 'Chicago',
-    employees: 848,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/activecampaign-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6249,11 +6255,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Doximity',
     domainNamePrimaryLinkUrl: 'doximity.com',
     addressAddressCity: 'San Francisco',
-    employees: 848,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/doximity',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6261,11 +6267,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Couchbase',
     domainNamePrimaryLinkUrl: 'couchbase.com',
     addressAddressCity: 'Santa Clara',
-    employees: 847,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/couchbase',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6273,11 +6279,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Lytx, Inc.',
     domainNamePrimaryLinkUrl: 'lytx.com',
     addressAddressCity: 'San Diego',
-    employees: 845,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lytxinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6285,11 +6291,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Pendo.io',
     domainNamePrimaryLinkUrl: 'pendo.io',
     addressAddressCity: 'Raleigh',
-    employees: 844,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pendo-io',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6297,11 +6303,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Workato',
     domainNamePrimaryLinkUrl: 'workato.com',
     addressAddressCity: 'Mountain View',
-    employees: 842,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/workato',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6309,11 +6315,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Saviynt',
     domainNamePrimaryLinkUrl: 'saviynt.com',
     addressAddressCity: 'El Segundo',
-    employees: 842,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/saviynt',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6321,11 +6327,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SmartBear',
     domainNamePrimaryLinkUrl: 'smartbear.com',
     addressAddressCity: 'Somerville',
-    employees: 838,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/smartbear',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6333,11 +6339,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Rovi Corporation (now TiVo)',
     domainNamePrimaryLinkUrl: 'tivo.com',
     addressAddressCity: 'San Carlos',
-    employees: 837,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rovi',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6345,11 +6351,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Handshake',
     domainNamePrimaryLinkUrl: 'joinhandshake.com',
     addressAddressCity: 'San Francisco',
-    employees: 833,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/team-handshake',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6357,11 +6363,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Navitaire, an Amadeus company',
     domainNamePrimaryLinkUrl: 'navitaire.com',
     addressAddressCity: 'Minneapolis',
-    employees: 829,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/navitaire',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6369,11 +6375,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OneSpan',
     domainNamePrimaryLinkUrl: 'onespan.com',
     addressAddressCity: 'Chicago',
-    employees: 826,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/onespan',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6381,11 +6387,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bitsight',
     domainNamePrimaryLinkUrl: 'bitsight.com',
     addressAddressCity: 'Boston',
-    employees: 824,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bitsight',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6393,11 +6399,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ID.me',
     domainNamePrimaryLinkUrl: 'id.me',
     addressAddressCity: 'Mc Lean',
-    employees: 823,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/id.me',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6405,12 +6411,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SymphonyAI Retail CPG',
     domainNamePrimaryLinkUrl: 'symphonyretailai.com',
     addressAddressCity: 'Frisco',
-    employees: 823,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/symphonyretailcpg',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6418,11 +6424,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Unilog',
     domainNamePrimaryLinkUrl: 'unilogcorp.com',
     addressAddressCity: 'Wayne',
-    employees: 823,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/unilog-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6430,11 +6436,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Teletrac Navman',
     domainNamePrimaryLinkUrl: 'teletracnavman.com',
     addressAddressCity: 'Irvine',
-    employees: 821,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/teletrac',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6442,11 +6448,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Buildertrend',
     domainNamePrimaryLinkUrl: 'buildertrend.com',
     addressAddressCity: 'Omaha',
-    employees: 819,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/buildertrend',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6454,11 +6460,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tecsys Inc.',
     domainNamePrimaryLinkUrl: 'tecsys.com',
     addressAddressCity: 'Chicago',
-    employees: 816,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tecsys-inc',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6466,11 +6472,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ThousandEyes (part of Cisco)',
     domainNamePrimaryLinkUrl: 'thousandeyes.com',
     addressAddressCity: 'San Francisco',
-    employees: 816,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/thousandeyes',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6478,11 +6484,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Greenhouse Software',
     domainNamePrimaryLinkUrl: 'greenhouse.io',
     addressAddressCity: 'New York',
-    employees: 814,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/greenhouse-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6490,11 +6496,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Exiger',
     domainNamePrimaryLinkUrl: 'exiger.com',
     addressAddressCity: 'New York',
-    employees: 811,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/exiger',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6502,11 +6508,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MBO Partners',
     domainNamePrimaryLinkUrl: 'mbopartners.com',
     addressAddressCity: 'Ashburn',
-    employees: 808,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mbo-partners',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6514,11 +6520,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Neo4j',
     domainNamePrimaryLinkUrl: 'neo4j.com',
     addressAddressCity: 'San Mateo',
-    employees: 808,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/neo4j',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6526,11 +6532,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'VTS',
     domainNamePrimaryLinkUrl: 'vts.com',
     addressAddressCity: 'New York',
-    employees: 805,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/we-are-vts',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6538,11 +6544,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Slice',
     domainNamePrimaryLinkUrl: 'slicelife.com',
     addressAddressCity: 'New York',
-    employees: 805,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/slice',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6550,12 +6556,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Amplitude',
     domainNamePrimaryLinkUrl: 'amplitude.com',
     addressAddressCity: 'San Francisco',
-    employees: 803,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/amplitude-analytics',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6563,11 +6569,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Daxko',
     domainNamePrimaryLinkUrl: 'daxko.com',
     addressAddressCity: 'Birmingham',
-    employees: 802,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/daxko',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6575,11 +6581,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AppLovin',
     domainNamePrimaryLinkUrl: 'applovin.com',
     addressAddressCity: 'Palo Alto',
-    employees: 802,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/applovin',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6587,11 +6593,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Xometry',
     domainNamePrimaryLinkUrl: 'xometry.com',
     addressAddressCity: 'Rockville',
-    employees: 801,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/xometry',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6599,11 +6605,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Quickbase',
     domainNamePrimaryLinkUrl: 'quickbase.com',
     addressAddressCity: 'Boston',
-    employees: 796,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/quickbase',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6611,11 +6617,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Agora',
     domainNamePrimaryLinkUrl: 'agora.io',
     addressAddressCity: 'Santa Clara',
-    employees: 793,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/agora-lab-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6623,11 +6629,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'InMoment',
     domainNamePrimaryLinkUrl: 'inmoment.com',
     addressAddressCity: 'South Jordan',
-    employees: 793,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/weareinmoment',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6635,11 +6641,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PatientPoint\u00ae',
     domainNamePrimaryLinkUrl: 'patientpoint.com',
     addressAddressCity: 'Cincinnati',
-    employees: 789,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/patientpoint',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6647,11 +6653,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HHAeXchange',
     domainNamePrimaryLinkUrl: 'hhaexchange.com',
     addressAddressCity: 'New York',
-    employees: 788,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/hhaexchange',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6659,11 +6665,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NinjaOne',
     domainNamePrimaryLinkUrl: 'ninjaone.com',
     addressAddressCity: 'Austin',
-    employees: 787,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ninjaone',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6671,11 +6677,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Zywave',
     domainNamePrimaryLinkUrl: 'zywave.com',
     addressAddressCity: 'Milwaukee',
-    employees: 785,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/zywave',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6683,12 +6689,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Adobe Marketo',
     domainNamePrimaryLinkUrl: 'marketo.com',
     addressAddressCity: 'San Jose',
-    employees: 784,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/adobemarketoengage',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6696,11 +6702,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MasterControl',
     domainNamePrimaryLinkUrl: 'mastercontrol.com',
     addressAddressCity: 'Salt Lake City',
-    employees: 783,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mastercontrol',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6708,12 +6714,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Jumio Corporation',
     domainNamePrimaryLinkUrl: 'jumio.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 779,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/jumio-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6721,11 +6727,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'CRMNEXT',
     domainNamePrimaryLinkUrl: 'crmnext.com',
     addressAddressCity: 'Raleigh',
-    employees: 778,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/crmnext',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6733,11 +6739,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ChannelAdvisor',
     domainNamePrimaryLinkUrl: 'channeladvisor.com',
     addressAddressCity: 'Morrisville',
-    employees: 777,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/channeladvisor',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6745,11 +6751,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SumTotal Systems, LLC',
     domainNamePrimaryLinkUrl: 'sumtotalsystems.com',
     addressAddressCity: 'Gainesville',
-    employees: 776,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sumtotal-systems',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6757,11 +6763,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Payscale',
     domainNamePrimaryLinkUrl: 'payscale.com',
     addressAddressCity: 'Seattle',
-    employees: 775,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/payscale',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6769,11 +6775,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Riskonnect, Inc.',
     domainNamePrimaryLinkUrl: 'riskonnect.com',
     addressAddressCity: 'Kennesaw',
-    employees: 775,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/riskonnect-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6781,11 +6787,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Riskified',
     domainNamePrimaryLinkUrl: 'riskified.com',
     addressAddressCity: 'New York',
-    employees: 770,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/riskified',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6793,11 +6799,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Shopkeeper',
     domainNamePrimaryLinkUrl: 'shopkeeper.com',
     addressAddressCity: 'Pompano Beach',
-    employees: 770,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/shopkeeperapp',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6805,11 +6811,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Stack Overflow',
     domainNamePrimaryLinkUrl: 'stackoverflow.com',
     addressAddressCity: 'New York',
-    employees: 768,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/stack-overflow',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6817,12 +6823,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Netwrix Corporation',
     domainNamePrimaryLinkUrl: 'netwrix.com',
     addressAddressCity: 'Frisco',
-    employees: 768,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/netwrix-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6830,11 +6836,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Securonix',
     domainNamePrimaryLinkUrl: 'securonix.com',
     addressAddressCity: 'Addison',
-    employees: 767,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/securonix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6842,11 +6848,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Draup',
     domainNamePrimaryLinkUrl: 'draup.com',
     addressAddressCity: 'Spring',
-    employees: 766,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/draupplatform',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6854,11 +6860,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'eQ Technologic',
     domainNamePrimaryLinkUrl: '1eq.com',
     addressAddressCity: 'Costa Mesa',
-    employees: 766,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/eq-technologic',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6866,11 +6872,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mindtickle',
     domainNamePrimaryLinkUrl: 'mindtickle.com',
     addressAddressCity: 'San Francisco',
-    employees: 765,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mindtickle',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6878,11 +6884,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Omnitracs',
     domainNamePrimaryLinkUrl: 'omnitracs.com',
     addressAddressCity: 'Roanoke',
-    employees: 764,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/omnitracs',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -6890,11 +6896,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Programmer',
     domainNamePrimaryLinkUrl: 'gregoryleroy.com',
     addressAddressCity: 'Austin',
-    employees: 762,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/programmer',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6902,11 +6908,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Navis',
     domainNamePrimaryLinkUrl: 'navis.com',
     addressAddressCity: 'Alpharetta',
-    employees: 761,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/navis',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6914,11 +6920,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AuditBoard',
     domainNamePrimaryLinkUrl: 'auditboard.com',
     addressAddressCity: 'Cerritos',
-    employees: 759,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/auditboard',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6926,11 +6932,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Algolia',
     domainNamePrimaryLinkUrl: 'algolia.com',
     addressAddressCity: 'San Francisco',
-    employees: 759,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/algolia',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6938,11 +6944,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'YML',
     domainNamePrimaryLinkUrl: 'yml.co',
     addressAddressCity: 'Redwood City',
-    employees: 754,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ymlco',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6950,11 +6956,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Bolt',
     domainNamePrimaryLinkUrl: 'bolt.com',
     addressAddressCity: 'San Francisco',
-    employees: 750,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/bolt-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6962,11 +6968,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Dandy',
     domainNamePrimaryLinkUrl: 'meetdandy.com',
     addressAddressCity: 'New York',
-    employees: 745,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/dandyofficial',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6974,11 +6980,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Diverse Lynx',
     domainNamePrimaryLinkUrl: 'diverselynx.com',
     addressAddressCity: 'Princeton',
-    employees: 743,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/diverselynx',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -6986,11 +6992,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'JMP',
     domainNamePrimaryLinkUrl: 'jmp.com',
     addressAddressCity: 'Cary',
-    employees: 741,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jmp',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -6998,11 +7004,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ON24',
     domainNamePrimaryLinkUrl: 'on24.com',
     addressAddressCity: 'San Francisco',
-    employees: 741,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/on24',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7010,11 +7016,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'LabVantage Solutions, Inc',
     domainNamePrimaryLinkUrl: 'labvantage.com',
     addressAddressCity: 'Somerset',
-    employees: 740,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/labvantage',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7022,11 +7028,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Exabeam',
     domainNamePrimaryLinkUrl: 'exabeam.com',
     addressAddressCity: 'San Mateo',
-    employees: 739,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/exabeam',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7034,11 +7040,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Iterable',
     domainNamePrimaryLinkUrl: 'iterable.com',
     addressAddressCity: 'San Francisco',
-    employees: 739,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/iterable',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7046,11 +7052,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Clari',
     domainNamePrimaryLinkUrl: 'clari.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 737,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/clari',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7058,11 +7064,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Komodo Health',
     domainNamePrimaryLinkUrl: 'komodohealth.com',
     addressAddressCity: 'San Francisco',
-    employees: 737,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/komodo-health',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7070,11 +7076,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Alation',
     domainNamePrimaryLinkUrl: 'alation.com',
     addressAddressCity: 'Redwood City',
-    employees: 736,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/alation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7082,11 +7088,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Celigo',
     domainNamePrimaryLinkUrl: 'celigo.com',
     addressAddressCity: 'Redwood City',
-    employees: 733,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/celigo-inc',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7094,11 +7100,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aptos Retail',
     domainNamePrimaryLinkUrl: 'aptos.com',
     addressAddressCity: 'Alpharetta',
-    employees: 733,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aptos-retail',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7106,12 +7112,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WorkForce Software',
     domainNamePrimaryLinkUrl: 'workforcesoftware.com',
     addressAddressCity: 'Livonia',
-    employees: 721,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/workforce-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7119,12 +7125,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'HPE Security - Data Security',
     domainNamePrimaryLinkUrl: 'voltage.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 713,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/hpe-security-data-security',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7132,11 +7138,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'DDN Storage',
     domainNamePrimaryLinkUrl: 'ddn.com',
     addressAddressCity: 'Chatsworth',
-    employees: 712,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ddn-storage',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7144,11 +7150,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'KPA',
     domainNamePrimaryLinkUrl: 'kpa.io',
     addressAddressCity: 'Broomfield',
-    employees: 709,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/kpa-llc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7156,11 +7162,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Lohika',
     domainNamePrimaryLinkUrl: 'lohika.com',
     addressAddressCity: 'San Mateo',
-    employees: 705,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lohika',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7168,11 +7174,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Qualifacts',
     domainNamePrimaryLinkUrl: 'qualifacts.com',
     addressAddressCity: 'Nashville',
-    employees: 705,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/qualifacts',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7180,11 +7186,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Centric Software',
     domainNamePrimaryLinkUrl: 'centricsoftware.com',
     addressAddressCity: 'Campbell',
-    employees: 705,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/centric-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7192,11 +7198,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Omdena',
     domainNamePrimaryLinkUrl: 'omdena.com',
     addressAddressCity: 'New York',
-    employees: 704,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/omdena',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7204,11 +7210,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AccountantsWorld',
     domainNamePrimaryLinkUrl: 'accountantsworld.com',
     addressAddressCity: 'Hauppauge',
-    employees: 704,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/accountantsworld',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7216,11 +7222,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aderant',
     domainNamePrimaryLinkUrl: 'aderant.com',
     addressAddressCity: 'Atlanta',
-    employees: 704,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aderant',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7228,12 +7234,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Python Software Foundation',
     domainNamePrimaryLinkUrl: 'python.org',
     addressAddressCity: 'Beaverton',
-    employees: 704,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/python-software-foundation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7241,11 +7247,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'OpenGov Inc.',
     domainNamePrimaryLinkUrl: 'opengov.com',
     addressAddressCity: 'San Jose',
-    employees: 703,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/opengov-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7253,12 +7259,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Denodo',
     domainNamePrimaryLinkUrl: 'denodo.com',
     addressAddressCity: 'Palo Alto',
-    employees: 702,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/denodo-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7266,11 +7272,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'NEOGOV',
     domainNamePrimaryLinkUrl: 'neogov.com',
     addressAddressCity: 'El Segundo',
-    employees: 698,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/neogov',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7278,11 +7284,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'VertexOne',
     domainNamePrimaryLinkUrl: 'vertexone.net',
     addressAddressCity: 'Dallas',
-    employees: 696,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/vertex-one',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7290,12 +7296,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'The Linux Foundation',
     domainNamePrimaryLinkUrl: 'linuxfoundation.org',
     addressAddressCity: 'San Francisco',
-    employees: 694,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/the-linux-foundation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7303,11 +7309,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Reputation',
     domainNamePrimaryLinkUrl: 'reputation.com',
     addressAddressCity: 'San Ramon',
-    employees: 694,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/reputation-com',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7315,11 +7321,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Relevantz ',
     domainNamePrimaryLinkUrl: 'relevantz.com',
     addressAddressCity: 'Alpharetta',
-    employees: 691,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/relevantz',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7327,12 +7333,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'M-Files',
     domainNamePrimaryLinkUrl: 'm-files.com',
     addressAddressCity: 'Austin',
-    employees: 691,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/m-files-corporation',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7340,11 +7346,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Homebase',
     domainNamePrimaryLinkUrl: 'joinhomebase.com',
     addressAddressCity: 'San Francisco',
-    employees: 688,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/homebase-app',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7352,12 +7358,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Calypso Technology',
     domainNamePrimaryLinkUrl: 'calypso.com',
     addressAddressCity: 'San Francisco',
-    employees: 688,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/calypso-technology',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7365,12 +7371,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Viewpoint',
     domainNamePrimaryLinkUrl: 'viewpoint.com',
     addressAddressCity: 'Broomfield',
-    employees: 686,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/viewpoint-construction-software',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7378,11 +7384,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Devo',
     domainNamePrimaryLinkUrl: 'devo.com',
     addressAddressCity: 'Cambridge',
-    employees: 685,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/devoinc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7390,11 +7396,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'WebPT',
     domainNamePrimaryLinkUrl: 'webpt.com',
     addressAddressCity: 'Phoenix',
-    employees: 685,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/webpt',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7402,11 +7408,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MatrixCare',
     domainNamePrimaryLinkUrl: 'matrixcare.com',
     addressAddressCity: 'Minneapolis',
-    employees: 683,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/matrixcare',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7414,11 +7420,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Sisense',
     domainNamePrimaryLinkUrl: 'sisense.com',
     addressAddressCity: 'New York',
-    employees: 683,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/sisense',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7426,11 +7432,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Calendly',
     domainNamePrimaryLinkUrl: 'calendly.com',
     addressAddressCity: 'Atlanta',
-    employees: 681,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/calendly',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7438,11 +7444,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Placer.ai',
     domainNamePrimaryLinkUrl: 'placer.io',
     addressAddressCity: 'Los Altos',
-    employees: 677,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/placer',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7450,11 +7456,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'MResult',
     domainNamePrimaryLinkUrl: 'mresult.com',
     addressAddressCity: 'Mystic',
-    employees: 674,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mresult',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7462,12 +7468,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Coherent Solutions',
     domainNamePrimaryLinkUrl: 'coherentsolutions.com',
     addressAddressCity: 'Minneapolis',
-    employees: 672,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/coherent-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7475,11 +7481,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mirantis',
     domainNamePrimaryLinkUrl: 'mirantis.com',
     addressAddressCity: 'Campbell',
-    employees: 671,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mirantis',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7487,12 +7493,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Simplify Healthcare',
     domainNamePrimaryLinkUrl: 'simplifyhealthcare.com',
     addressAddressCity: 'Aurora',
-    employees: 671,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/simplifyhealthcare',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7500,11 +7506,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'JumpCloud',
     domainNamePrimaryLinkUrl: 'jumpcloud.com',
     addressAddressCity: 'Louisville',
-    employees: 671,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/jumpcloud',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7512,11 +7518,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ASAP',
     domainNamePrimaryLinkUrl: 'asap.com',
     addressAddressCity: 'Lafayette',
-    employees: 667,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/asap',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7524,11 +7530,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Xoxoday',
     domainNamePrimaryLinkUrl: 'xoxoday.com',
     addressAddressCity: 'Redwood City',
-    employees: 666,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/xoxoday',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7536,11 +7542,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'DataStax',
     domainNamePrimaryLinkUrl: 'datastax.com',
     addressAddressCity: 'Santa Clara',
-    employees: 666,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/datastax',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7548,11 +7554,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Foursquare',
     domainNamePrimaryLinkUrl: 'foursquare.com',
     addressAddressCity: 'New York',
-    employees: 665,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/foursquare',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7560,11 +7566,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'LastPass',
     domainNamePrimaryLinkUrl: 'lastpass.com',
     addressAddressCity: 'Boston',
-    employees: 664,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lastpass',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7572,11 +7578,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SOCi, Inc.',
     domainNamePrimaryLinkUrl: 'meetsoci.com',
     addressAddressCity: 'San Diego',
-    employees: 664,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/soci-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7584,12 +7590,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Stratus Technologies',
     domainNamePrimaryLinkUrl: 'stratus.com',
     addressAddressCity: 'Maynard',
-    employees: 662,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/stratus-technologies',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7597,11 +7603,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'AdvancedMD',
     domainNamePrimaryLinkUrl: 'advancedmd.com',
     addressAddressCity: 'South Jordan',
-    employees: 661,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/advancedmd',
-    createdBySource: 'MANUAL',
+    createdBySource: 'CALENDAR',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7609,11 +7615,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Matterport',
     domainNamePrimaryLinkUrl: 'matterport.com',
     addressAddressCity: 'Sunnyvale',
-    employees: 660,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/matterport',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7621,12 +7627,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Samsung Research America (SRA)',
     domainNamePrimaryLinkUrl: 'sra.samsung.com',
     addressAddressCity: 'Mountain View',
-    employees: 658,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/sra-samsungreasearchamerica',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7634,11 +7640,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Creatio',
     domainNamePrimaryLinkUrl: 'creatio.com',
     addressAddressCity: 'Boston',
-    employees: 657,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/creatioglobal',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7646,11 +7652,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Branch',
     domainNamePrimaryLinkUrl: 'branch.io',
     addressAddressCity: 'Palo Alto',
-    employees: 657,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/branch-metrics',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7658,11 +7664,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Versa Networks',
     domainNamePrimaryLinkUrl: 'versa-networks.com',
     addressAddressCity: 'Alviso',
-    employees: 655,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/versa-networks',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7670,11 +7676,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mitek Systems',
     domainNamePrimaryLinkUrl: 'miteksystems.com',
     addressAddressCity: 'San Diego',
-    employees: 653,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/miteksystems',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7682,11 +7688,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'PDF Solutions',
     domainNamePrimaryLinkUrl: 'pdf.com',
     addressAddressCity: 'Santa Clara',
-    employees: 653,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/pdf-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7694,11 +7700,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'ESO',
     domainNamePrimaryLinkUrl: 'eso.com',
     addressAddressCity: 'Austin',
-    employees: 652,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/eso-solutions',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7706,11 +7712,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Mural',
     domainNamePrimaryLinkUrl: 'mural.co',
     addressAddressCity: 'San Francisco',
-    employees: 650,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/mural.co',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7718,11 +7724,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'FourKites, Inc.',
     domainNamePrimaryLinkUrl: 'fourkites.com',
     addressAddressCity: 'Chicago',
-    employees: 650,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/fourkites-inc',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7730,11 +7736,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Aras Corporation',
     domainNamePrimaryLinkUrl: 'aras.com',
     addressAddressCity: 'Andover',
-    employees: 648,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/aras-corporation',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WEBHOOK',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7742,11 +7748,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Delphix',
     domainNamePrimaryLinkUrl: 'delphix.com',
     addressAddressCity: 'Redwood City',
-    employees: 648,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/delphix',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7754,11 +7760,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Wolfram',
     domainNamePrimaryLinkUrl: 'wolfram.com',
     addressAddressCity: 'Champaign',
-    employees: 644,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/wolfram-research',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7766,11 +7772,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Eightfold',
     domainNamePrimaryLinkUrl: 'eightfold.ai',
     addressAddressCity: 'Santa Clara',
-    employees: 643,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/eightfoldai',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7778,11 +7784,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Quark Software Inc.',
     domainNamePrimaryLinkUrl: 'quark.com',
     addressAddressCity: 'Grand Rapids',
-    employees: 641,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/quark',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7790,11 +7796,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'connectRN',
     domainNamePrimaryLinkUrl: 'connectrn.com',
     addressAddressCity: 'Waltham',
-    employees: 640,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/connectrn',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7802,12 +7808,12 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'RSI',
     domainNamePrimaryLinkUrl: 'rsidelivers.com',
     addressAddressCity: 'Pembroke',
-    employees: 638,
     linkedinLinkPrimaryLinkUrl:
       'https://linkedin.com/company/revenue-solutions-inc-',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7815,11 +7821,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Macrosoft',
     domainNamePrimaryLinkUrl: 'macrosoftinc.com',
     addressAddressCity: 'Parsippany',
-    employees: 638,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/macrosoft',
-    createdBySource: 'MANUAL',
+    createdBySource: 'SYSTEM',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7827,11 +7833,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Paradox',
     domainNamePrimaryLinkUrl: 'paradox.ai',
     addressAddressCity: 'Scottsdale',
-    employees: 637,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/paradoxolivia',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
@@ -7839,11 +7845,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'SmartRecruiters',
     domainNamePrimaryLinkUrl: 'smartrecruiters.com',
     addressAddressCity: 'San Francisco',
-    employees: 637,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/smartrecruiters',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7851,11 +7857,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Tealium',
     domainNamePrimaryLinkUrl: 'tealium.com',
     addressAddressCity: 'San Diego',
-    employees: 635,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tealium',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7863,11 +7869,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Securiti',
     domainNamePrimaryLinkUrl: 'securiti.ai',
     addressAddressCity: 'San Jose',
-    employees: 634,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/securitiai',
     createdBySource: 'MANUAL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7875,11 +7881,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Lattice',
     domainNamePrimaryLinkUrl: 'lattice.com',
     addressAddressCity: 'San Francisco',
-    employees: 634,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/lattice-hq',
-    createdBySource: 'MANUAL',
+    createdBySource: 'EMAIL',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.PHIL,
   },
 
   {
@@ -7887,11 +7893,11 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'TuSimple',
     domainNamePrimaryLinkUrl: 'tusimple.com',
     addressAddressCity: 'San Diego',
-    employees: 633,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/tusimple',
-    createdBySource: 'MANUAL',
+    createdBySource: 'IMPORT',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
   },
 
   {
@@ -7899,22 +7905,32 @@ export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = [
     name: 'Ceipal',
     domainNamePrimaryLinkUrl: 'ceipal.com',
     addressAddressCity: 'Rochester',
-    employees: 633,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/ceipal',
-    createdBySource: 'MANUAL',
+    createdBySource: 'WORKFLOW',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 
   {
-    id: COMPANY_DATA_SEED_IDS.ID_600,
+    id: COMPANY_DATA_SEED_IDS.ID_599,
     name: 'RSD',
     domainNamePrimaryLinkUrl: 'rocketsoftware.com',
     addressAddressCity: 'Waltham',
-    employees: 633,
     linkedinLinkPrimaryLinkUrl: 'https://linkedin.com/company/rsd',
-    createdBySource: 'MANUAL',
+    createdBySource: 'API',
     createdByWorkspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.TIM,
     createdByName: 'Tim A',
+    accountOwnerId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
   },
 ];
+
+export const COMPANY_DATA_SEEDS: CompanyDataSeed[] = COMPANY_DATA_SEEDS_RAW.map(
+  (company, index) => ({
+    ...company,
+    updatedBySource: company.createdBySource,
+    updatedByWorkspaceMemberId: company.createdByWorkspaceMemberId,
+    updatedByName: company.createdByName,
+    position: index + 1,
+  }),
+);

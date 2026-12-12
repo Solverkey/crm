@@ -1,13 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { isString } from 'class-validator';
-import { LoggerOptions } from 'typeorm/logger/LoggerOptions';
-
-import { NodeEnvironment } from 'src/engine/core-modules/twenty-config/interfaces/node-environment.interface';
+import { type LoggerOptions } from 'typeorm/logger/LoggerOptions';
 
 import { ConfigVariables } from 'src/engine/core-modules/twenty-config/config-variables';
 import { CONFIG_VARIABLES_MASKING_CONFIG } from 'src/engine/core-modules/twenty-config/constants/config-variables-masking-config';
-import { ConfigVariablesMetadataOptions } from 'src/engine/core-modules/twenty-config/decorators/config-variables-metadata.decorator';
+import { type ConfigVariablesMetadataOptions } from 'src/engine/core-modules/twenty-config/decorators/config-variables-metadata.decorator';
 import { DatabaseConfigDriver } from 'src/engine/core-modules/twenty-config/drivers/database-config.driver';
 import { EnvironmentConfigDriver } from 'src/engine/core-modules/twenty-config/drivers/environment-config.driver';
 import { ConfigSource } from 'src/engine/core-modules/twenty-config/enums/config-source.enum';
@@ -123,7 +121,7 @@ export class TwentyConfigService {
       let value = this.get(typedKey) ?? '';
       const source = this.determineConfigSource(typedKey, value, envMetadata);
 
-      value = this.maskSensitiveValue(typedKey, value);
+      value = this.maskSensitiveValue(typedKey, value, envMetadata);
 
       result[key] = {
         value,
@@ -149,7 +147,7 @@ export class TwentyConfigService {
     let value = this.get(key) ?? '';
     const source = this.determineConfigSource(key, value, metadata);
 
-    value = this.maskSensitiveValue(key, value);
+    value = this.maskSensitiveValue(key, value, metadata);
 
     return {
       value,
@@ -162,7 +160,6 @@ export class TwentyConfigService {
     usingDatabaseDriver: boolean;
     cacheStats?: {
       foundConfigValues: number;
-      knownMissingKeys: number;
       cacheKeys: string[];
     };
   } {
@@ -200,14 +197,11 @@ export class TwentyConfigService {
   }
 
   getLoggingConfig(): LoggerOptions {
-    switch (this.get('NODE_ENV')) {
-      case NodeEnvironment.DEVELOPMENT:
-        return ['query', 'error'];
-      case NodeEnvironment.TEST:
-        return [];
-      default:
-        return ['error'];
-    }
+    return this.get('TYPEORM_LOGGING');
+  }
+
+  isBillingEnabled(): boolean {
+    return this.get('IS_BILLING_ENABLED') === true;
   }
 
   private validateNotEnvOnly<T extends keyof ConfigVariables>(
@@ -251,28 +245,47 @@ export class TwentyConfigService {
 
   private maskSensitiveValue<T extends keyof ConfigVariables>(
     key: T,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    value: any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ): any {
-    if (!isString(value) || !(key in CONFIG_VARIABLES_MASKING_CONFIG)) {
-      return value;
+    value: NonNullable<ConfigVariables[keyof ConfigVariables]>,
+    metadata: ConfigVariablesMetadataOptions,
+  ): NonNullable<ConfigVariables[keyof ConfigVariables]> {
+    if (key in CONFIG_VARIABLES_MASKING_CONFIG) {
+      if (!isString(value)) {
+        return value;
+      }
+
+      const varMaskingConfig =
+        CONFIG_VARIABLES_MASKING_CONFIG[
+          key as keyof typeof CONFIG_VARIABLES_MASKING_CONFIG
+        ];
+      const options =
+        varMaskingConfig.strategy ===
+        ConfigVariablesMaskingStrategies.LAST_N_CHARS
+          ? { chars: varMaskingConfig.chars }
+          : undefined;
+
+      return configVariableMaskSensitiveData(value, varMaskingConfig.strategy, {
+        ...options,
+        variableName: key as string,
+      });
     }
 
-    const varMaskingConfig =
-      CONFIG_VARIABLES_MASKING_CONFIG[
-        key as keyof typeof CONFIG_VARIABLES_MASKING_CONFIG
-      ];
-    const options =
-      varMaskingConfig.strategy ===
-      ConfigVariablesMaskingStrategies.LAST_N_CHARS
-        ? { chars: varMaskingConfig.chars }
-        : undefined;
+    if (metadata?.isSensitive) {
+      if (!value && value !== false && value !== 0) {
+        return value;
+      }
 
-    return configVariableMaskSensitiveData(value, varMaskingConfig.strategy, {
-      ...options,
-      variableName: key as string,
-    });
+      if (isString(value)) {
+        return configVariableMaskSensitiveData(
+          value,
+          ConfigVariablesMaskingStrategies.LAST_N_CHARS,
+          { chars: 4, variableName: key as string },
+        );
+      }
+
+      return '********';
+    }
+
+    return value;
   }
 
   validateConfigVariableExists(key: string): boolean {

@@ -1,20 +1,29 @@
-import { ApolloCache } from '@apollo/client';
+import { type ApolloCache } from '@apollo/client';
 
 import { triggerDestroyRecordsOptimisticEffect } from '@/apollo/optimistic-effect/utils/triggerDestroyRecordsOptimisticEffect';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { getObjectTypename } from '@/object-record/cache/utils/getObjectTypename';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecordsPermissions } from 'twenty-shared/types';
 
 export const deleteRecordFromCache = ({
   objectMetadataItem,
   objectMetadataItems,
   recordToDestroy,
   cache,
+  upsertRecordsInStore,
+  objectPermissionsByObjectMetadataId,
 }: {
-  objectMetadataItem: ObjectMetadataItem;
-  objectMetadataItems: ObjectMetadataItem[];
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  objectMetadataItems: EnrichedObjectMetadataItem[];
   recordToDestroy: ObjectRecord;
-  cache: ApolloCache<object>;
+  cache: ApolloCache;
+  objectPermissionsByObjectMetadataId: Record<string, ObjectRecordsPermissions>;
+  upsertRecordsInStore: ({
+    partialRecords,
+  }: {
+    partialRecords: ObjectRecord[];
+  }) => void;
 }) => {
   triggerDestroyRecordsOptimisticEffect({
     cache,
@@ -26,5 +35,7 @@ export const deleteRecordFromCache = ({
         __typename: getObjectTypename(objectMetadataItem.nameSingular),
       },
     ],
+    upsertRecordsInStore,
+    objectPermissionsByObjectMetadataId,
   });
 };

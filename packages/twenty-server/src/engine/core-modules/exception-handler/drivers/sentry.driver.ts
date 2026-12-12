@@ -1,17 +1,23 @@
 import * as Sentry from '@sentry/node';
-import { isDefined } from 'twenty-shared/utils';
+import { isObject } from '@sniptt/guards';
+import { AISDKError } from 'ai';
+import {
+  getGenericOperationName,
+  getHumanReadableNameFromCode,
+  isDefined,
+} from 'twenty-shared/utils';
 
-import { ExceptionHandlerOptions } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-options.interface';
+import { type ExceptionHandlerOptions } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-options.interface';
 
-import { PostgresException } from 'src/engine/api/graphql/workspace-query-runner/utils/postgres-exception';
-import { ExceptionHandlerDriverInterface } from 'src/engine/core-modules/exception-handler/interfaces';
+import { PostgresException } from 'src/engine/workspace-query-executor/exceptions/postgres-exception';
+import { type ExceptionHandlerDriverInterface } from 'src/engine/core-modules/exception-handler/interfaces';
+import { getAiSdkErrorFingerprint } from 'src/engine/core-modules/exception-handler/utils/get-ai-sdk-error-fingerprint.util';
+import { MessageImportDriverException } from 'src/modules/messaging/message-import-manager/drivers/exceptions/message-import-driver.exception';
 import { CustomException } from 'src/utils/custom-exception';
 
-export class ExceptionHandlerSentryDriver
-  implements ExceptionHandlerDriverInterface
-{
+export class ExceptionHandlerSentryDriver implements ExceptionHandlerDriverInterface {
   captureExceptions(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     exceptions: ReadonlyArray<any>,
     options?: ExceptionHandlerOptions,
   ) {
@@ -28,7 +34,11 @@ export class ExceptionHandlerSentryDriver
       }
 
       if (options?.workspace) {
-        scope.setExtra('workspace', options.workspace);
+        scope.setExtra('workspace', {
+          id: options.workspace.id,
+          activationStatus: options.workspace.activationStatus,
+          createdAt: options.workspace.createdAt,
+        });
       }
 
       if (options?.additionalData) {
@@ -36,16 +46,13 @@ export class ExceptionHandlerSentryDriver
       }
 
       if (options?.user) {
-        scope.setUser({
-          id: options.user.id,
-          email: options.user.email,
-          firstName: options.user.firstName,
-          lastName: options.user.lastName,
-        });
+        scope.setUser({ id: options.user.id });
       }
 
       for (const exception of exceptions) {
-        const errorPath = (exception.path ?? [])
+        const isObjectException = isObject(exception);
+
+        const errorPath = (isObjectException ? (exception.path ?? []) : [])
           .map((v: string | number) => (typeof v === 'number' ? '$index' : v))
           .join(' > ');
 
@@ -57,32 +64,50 @@ export class ExceptionHandlerSentryDriver
           });
         }
 
+        if (isObjectException && 'context' in exception && exception.context) {
+          Object.entries(exception.context).forEach(([key, value]) => {
+            scope.setExtra(key, value);
+          });
+        }
+
+        if (isObjectException && 'cause' in exception && exception.cause) {
+          scope.setContext('cause', {
+            name: exception.cause.name,
+            message: exception.cause.message,
+            stack: exception.cause.stack,
+          });
+        }
+
         if (
           exception instanceof CustomException &&
           exception.code !== 'UNKNOWN'
         ) {
           scope.setTag('customExceptionCode', exception.code);
           scope.setFingerprint([exception.code]);
-          exception.name = exception.code
-            .split('_')
-            .map(
-              (word) =>
-                word.charAt(0)?.toUpperCase() + word.slice(1)?.toLowerCase(),
-            )
-            .join(' ');
+          exception.name = getHumanReadableNameFromCode(exception.code);
         }
 
         if (exception instanceof PostgresException) {
           scope.setTag('postgresSqlErrorCode', exception.code);
           const fingerPrint = [exception.code];
-          const genericOperationName = // truncates to first word: FindOnePerson -> Find, AggregateCompanies -> Aggregate, ...
-            options?.operation?.name?.match(/^[A-Z][a-z]*/)?.[0];
+          const genericOperationName = getGenericOperationName(
+            options?.operation?.name,
+          );
 
           if (isDefined(genericOperationName)) {
             fingerPrint.push(genericOperationName);
           }
           scope.setFingerprint(fingerPrint);
           exception.name = exception.message;
+        }
+
+        if (exception instanceof MessageImportDriverException) {
+          scope.setTag('messageImportDriverCode', exception.code);
+          scope.setFingerprint([exception.code]);
+        }
+
+        if (AISDKError.isInstance(exception)) {
+          scope.setFingerprint(getAiSdkErrorFingerprint(exception));
         }
 
         const eventId = Sentry.captureException(exception, {

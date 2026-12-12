@@ -2,19 +2,19 @@ import { Injectable } from '@nestjs/common';
 
 import { ConnectedAccountProvider } from 'twenty-shared/types';
 
+import { CalDavGetEventsService } from 'src/modules/calendar/calendar-event-import-manager/drivers/caldav/services/caldav-get-events.service';
 import { GoogleCalendarGetEventsService } from 'src/modules/calendar/calendar-event-import-manager/drivers/google-calendar/services/google-calendar-get-events.service';
 import { MicrosoftCalendarGetEventsService } from 'src/modules/calendar/calendar-event-import-manager/drivers/microsoft-calendar/services/microsoft-calendar-get-events.service';
 import {
   CalendarEventImportException,
   CalendarEventImportExceptionCode,
 } from 'src/modules/calendar/calendar-event-import-manager/exceptions/calendar-event-import.exception';
-import { CalendarEventWithParticipants } from 'src/modules/calendar/common/types/calendar-event';
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 
 export type GetCalendarEventsResponse = {
-  fullEvents: boolean;
-  calendarEvents?: CalendarEventWithParticipants[];
-  calendarEventIds?: string[];
+  calendarEventIds: string[];
+  calendarEventIdsToDelete: string[];
+  recurringEventExternalIdsBeyondHorizon: string[];
   nextSyncCursor: string;
 };
 
@@ -23,24 +23,42 @@ export class CalendarGetCalendarEventsService {
   constructor(
     private readonly googleCalendarGetEventsService: GoogleCalendarGetEventsService,
     private readonly microsoftCalendarGetEventsService: MicrosoftCalendarGetEventsService,
+    private readonly caldavCalendarGetEventsService: CalDavGetEventsService,
   ) {}
 
-  public async getCalendarEvents(
+  public async getCalendarEvents({
+    connectedAccount,
+    syncCursor,
+    recurringEventHorizon,
+  }: {
     connectedAccount: Pick<
-      ConnectedAccountWorkspaceEntity,
-      'provider' | 'refreshToken' | 'id'
-    >,
-    syncCursor?: string,
-  ): Promise<GetCalendarEventsResponse> {
+      ConnectedAccountEntity,
+      | 'provider'
+      | 'accessToken'
+      | 'refreshToken'
+      | 'id'
+      | 'connectionParameters'
+      | 'handle'
+      | 'workspaceId'
+    >;
+    syncCursor?: string;
+    recurringEventHorizon: Date;
+  }): Promise<GetCalendarEventsResponse> {
     switch (connectedAccount.provider) {
       case ConnectedAccountProvider.GOOGLE:
-        return this.googleCalendarGetEventsService.getCalendarEvents(
+        return this.googleCalendarGetEventsService.getCalendarEvents({
           connectedAccount,
           syncCursor,
-        );
+          recurringEventHorizon,
+        });
       case ConnectedAccountProvider.MICROSOFT:
         return this.microsoftCalendarGetEventsService.getCalendarEvents(
           connectedAccount,
+          syncCursor,
+        );
+      case ConnectedAccountProvider.IMAP_SMTP_CALDAV:
+        return this.caldavCalendarGetEventsService.getCalendarEvents(
+          connectedAccount.id,
           syncCursor,
         );
       default:

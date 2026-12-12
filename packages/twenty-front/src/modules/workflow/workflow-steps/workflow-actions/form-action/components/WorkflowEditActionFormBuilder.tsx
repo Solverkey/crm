@@ -1,39 +1,48 @@
-import { FormFieldInputContainer } from '@/object-record/record-field/form-types/components/FormFieldInputContainer';
-import { FormFieldInputInnerContainer } from '@/object-record/record-field/form-types/components/FormFieldInputInnerContainer';
-import { FormFieldInputRowContainer } from '@/object-record/record-field/form-types/components/FormFieldInputRowContainer';
-import { InputLabel } from '@/ui/input/components/InputLabel';
+import { FormFieldInputInnerContainer } from '@/object-record/record-field/ui/form-types/components/FormFieldInputInnerContainer';
+import { FormFieldInputRowContainer } from '@/object-record/record-field/ui/form-types/components/FormFieldInputRowContainer';
+import { FormFieldPlaceholder } from '@/object-record/record-field/ui/form-types/components/FormFieldPlaceholder';
+import { FormTextFieldInput } from '@/object-record/record-field/ui/form-types/components/FormTextFieldInput';
+import { FormFieldInputContainer } from '@/ui/input/components/FormFieldInputContainer';
+import { InputLabel } from '@/ui/input/components/internal/InputLabel/InputLabel';
 import { DraggableItem } from '@/ui/layout/draggable-list/components/DraggableItem';
 import { DraggableList } from '@/ui/layout/draggable-list/components/DraggableList';
-import { WorkflowFormAction } from '@/workflow/types/Workflow';
+import { type DraggableListDropResult } from '@/ui/layout/draggable-list/types/DraggableListDropResult';
+import { DragDropItemSortableHandle } from '@/ui/utilities/drag-and-drop/components/DragDropItemSortableHandle';
+import {
+  type WorkflowFormAction,
+  type WorkflowTriggerType,
+} from '@/workflow/types/Workflow';
 import { WorkflowStepBody } from '@/workflow/workflow-steps/components/WorkflowStepBody';
-import { WorkflowStepHeader } from '@/workflow/workflow-steps/components/WorkflowStepHeader';
+import { WorkflowStepFooter } from '@/workflow/workflow-steps/components/WorkflowStepFooter';
 import { WorkflowEditActionFormFieldSettings } from '@/workflow/workflow-steps/workflow-actions/form-action/components/WorkflowEditActionFormFieldSettings';
-import { WorkflowFormEmptyMessage } from '@/workflow/workflow-steps/workflow-actions/form-action/components/WorkflowFormEmptyMessage';
-import { WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
+import { type WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
 import { getDefaultFormFieldSettings } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getDefaultFormFieldSettings';
-import { useActionHeaderTypeOrThrow } from '@/workflow/workflow-steps/workflow-actions/hooks/useActionHeaderTypeOrThrow';
-import { useActionIconColorOrThrow } from '@/workflow/workflow-steps/workflow-actions/hooks/useActionIconColorOrThrow';
-import { getActionIcon } from '@/workflow/workflow-steps/workflow-actions/utils/getActionIcon';
-import { css, useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { OnDragEndResponder } from '@hello-pangea/dnd';
+import { getFormFieldDisplayText } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getFormFieldDisplayText';
+import { WorkflowVariablePicker } from '@/workflow/workflow-variables/components/WorkflowVariablePicker';
+import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { useEffect, useState } from 'react';
 import { FieldMetadataType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
+import { Callout } from 'twenty-ui/components/feedback';
+import { LightIconButton } from 'twenty-ui/components/input';
 import {
+  IconAlertTriangle,
   IconChevronDown,
   IconGripVertical,
   IconPlus,
   IconTrash,
-  useIcons,
-} from 'twenty-ui/display';
-import { LightIconButton } from 'twenty-ui/input';
+} from 'twenty-ui/icon';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 import { useDebouncedCallback } from 'use-debounce';
 import { v4 } from 'uuid';
+import { FeatureFlagKey } from '~/generated-metadata/graphql';
+import { openUrlInNewTab } from '~/utils/openUrlInNewTab';
 
 export type WorkflowEditActionFormBuilderProps = {
+  triggerType: WorkflowTriggerType | undefined;
   action: WorkflowFormAction;
   actionOptions:
     | {
@@ -47,40 +56,40 @@ export type WorkflowEditActionFormBuilderProps = {
 
 type FormData = WorkflowFormActionField[];
 
-const StyledWorkflowStepBody = styled(WorkflowStepBody)`
-  display: block;
-  padding-inline: ${({ theme }) => theme.spacing(2)};
-`;
-
 const StyledFormFieldContainer = styled.div`
   align-items: flex-end;
-  column-gap: ${({ theme }) => theme.spacing(1)};
+  column-gap: ${themeCssVariables.spacing[1]};
   display: grid;
   grid-template-areas:
     'grip input delete'
     '. settings .';
   grid-template-columns: 24px 1fr 24px;
+  margin-bottom: ${themeCssVariables.spacing[4]};
   position: relative;
 `;
 
 const StyledDraggingIndicator = styled.div`
+  background-color: ${themeCssVariables.background.transparent.light};
+  inset: -8px;
   position: absolute;
-  inset: ${({ theme }) => theme.spacing(-2)};
-  top: ${({ theme }) => theme.spacing(-1)};
-  background-color: ${({ theme }) => theme.background.transparent.light};
+  top: -4px;
 `;
 
-const StyledLightGripIconButton = styled(LightIconButton)`
+const StyledGripButtonContainer = styled.div`
+  align-items: flex-end;
+  display: flex;
   grid-area: grip;
-  margin-bottom: ${({ theme }) => theme.spacing(1)};
+  margin-bottom: ${themeCssVariables.spacing[1]};
 `;
 
-const StyledLightTrashIconButton = styled(LightIconButton)`
+const StyledTrashButtonContainer = styled.div`
+  align-items: flex-end;
+  display: flex;
   grid-area: delete;
-  margin-bottom: ${({ theme }) => theme.spacing(1)};
+  margin-bottom: ${themeCssVariables.spacing[1]};
 `;
 
-const StyledFormFieldInputContainer = styled(FormFieldInputContainer)`
+const StyledFormFieldInputContainerWrapper = styled.div`
   grid-area: input;
 `;
 
@@ -94,61 +103,84 @@ const StyledFieldContainer = styled.div<{
   align-items: center;
   background: transparent;
   border: none;
+  cursor: ${({ readonly }) => (readonly ? 'default' : 'pointer')};
   display: flex;
   font-family: inherit;
-  padding-inline: ${({ theme }) => theme.spacing(2)};
+  height: 100%;
+  padding-left: ${themeCssVariables.spacing[2]};
+
+  padding-right: ${themeCssVariables.spacing[2]};
   width: 100%;
 
-  cursor: ${({ readonly }) => (readonly ? 'default' : 'pointer')};
-
-  ${({ readonly, theme }) =>
-    !readonly &&
-    css`
-      &:hover,
-      &[data-open='true'] {
-        background-color: ${theme.background.transparent.lighter};
-      }
-    `}
+  &:hover,
+  &[data-open='true'] {
+    background-color: ${({ readonly }) =>
+      readonly
+        ? 'transparent'
+        : themeCssVariables.background.transparent.lighter};
+  }
 `;
 
-const StyledPlaceholder = styled.div`
-  color: ${({ theme }) => theme.font.color.light};
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+const StyledPlaceholderContainer = styled.div`
   width: 100%;
 `;
 
 const StyledAddFieldButtonContainer = styled.div`
-  padding-inline: ${({ theme }) => theme.spacing(7)};
-  padding-top: ${({ theme }) => theme.spacing(2)};
+  padding-left: ${themeCssVariables.spacing[7]};
+  padding-right: ${themeCssVariables.spacing[7]};
+  padding-top: ${themeCssVariables.spacing[2]};
 `;
 
 const StyledAddFieldButtonContentContainer = styled.div`
   align-items: center;
-  color: ${({ theme }) => theme.font.color.secondary};
+  color: ${themeCssVariables.font.color.secondary};
   display: flex;
-  font-weight: ${({ theme }) => theme.font.weight.medium};
-  gap: ${({ theme }) => theme.spacing(0.5)};
+  font-weight: ${themeCssVariables.font.weight.medium};
+  gap: ${themeCssVariables.spacing[0.5]};
   justify-content: center;
   width: 100%;
 `;
 
+const StyledCalloutContainer = styled.div`
+  padding-bottom: ${themeCssVariables.spacing[2]};
+  padding-left: ${themeCssVariables.spacing[7]};
+  padding-right: ${themeCssVariables.spacing[7]};
+  padding-top: ${themeCssVariables.spacing[2]};
+`;
+
+const StyledInstructionsContainer = styled.div`
+  padding-bottom: ${themeCssVariables.spacing[4]};
+  padding-left: ${themeCssVariables.spacing[7]};
+  padding-right: ${themeCssVariables.spacing[7]};
+  padding-top: ${themeCssVariables.spacing[2]};
+`;
+
+const StyledNotClosableCalloutContainer = styled.div`
+  padding-bottom: ${themeCssVariables.spacing[4]};
+  padding-left: ${themeCssVariables.spacing[7]};
+  padding-right: ${themeCssVariables.spacing[7]};
+  padding-top: ${themeCssVariables.spacing[2]};
+`;
+
 export const WorkflowEditActionFormBuilder = ({
+  triggerType,
   action,
   actionOptions,
 }: WorkflowEditActionFormBuilderProps) => {
-  const theme = useTheme();
-  const { getIcon } = useIcons();
   const { t } = useLingui();
+  const theme = useTheme();
 
   const [formData, setFormData] = useState<FormData>(action.settings.input);
+  const [instructions, setInstructions] = useState(
+    action.settings.instructions,
+  );
 
-  const headerTitle = isDefined(action.name) ? action.name : `Form`;
-  const headerIcon = getActionIcon(action.type);
-  const headerIconColor = useActionIconColorOrThrow(action.type);
-  const headerType = useActionHeaderTypeOrThrow(action.type);
-
+  const [isCalloutVisible, setIsCalloutVisible] = useState<boolean>(true);
   const [selectedField, setSelectedField] = useState<string | null>(null);
   const [hoveredField, setHoveredField] = useState<string | null>(null);
+  const isAiChatInboxEnabled = useIsFeatureEnabled(
+    FeatureFlagKey.IS_AI_CHAT_INBOX_ENABLED,
+  );
 
   const isFieldSelected = (fieldName: string) => selectedField === fieldName;
 
@@ -177,10 +209,10 @@ export const WorkflowEditActionFormBuilder = ({
 
     setFormData(updatedFormData);
 
-    saveAction(updatedFormData);
+    saveAction({ input: updatedFormData, instructions });
   };
 
-  const handleDragEnd: OnDragEndResponder = ({ source, destination }) => {
+  const handleDragEnd = ({ source, destination }: DraggableListDropResult) => {
     if (actionOptions.readonly === true) {
       return;
     }
@@ -198,22 +230,32 @@ export const WorkflowEditActionFormBuilder = ({
 
     setFormData(copiedFormData);
 
-    saveAction(copiedFormData);
+    saveAction({ input: copiedFormData, instructions });
   };
 
-  const saveAction = useDebouncedCallback(async (formData: FormData) => {
+  const saveAction = useDebouncedCallback(
+    (settings: { input: FormData; instructions: string | undefined }) => {
+      if (actionOptions.readonly === true) {
+        return;
+      }
+
+      actionOptions.onActionUpdate({
+        ...action,
+        settings: { ...action.settings, ...settings },
+      });
+    },
+    1_000,
+  );
+
+  const handleInstructionsChange = (updatedInstructions: string) => {
     if (actionOptions.readonly === true) {
       return;
     }
 
-    actionOptions.onActionUpdate({
-      ...action,
-      settings: {
-        ...action.settings,
-        input: formData,
-      },
-    });
-  }, 1_000);
+    setInstructions(updatedInstructions);
+
+    saveAction({ input: formData, instructions: updatedInstructions });
+  };
 
   useEffect(() => {
     return () => {
@@ -223,26 +265,60 @@ export const WorkflowEditActionFormBuilder = ({
 
   return (
     <>
-      <WorkflowStepHeader
-        onTitleChange={(newName: string) => {
-          if (actionOptions.readonly === true) {
-            return;
-          }
-
-          actionOptions.onActionUpdate({
-            ...action,
-            name: newName,
-          });
-        }}
-        Icon={getIcon(headerIcon)}
-        iconColor={headerIconColor}
-        initialTitle={headerTitle}
-        headerType={headerType}
-        disabled={actionOptions.readonly}
-      />
-      <StyledWorkflowStepBody>
+      <WorkflowStepBody
+        display="block"
+        paddingInline={themeCssVariables.spacing[2]}
+      >
+        {triggerType && triggerType !== 'MANUAL' && isCalloutVisible && (
+          <StyledCalloutContainer>
+            <Callout
+              status={'warning'}
+              icon={
+                <IconAlertTriangle
+                  size={themeCssVariables.icon.size.md}
+                  aria-hidden="true"
+                />
+              }
+              title={t`Forms are meant for manual triggers`}
+              description={
+                isAiChatInboxEnabled
+                  ? t`A form opens for the person who launches the workflow and is filled in on the spot. With this trigger, it only shows in the workflow run. To ask someone for an answer or an approval in their inbox, use a Send to Inbox step instead.`
+                  : t`A form opens for the person who launches the workflow and is filled in on the spot. With this trigger, it only shows in the workflow run.`
+              }
+              closeLabel={t`Close`}
+              onDismiss={() => setIsCalloutVisible(false)}
+              action={
+                <Callout.Action
+                  type="button"
+                  onClick={() =>
+                    openUrlInNewTab(
+                      'https://docs.twenty.com/user-guide/workflows/capabilities/workflow-actions#form',
+                    )
+                  }
+                >{t`Learn more`}</Callout.Action>
+              }
+            />
+          </StyledCalloutContainer>
+        )}
+        <StyledInstructionsContainer>
+          <FormTextFieldInput
+            label={t`Instructions`}
+            placeholder={t`Shown above the fields, for example what to fill in and why`}
+            multiline
+            readonly={actionOptions.readonly}
+            defaultValue={instructions}
+            onChange={handleInstructionsChange}
+            VariablePicker={WorkflowVariablePicker}
+          />
+        </StyledInstructionsContainer>
         {formData.length === 0 && (
-          <WorkflowFormEmptyMessage data-testid="empty-form-message" />
+          <StyledNotClosableCalloutContainer>
+            <Callout
+              status={'neutral'}
+              title={t`Add inputs to your form`}
+              description={t`Click on "Add Field" below to add the first input to your form. The form pops up for the person who launches the workflow manually. For workflows with other triggers, it is filled in from the workflow run.`}
+            />
+          </StyledNotClosableCalloutContainer>
         )}
         <DraggableList
           onDragEnd={handleDragEnd}
@@ -254,11 +330,7 @@ export const WorkflowEditActionFormBuilder = ({
                   draggableId={field.id}
                   index={index}
                   isDragDisabled={actionOptions.readonly}
-                  isInsideScrollableContainer
                   disableDraggingBackground
-                  draggableComponentStyles={{
-                    marginBottom: theme.spacing(4),
-                  }}
                   itemComponent={({ isDragging }) => {
                     const showButtons =
                       !actionOptions.readonly &&
@@ -275,17 +347,26 @@ export const WorkflowEditActionFormBuilder = ({
                         {isDragging && <StyledDraggingIndicator />}
 
                         {showButtons && (
-                          <StyledLightGripIconButton
-                            Icon={IconGripVertical}
-                            aria-label={t`Reorder field`}
-                          />
+                          <StyledGripButtonContainer>
+                            <DragDropItemSortableHandle>
+                              <LightIconButton aria-label={t`Reorder field`}>
+                                <IconGripVertical />
+                              </LightIconButton>
+                            </DragDropItemSortableHandle>
+                          </StyledGripButtonContainer>
                         )}
 
-                        <StyledFormFieldInputContainer>
-                          <InputLabel>{field.label || ''}</InputLabel>
+                        <StyledFormFieldInputContainerWrapper>
+                          <InputLabel>
+                            {getFormFieldDisplayText({
+                              type: field.type,
+                              text: field.label || '',
+                            })}
+                          </InputLabel>
 
                           <FormFieldInputRowContainer>
                             <FormFieldInputInnerContainer
+                              formFieldInputInstanceId={field.id}
                               hasRightElement={false}
                               onClick={() => {
                                 handleFieldClick(field.id);
@@ -294,44 +375,57 @@ export const WorkflowEditActionFormBuilder = ({
                               <StyledFieldContainer
                                 readonly={actionOptions.readonly}
                               >
-                                <StyledPlaceholder>
-                                  {isDefined(field.placeholder) &&
-                                  isNonEmptyString(field.placeholder)
-                                    ? field.placeholder
-                                    : getDefaultFormFieldSettings(field.type)
-                                        .placeholder}
-                                </StyledPlaceholder>
-                                {field.type === 'RECORD' && (
+                                <StyledPlaceholderContainer>
+                                  <FormFieldPlaceholder>
+                                    {getFormFieldDisplayText({
+                                      type: field.type,
+                                      text:
+                                        isDefined(field.placeholder) &&
+                                        isNonEmptyString(field.placeholder)
+                                          ? field.placeholder
+                                          : getDefaultFormFieldSettings(
+                                              field.type,
+                                            ).placeholder,
+                                    })}
+                                  </FormFieldPlaceholder>
+                                </StyledPlaceholderContainer>
+                                {(field.type === 'RECORD' ||
+                                  field.type === 'SELECT' ||
+                                  field.type === 'MULTI_SELECT') && (
                                   <IconChevronDown
                                     size={theme.icon.size.md}
-                                    color={theme.font.color.tertiary}
+                                    color={
+                                      themeCssVariables.font.color.tertiary
+                                    }
                                   />
                                 )}
                               </StyledFieldContainer>
                             </FormFieldInputInnerContainer>
                           </FormFieldInputRowContainer>
-                        </StyledFormFieldInputContainer>
+                        </StyledFormFieldInputContainerWrapper>
 
                         {showButtons && (
-                          <StyledLightTrashIconButton
-                            Icon={IconTrash}
-                            aria-label={t`Delete field`}
-                            onClick={() => {
-                              const updatedFormData = formData.filter(
-                                (currentField) => currentField.id !== field.id,
-                              );
+                          <StyledTrashButtonContainer>
+                            <LightIconButton
+                              aria-label={t`Delete field`}
+                              onClick={() => {
+                                const updatedFormData = formData.filter(
+                                  (currentField) =>
+                                    currentField.id !== field.id,
+                                );
 
-                              setFormData(updatedFormData);
+                                setFormData(updatedFormData);
 
-                              actionOptions.onActionUpdate({
-                                ...action,
-                                settings: {
-                                  ...action.settings,
+                                saveAction({
                                   input: updatedFormData,
-                                },
-                              });
-                            }}
-                          />
+                                  instructions,
+                                });
+                                saveAction.flush();
+                              }}
+                            >
+                              <IconTrash />
+                            </LightIconButton>
+                          </StyledTrashButtonContainer>
                         )}
 
                         {isFieldSelected(field.id) && (
@@ -359,6 +453,7 @@ export const WorkflowEditActionFormBuilder = ({
             <FormFieldInputContainer>
               <FormFieldInputRowContainer>
                 <FormFieldInputInnerContainer
+                  formFieldInputInstanceId="add-field-button"
                   hasRightElement={false}
                   onClick={() => {
                     const { label, name } = getDefaultFormFieldSettings(
@@ -372,15 +467,12 @@ export const WorkflowEditActionFormBuilder = ({
                       label,
                     };
 
-                    setFormData([...formData, newField]);
+                    const updatedFormData = [...formData, newField];
 
-                    actionOptions.onActionUpdate({
-                      ...action,
-                      settings: {
-                        ...action.settings,
-                        input: [...action.settings.input, newField],
-                      },
-                    });
+                    setFormData(updatedFormData);
+
+                    saveAction({ input: updatedFormData, instructions });
+                    saveAction.flush();
 
                     setSelectedField(newField.id);
                   }}
@@ -396,7 +488,8 @@ export const WorkflowEditActionFormBuilder = ({
             </FormFieldInputContainer>
           </StyledAddFieldButtonContainer>
         )}
-      </StyledWorkflowStepBody>
+      </WorkflowStepBody>
+      {!actionOptions.readonly && <WorkflowStepFooter stepId={action.id} />}
     </>
   );
 };

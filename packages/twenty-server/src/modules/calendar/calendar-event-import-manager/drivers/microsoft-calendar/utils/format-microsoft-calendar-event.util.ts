@@ -1,22 +1,21 @@
 import {
-  Event,
-  NullableOption,
-  ResponseType,
+  type Event,
+  type NullableOption,
+  type ResponseType,
 } from '@microsoft/microsoft-graph-types';
 
+import { isMicrosoftCalendarResourceAttendee } from 'src/modules/calendar/calendar-event-import-manager/drivers/microsoft-calendar/utils/is-microsoft-calendar-resource-attendee.util';
 import { sanitizeCalendarEvent } from 'src/modules/calendar/calendar-event-import-manager/drivers/utils/sanitizeCalendarEvent';
 import { CalendarEventParticipantResponseStatus } from 'src/modules/calendar/common/standard-objects/calendar-event-participant.workspace-entity';
-import { CalendarEventWithParticipants } from 'src/modules/calendar/common/types/calendar-event';
+import { type FetchedCalendarEvent } from 'src/modules/calendar/common/types/fetched-calendar-event.type';
 
 export const formatMicrosoftCalendarEvents = (
   events: Event[],
-): CalendarEventWithParticipants[] => {
+): FetchedCalendarEvent[] => {
   return events.map(formatMicrosoftCalendarEvent);
 };
 
-const formatMicrosoftCalendarEvent = (
-  event: Event,
-): CalendarEventWithParticipants => {
+const formatMicrosoftCalendarEvent = (event: Event): FetchedCalendarEvent => {
   const formatResponseStatus = (
     status: NullableOption<ResponseType> | undefined,
   ) => {
@@ -33,25 +32,35 @@ const formatMicrosoftCalendarEvent = (
     }
   };
 
-  const calendarEvent: CalendarEventWithParticipants = {
+  const calendarEvent: FetchedCalendarEvent = {
     title: event.subject ?? '',
     isCanceled: !!event.isCancelled,
+    isPrivate:
+      event.sensitivity === 'private' || event.sensitivity === 'confidential',
     isFullDay: !!event.isAllDay,
-    startsAt: event.start?.dateTime ?? null,
-    endsAt: event.end?.dateTime ?? null,
-    externalId: event.id ?? '',
-    externalCreatedAt: event.createdDateTime ?? null,
-    externalUpdatedAt: event.lastModifiedDateTime ?? null,
+    startsAt: event.start?.dateTime ?? '',
+    endsAt: event.end?.dateTime ?? '',
+    id: event.id ?? '',
+    externalCreatedAt: event.createdDateTime ?? '',
+    externalUpdatedAt: event.lastModifiedDateTime ?? '',
     description: event.body?.content ?? '',
     location: event.location?.displayName ?? '',
-    iCalUID: event.iCalUId ?? '',
+    iCalUid: event.iCalUId ?? '',
     conferenceSolution: event.onlineMeetingProvider ?? '',
     conferenceLinkLabel: event.onlineMeeting?.joinUrl ?? '',
     conferenceLinkUrl: event.onlineMeeting?.joinUrl ?? '',
     recurringEventExternalId: event.id ?? '',
+    organizerHandle:
+      event.organizer?.emailAddress?.address?.toLowerCase() ?? '',
+    resourceHandles:
+      event.attendees
+        ?.filter(isMicrosoftCalendarResourceAttendee)
+        .map(
+          (attendee) => attendee.emailAddress?.address?.toLowerCase() ?? '',
+        ) ?? [],
     participants:
       event.attendees?.map((attendee) => ({
-        handle: attendee.emailAddress?.address ?? '',
+        handle: attendee.emailAddress?.address?.toLowerCase() ?? '',
         displayName: attendee.emailAddress?.name ?? '',
         isOrganizer: attendee.status?.response === 'organizer',
         responseStatus: formatResponseStatus(attendee.status?.response),
@@ -59,20 +68,21 @@ const formatMicrosoftCalendarEvent = (
     status: '',
   };
 
-  const propertiesToSanitize: (keyof CalendarEventWithParticipants)[] = [
+  const propertiesToSanitize: (keyof FetchedCalendarEvent)[] = [
     'title',
     'startsAt',
     'endsAt',
-    'externalId',
+    'id',
     'externalCreatedAt',
     'externalUpdatedAt',
     'description',
     'location',
-    'iCalUID',
+    'iCalUid',
     'conferenceSolution',
     'conferenceLinkLabel',
     'conferenceLinkUrl',
     'recurringEventExternalId',
+    'organizerHandle',
     'status',
   ];
 

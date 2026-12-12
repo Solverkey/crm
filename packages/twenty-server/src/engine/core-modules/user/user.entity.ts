@@ -1,6 +1,6 @@
 import { Field, ObjectType, registerEnumType } from '@nestjs/graphql';
 
-import { IDField } from '@ptc-org/nestjs-query-graphql';
+import { APP_LOCALES, SOURCE_LOCALE } from 'twenty-shared/translations';
 import {
   BeforeInsert,
   BeforeUpdate,
@@ -16,12 +16,12 @@ import {
 } from 'typeorm';
 
 import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
-import { AppToken } from 'src/engine/core-modules/app-token/app-token.entity';
-import { KeyValuePair } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
+import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
+import { KeyValuePairEntity } from 'src/engine/core-modules/key-value-pair/key-value-pair.entity';
 import { OnboardingStatus } from 'src/engine/core-modules/onboarding/enums/onboarding-status.enum';
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
-import { WorkspaceMember } from 'src/engine/core-modules/user/dtos/workspace-member.dto';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
+import { WorkspaceMemberDTO } from 'src/engine/core-modules/user/dtos/workspace-member.dto';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 
 registerEnumType(OnboardingStatus, {
   name: 'OnboardingStatus',
@@ -29,13 +29,13 @@ registerEnumType(OnboardingStatus, {
 });
 
 @Entity({ name: 'user', schema: 'core' })
-@ObjectType()
+@ObjectType('User')
 @Index('UQ_USER_EMAIL', ['email'], {
   unique: true,
   where: '"deletedAt" IS NULL',
 })
-export class User {
-  @IDField(() => UUIDScalarType)
+export class UserEntity {
+  @Field(() => UUIDScalarType)
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -54,12 +54,8 @@ export class User {
   }
 
   @Field()
-  @Column()
+  @Column({ type: 'citext' })
   email: string;
-
-  @Field({ nullable: true })
-  @Column({ nullable: true })
-  defaultAvatarUrl: string;
 
   @Field()
   @Column({ default: false })
@@ -69,7 +65,6 @@ export class User {
   @Column({ default: false })
   disabled: boolean;
 
-  @Field({ nullable: true })
   @Column({ nullable: true })
   passwordHash: string;
 
@@ -94,32 +89,38 @@ export class User {
   deletedAt: Date;
 
   @Field(() => String, { nullable: false })
-  @Column({ nullable: false, default: 'en' })
-  locale: string;
+  @Column({ nullable: false, default: SOURCE_LOCALE, type: 'varchar' })
+  locale: keyof typeof APP_LOCALES;
 
-  @OneToMany(() => AppToken, (appToken) => appToken.user, {
+  @OneToMany(() => AppTokenEntity, (appToken) => appToken.user, {
     cascade: true,
   })
-  appTokens: Relation<AppToken[]>;
+  appTokens: Relation<AppTokenEntity[]>;
 
-  @OneToMany(() => KeyValuePair, (keyValuePair) => keyValuePair.user, {
+  @OneToMany(() => KeyValuePairEntity, (keyValuePair) => keyValuePair.user, {
     cascade: true,
   })
-  keyValuePairs: Relation<KeyValuePair[]>;
+  keyValuePairs: Relation<KeyValuePairEntity[]>;
 
-  @Field(() => WorkspaceMember, { nullable: true })
-  workspaceMember: Relation<WorkspaceMember>;
+  @Field(() => WorkspaceMemberDTO, { nullable: true })
+  workspaceMember: Relation<WorkspaceMemberDTO>;
 
-  @Field(() => [UserWorkspace])
-  @OneToMany(() => UserWorkspace, (userWorkspace) => userWorkspace.user)
-  workspaces: Relation<UserWorkspace[]>;
+  @Field(() => [UserWorkspaceEntity])
+  @OneToMany(
+    () => UserWorkspaceEntity,
+    (userWorkspace: UserWorkspaceEntity) => userWorkspace.user,
+  )
+  userWorkspaces: Relation<UserWorkspaceEntity[]>;
 
   @Field(() => OnboardingStatus, { nullable: true })
   onboardingStatus: OnboardingStatus;
 
-  @Field(() => Workspace, { nullable: true })
-  currentWorkspace: Relation<Workspace>;
+  @Field(() => OnboardingStatus, { nullable: true })
+  previousOnboardingStatus: OnboardingStatus;
 
-  @Field(() => UserWorkspace, { nullable: true })
-  currentUserWorkspace?: Relation<UserWorkspace>;
+  @Field(() => WorkspaceEntity, { nullable: true })
+  currentWorkspace?: Relation<WorkspaceEntity>;
+
+  @Field(() => UserWorkspaceEntity, { nullable: true })
+  currentUserWorkspace?: Relation<UserWorkspaceEntity>;
 }

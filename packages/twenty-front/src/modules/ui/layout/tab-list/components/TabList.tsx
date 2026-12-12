@@ -1,30 +1,35 @@
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { TAB_LIST_GAP } from '@/ui/layout/tab-list/constants/TabListGap';
+import { TabListHiddenMeasurements } from '@/ui/layout/tab-list/components/TabListHiddenMeasurements';
+import { TAB_LIST_HEIGHT } from '@/ui/layout/tab-list/constants/TabListHeight';
+import { useScrollActiveTabIntoView } from '@/ui/layout/tab-list/hooks/useScrollActiveTabIntoView';
+import { useTabListActiveTabId } from '@/ui/layout/tab-list/hooks/useTabListActiveTabId';
+import { useTabListMeasurements } from '@/ui/layout/tab-list/hooks/useTabListMeasurements';
 import { activeTabIdComponentState } from '@/ui/layout/tab-list/states/activeTabIdComponentState';
 import { TabListComponentInstanceContext } from '@/ui/layout/tab-list/states/contexts/TabListComponentInstanceContext';
-import { TabListProps } from '@/ui/layout/tab-list/types/TabListProps';
-import { TabWidthsById } from '@/ui/layout/tab-list/types/TabWidthsById';
-import { calculateVisibleTabCount } from '@/ui/layout/tab-list/utils/calculateVisibleTabCount';
+import { type TabListProps } from '@/ui/layout/tab-list/types/TabListProps';
 import { NodeDimension } from '@/ui/utilities/dimensions/components/NodeDimension';
-import { useRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentStateV2';
-import styled from '@emotion/styled';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { TabButton } from 'twenty-ui/input';
+import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
+import { useIsMobile } from 'twenty-ui/utilities';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
+import { styled } from '@linaria/react';
+import { useCallback, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { isDefined } from 'twenty-shared/utils';
+import { TabListRow } from '@/ui/layout/tab-list/components/TabListRow';
+import { TabListItem } from '@/ui/layout/tab-list/components/TabListItem';
+import { themeCssVariables } from 'twenty-ui/theme';
 import { TabListDropdown } from './TabListDropdown';
-import { TabListFromUrlOptionalEffect } from './TabListFromUrlOptionalEffect';
-import { TabMoreButton } from './TabMoreButton';
+import { TabListSelectionSyncEffect } from '@/ui/layout/tab-list/components/TabListSelectionSyncEffect';
 
 const StyledContainer = styled.div`
   box-sizing: border-box;
   display: flex;
-  height: ${({ theme }) => theme.spacing(10)};
+  height: ${TAB_LIST_HEIGHT};
   position: relative;
   user-select: none;
   width: 100%;
 
   &::after {
-    background-color: ${({ theme }) => theme.border.color.light};
+    background-color: ${themeCssVariables.border.color.light};
     bottom: 0;
     content: '';
     height: 1px;
@@ -34,124 +39,141 @@ const StyledContainer = styled.div`
   }
 `;
 
-const StyledTabContainer = styled.div`
+const StyledInnerContainer = styled.div<{ $centerTabs: boolean }>`
   display: flex;
-  gap: ${TAB_LIST_GAP}px;
-  position: relative;
-  overflow: hidden;
-  max-width: 100%;
+  flex: 1;
+  justify-content: ${({ $centerTabs }) =>
+    $centerTabs ? 'center' : 'flex-start'};
+  min-width: 0;
 `;
 
-const StyledHiddenMeasurement = styled.div`
+const StyledDropdownContainer = styled.div`
+  align-items: center;
   display: flex;
-  gap: ${TAB_LIST_GAP}px;
-  pointer-events: none;
-  position: absolute;
-  top: -9999px;
-  visibility: hidden;
+`;
+
+const StyledNodeDimension = styled(NodeDimension)`
+  display: flex;
+  flex: 1;
+  min-width: 0;
+`;
+
+const StyledRightContainer = styled.div`
+  align-items: center;
+  display: flex;
+  margin-left: auto;
 `;
 
 export const TabList = ({
+  'aria-label': ariaLabel,
   tabs,
   loading,
   behaveAsLinks = true,
-  isInRightDrawer,
   className,
   componentInstanceId,
+  defaultActiveTabId,
+  onChangeTab,
+  onClickTab,
+  rightComponent,
+  centerTabs = false,
 }: TabListProps) => {
   const visibleTabs = tabs.filter((tab) => !tab.hide);
+  const location = useLocation();
   const navigate = useNavigate();
+  const workspaceSurface = useWorkspaceSurface();
+  const isMobile = useIsMobile();
 
-  const [activeTabId, setActiveTabId] = useRecoilComponentStateV2(
+  const [activeTabId, setActiveTabId] = useAtomComponentState(
     activeTabIdComponentState,
     componentInstanceId,
   );
 
-  const [tabWidthsById, setTabWidthsById] = useState<TabWidthsById>({});
-  const [containerWidth, setContainerWidth] = useState(0);
-  const [moreButtonWidth, setMoreButtonWidth] = useState(0);
+  const nextActiveTabId = useTabListActiveTabId({
+    componentInstanceId,
+    visibleTabIds: visibleTabs.map((tab) => tab.id),
+    defaultTabId: defaultActiveTabId,
+    behaveAsLinks,
+  });
 
-  const activeTabExists = visibleTabs.some((tab) => tab.id === activeTabId);
-  const initialActiveTabId = activeTabExists ? activeTabId : visibleTabs[0]?.id;
+  const {
+    visibleTabCount,
+    hiddenTabs,
+    hiddenTabsCount,
+    hasHiddenTabs,
+    onTabWidthChange,
+    onContainerWidthChange,
+    onMoreButtonWidthChange,
+  } = useTabListMeasurements({
+    visibleTabs,
+    hasAddButton: false,
+  });
 
-  const visibleTabCount = useMemo(() => {
-    return calculateVisibleTabCount({
-      visibleTabs,
-      tabWidthsById,
-      containerWidth,
-      moreButtonWidth,
-    });
-  }, [tabWidthsById, containerWidth, moreButtonWidth, visibleTabs]);
+  const shouldScrollTabs = isMobile;
+  const renderedTabs = shouldScrollTabs
+    ? visibleTabs
+    : visibleTabs.slice(0, visibleTabCount);
+  const shouldShowOverflowDropdown = hasHiddenTabs && !shouldScrollTabs;
 
-  const hiddenTabsCount = visibleTabs.length - visibleTabCount;
-  const hasHiddenTabs = hiddenTabsCount > 0;
+  const { tabRowRef } = useScrollActiveTabIntoView({
+    activeTabId,
+    isScrollable: shouldScrollTabs,
+  });
 
   const dropdownId = `tab-overflow-${componentInstanceId}`;
-  const { closeDropdown } = useDropdown(dropdownId);
 
   const isActiveTabHidden = useMemo(() => {
-    if (!hasHiddenTabs) return false;
-    const hiddenTabs = visibleTabs.slice(visibleTabCount);
+    if (!hasHiddenTabs) {
+      return false;
+    }
     return hiddenTabs.some((tab) => tab.id === activeTabId);
-  }, [hasHiddenTabs, visibleTabs, visibleTabCount, activeTabId]);
-
-  useEffect(() => {
-    setActiveTabId(initialActiveTabId);
-  }, [initialActiveTabId, setActiveTabId]);
+  }, [hasHiddenTabs, hiddenTabs, activeTabId]);
 
   const handleTabSelect = useCallback(
     (tabId: string) => {
+      onClickTab?.(tabId);
+
+      if (tabId === activeTabId) {
+        return;
+      }
+
       setActiveTabId(tabId);
+      onChangeTab?.(tabId);
     },
-    [setActiveTabId],
+    [activeTabId, setActiveTabId, onChangeTab, onClickTab],
   );
 
   const handleTabSelectFromDropdown = useCallback(
     (tabId: string) => {
       if (behaveAsLinks) {
-        navigate(`#${tabId}`);
-      } else {
-        handleTabSelect(tabId);
+        navigate(
+          { search: location.search, hash: `#${tabId}` },
+          {
+            replace: workspaceSurface.type === 'side-panel',
+            state: location.state,
+          },
+        );
       }
-    },
-    [behaveAsLinks, handleTabSelect, navigate],
-  );
 
-  const handleTabWidthChange = useCallback(
-    (tabId: string) => (dimensions: { width: number; height: number }) => {
-      setTabWidthsById((prev) => {
-        if (prev[tabId] !== dimensions.width) {
-          return {
-            ...prev,
-            [tabId]: dimensions.width,
-          };
-        }
-        return prev;
-      });
+      handleTabSelect(tabId);
     },
-    [],
-  );
-
-  const handleContainerWidthChange = useCallback(
-    (dimensions: { width: number; height: number }) => {
-      setContainerWidth((prev) => {
-        return prev !== dimensions.width ? dimensions.width : prev;
-      });
-    },
-    [],
-  );
-
-  const handleMoreButtonWidthChange = useCallback(
-    (dimensions: { width: number; height: number }) => {
-      setMoreButtonWidth((prev) => {
-        return prev !== dimensions.width ? dimensions.width : prev;
-      });
-    },
-    [],
+    [
+      behaveAsLinks,
+      handleTabSelect,
+      location.search,
+      location.state,
+      navigate,
+      workspaceSurface.type,
+    ],
   );
 
   if (visibleTabs.length === 0) {
-    return null;
+    return (
+      <TabListSelectionSyncEffect
+        componentInstanceId={componentInstanceId}
+        nextActiveTabId={null}
+        onChangeTab={onChangeTab}
+      />
+    );
   }
 
   return (
@@ -159,76 +181,65 @@ export const TabList = ({
       value={{ instanceId: componentInstanceId }}
     >
       <>
-        <TabListFromUrlOptionalEffect
-          isInRightDrawer={!!isInRightDrawer}
-          tabListIds={tabs.map((tab) => tab.id)}
+        <TabListSelectionSyncEffect
+          componentInstanceId={componentInstanceId}
+          nextActiveTabId={nextActiveTabId}
+          onChangeTab={onChangeTab}
         />
 
-        {visibleTabs.length > 1 && (
-          <StyledHiddenMeasurement>
-            {visibleTabs.map((tab) => (
-              <NodeDimension
-                key={tab.id}
-                onDimensionChange={handleTabWidthChange(tab.id)}
-              >
-                <TabButton
-                  id={tab.id}
-                  title={tab.title}
-                  LeftIcon={tab.Icon}
-                  logo={tab.logo}
-                  active={tab.id === activeTabId}
-                  disabled={tab.disabled ?? loading}
-                  pill={tab.pill}
-                  disableTestId={true}
-                />
-              </NodeDimension>
-            ))}
-
-            <NodeDimension onDimensionChange={handleMoreButtonWidthChange}>
-              <TabMoreButton hiddenTabsCount={1} active={false} />
-            </NodeDimension>
-          </StyledHiddenMeasurement>
+        {visibleTabs.length > 1 && !shouldScrollTabs && (
+          <TabListHiddenMeasurements
+            visibleTabs={visibleTabs}
+            activeTabId={activeTabId}
+            loading={loading}
+            onTabWidthChange={onTabWidthChange}
+            onMoreButtonWidthChange={onMoreButtonWidthChange}
+          />
         )}
 
-        <NodeDimension onDimensionChange={handleContainerWidthChange}>
-          <StyledContainer className={className}>
-            <StyledTabContainer>
-              {visibleTabs.slice(0, visibleTabCount).map((tab) => (
-                <TabButton
-                  key={tab.id}
-                  id={tab.id}
-                  title={tab.title}
-                  LeftIcon={tab.Icon}
-                  logo={tab.logo}
-                  active={tab.id === activeTabId}
-                  disabled={tab.disabled ?? loading}
-                  pill={tab.pill}
-                  to={behaveAsLinks ? `#${tab.id}` : undefined}
-                  onClick={
-                    behaveAsLinks ? undefined : () => handleTabSelect(tab.id)
-                  }
-                />
-              ))}
-            </StyledTabContainer>
+        <StyledContainer className={className}>
+          <StyledNodeDimension onDimensionChange={onContainerWidthChange}>
+            <StyledInnerContainer $centerTabs={centerTabs && !shouldScrollTabs}>
+              <TabListRow
+                aria-label={ariaLabel}
+                ref={tabRowRef}
+                behaveAsLinks={behaveAsLinks}
+                isScrollable={shouldScrollTabs}
+              >
+                {renderedTabs.map((tab) => (
+                  <TabListItem
+                    key={tab.id}
+                    tab={tab}
+                    mode={behaveAsLinks ? 'link' : 'tab'}
+                    active={tab.id === activeTabId}
+                    disabled={tab.disabled ?? loading}
+                    onSelect={handleTabSelect}
+                  />
+                ))}
+              </TabListRow>
 
-            {hasHiddenTabs && (
-              <TabListDropdown
-                dropdownId={dropdownId}
-                onClose={() => {
-                  closeDropdown();
-                }}
-                overflow={{
-                  hiddenTabsCount,
-                  isActiveTabHidden,
-                }}
-                hiddenTabs={visibleTabs.slice(visibleTabCount)}
-                activeTabId={activeTabId || ''}
-                onTabSelect={handleTabSelectFromDropdown}
-                loading={loading}
-              />
-            )}
-          </StyledContainer>
-        </NodeDimension>
+              {shouldShowOverflowDropdown && (
+                <StyledDropdownContainer>
+                  <TabListDropdown
+                    dropdownId={dropdownId}
+                    overflow={{
+                      hiddenTabsCount,
+                      isActiveTabHidden,
+                    }}
+                    hiddenTabs={hiddenTabs}
+                    activeTabId={activeTabId || ''}
+                    onTabSelect={handleTabSelectFromDropdown}
+                    loading={loading}
+                  />
+                </StyledDropdownContainer>
+              )}
+            </StyledInnerContainer>
+          </StyledNodeDimension>
+
+          {isDefined(rightComponent) && (
+            <StyledRightContainer>{rightComponent}</StyledRightContainer>
+          )}
+        </StyledContainer>
       </>
     </TabListComponentInstanceContext.Provider>
   );

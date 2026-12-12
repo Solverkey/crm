@@ -1,4 +1,6 @@
-import { Catch, ExceptionFilter } from '@nestjs/common';
+import { Catch, type ExceptionFilter } from '@nestjs/common';
+
+import { assertUnreachable } from 'twenty-shared/utils';
 
 import {
   ForbiddenError,
@@ -11,9 +13,7 @@ import {
 } from 'src/engine/core-modules/twenty-config/twenty-config.exception';
 
 @Catch(ConfigVariableException)
-export class ConfigVariableGraphqlApiExceptionFilter
-  implements ExceptionFilter
-{
+export class ConfigVariableGraphqlApiExceptionFilter implements ExceptionFilter {
   catch(exception: ConfigVariableException) {
     switch (exception.code) {
       case ConfigVariableExceptionCode.VARIABLE_NOT_FOUND:
@@ -27,9 +27,7 @@ export class ConfigVariableGraphqlApiExceptionFilter
       case ConfigVariableExceptionCode.UNSUPPORTED_CONFIG_TYPE:
         throw exception;
       default: {
-        const _exhaustiveCheck: never = exception.code;
-
-        throw exception;
+        assertUnreachable(exception.code);
       }
     }
   }

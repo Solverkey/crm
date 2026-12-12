@@ -1,13 +1,13 @@
-import { RecordGqlEdge } from '@/object-record/graphql/types/RecordGqlEdge';
-import { Nullable } from 'twenty-ui/utilities';
+import { type RecordGqlEdge } from '@/object-record/graphql/types/RecordGqlEdge';
+import { type Nullable } from 'twenty-shared/types';
 
 export type RecordGqlConnection = {
   __typename?: string;
-  edges: RecordGqlEdge[];
-  pageInfo: {
-    __typename?: string;
-    hasNextPage?: boolean;
-    hasPreviousPage?: boolean;
+  edges?: RecordGqlEdge[];
+  pageInfo?: {
+    __typename?: Nullable<string>;
+    hasNextPage?: Nullable<boolean>;
+    hasPreviousPage?: Nullable<boolean>;
     startCursor?: Nullable<string>;
     endCursor?: Nullable<string>;
     totalCount?: number;

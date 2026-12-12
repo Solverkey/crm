@@ -1,109 +1,167 @@
-import styled from '@emotion/styled';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { styled } from '@linaria/react';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { TextInput } from '@/ui/input/components/TextInput';
+import { type RoleWithPartialMembers } from '@/settings/roles/types/RoleWithPartialMembers';
+import { Select } from '@/ui/input/components/Select';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { useCreateWorkspaceInvitation } from '@/workspace-invitation/hooks/useCreateWorkspaceInvitation';
 import { sanitizeEmailList } from '@/workspace/utils/sanitizeEmailList';
+import { i18n } from '@lingui/core';
+import { msg, t } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { isDefined } from 'twenty-shared/utils';
-import { IconSend } from 'twenty-ui/display';
-import { Button } from 'twenty-ui/input';
-import { useCreateWorkspaceInvitation } from '../../workspace-invitation/hooks/useCreateWorkspaceInvitation';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { useToast } from 'twenty-ui/components/feedback';
+import {
+  IconLock,
+  IconSend,
+  IconUser,
+  type IconComponent,
+} from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { Button } from 'twenty-ui/primitives/input';
+import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
 
 const StyledContainer = styled.div`
+  align-items: center;
   display: flex;
   flex-direction: row;
-  padding-bottom: ${({ theme }) => theme.spacing(3)};
+  gap: ${themeCssVariables.spacing[2]};
+  padding-bottom: ${themeCssVariables.spacing[3]};
+
+  @media (max-width: ${MOBILE_VIEWPORT}px) {
+    flex-wrap: wrap;
+  }
 `;
 
 const StyledLinkContainer = styled.div`
-  flex: 1;
-  margin-right: ${({ theme }) => theme.spacing(2)};
+  flex: 1 1 auto;
+  min-width: 0;
+
+  @media (max-width: ${MOBILE_VIEWPORT}px) {
+    flex: 1 1 100%;
+  }
 `;
 
-const emailValidationSchema = (email: string) =>
-  z.string().email(`Invalid email '${email}'`);
+const StyledRoleContainer = styled.div`
+  flex: 0 0 130px;
+  min-width: 130px;
 
-const validationSchema = () =>
-  z
-    .object({
-      emails: z.string().superRefine((value, ctx) => {
-        if (!value.length) {
-          return;
-        }
-        const emails = sanitizeEmailList(value.split(','));
-        if (emails.length === 0) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.invalid_string,
-            message: 'Emails should not be empty',
-            validation: 'email',
-          });
-        }
-        const invalidEmails: string[] = [];
-        for (const email of emails) {
-          const result = emailValidationSchema(email).safeParse(email);
-          if (!result.success) {
-            invalidEmails.push(email);
-          }
-        }
-        if (invalidEmails.length > 0) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.invalid_string,
-            message:
-              invalidEmails.length > 1
-                ? 'Emails "' + invalidEmails.join('", "') + '" are invalid'
-                : 'Email "' + invalidEmails.join('", "') + '" is invalid',
-            validation: 'email',
-          });
-        }
-      }),
-    })
-    .required();
+  @media (max-width: ${MOBILE_VIEWPORT}px) {
+    flex: 1 1 100%;
+  }
+`;
+
+const emailsEmptyErrorMessage = msg`Emails should not be empty`;
+
+const validationSchema = z.object({
+  emails: z.string().superRefine((value, ctx) => {
+    if (!value.length) {
+      return;
+    }
+    const emails = sanitizeEmailList(value.split(','));
+    if (emails.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: i18n._(emailsEmptyErrorMessage),
+      });
+    }
+    const invalidEmails: string[] = [];
+    for (const email of emails) {
+      const result = z.email().safeParse(email);
+      if (!result.success) {
+        invalidEmails.push(email);
+      }
+    }
+    if (invalidEmails.length > 0) {
+      const invalidEmailsList = invalidEmails.join(', ');
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          invalidEmails.length > 1
+            ? t`Invalid emails: ${invalidEmailsList}`
+            : t`Invalid email: ${invalidEmailsList}`,
+      });
+    }
+  }),
+  roleId: z.string().optional(),
+});
 
 type FormInput = {
   emails: string;
+  roleId?: string;
 };
 
-export const WorkspaceInviteTeam = () => {
-  const { t } = useLingui();
+type WorkspaceInviteTeamProps = {
+  roles: RoleWithPartialMembers[];
+};
 
-  const { enqueueSnackBar } = useSnackBar();
+export const WorkspaceInviteTeam = ({ roles }: WorkspaceInviteTeamProps) => {
+  const { t } = useLingui();
+  const { getIcon } = useIcons();
+
+  const { enqueueToast } = useToast();
   const { sendInvitation } = useCreateWorkspaceInvitation();
+
+  const roleOptions: Array<{
+    label: string;
+    value: string;
+    Icon?: IconComponent;
+  }> = roles
+    .filter((role) => role.canBeAssignedToUsers)
+    .map((role) => ({
+      label: role.label,
+      value: role.id,
+      Icon: getIcon(role.icon) ?? IconUser,
+    }));
+
+  const emptyRoleOption = {
+    label: t`Default role`,
+    value: '',
+    Icon: IconLock,
+  };
 
   const { reset, handleSubmit, control, formState, watch } = useForm<FormInput>(
     {
       mode: 'onSubmit',
-      resolver: zodResolver(validationSchema()),
+      resolver: zodResolver(validationSchema),
       defaultValues: {
         emails: '',
+        roleId: '',
       },
     },
   );
   const isEmailsEmpty = !watch('emails');
 
-  const submit = handleSubmit(async ({ emails }) => {
+  const submit = handleSubmit(async ({ emails, roleId }) => {
     const emailsList = sanitizeEmailList(emails.split(','));
-    const { data } = await sendInvitation({ emails: emailsList });
-    if (isDefined(data) && data.sendInvitations.result.length > 0) {
-      enqueueSnackBar(
-        `${data.sendInvitations.result.length} invitations sent`,
-        {
-          variant: SnackBarVariant.Success,
-          duration: 2000,
-        },
-      );
+    const { data } = await sendInvitation({
+      emails: emailsList,
+      ...(roleId ? { roleId } : {}),
+    });
+    if (!isDefined(data)) {
       return;
     }
-    if (isDefined(data) && !data.sendInvitations.success) {
-      data.sendInvitations.errors.forEach((error) => {
-        enqueueSnackBar(error, {
-          variant: SnackBarVariant.Error,
-          duration: 5000,
-        });
+
+    if (data.sendInvitations.result.length > 0) {
+      const invitationCount = data.sendInvitations.result.length;
+      enqueueToast({
+        status: 'success',
+        children: t`${invitationCount} invitations sent`,
+        duration: 2000,
+      });
+
+      return;
+    }
+
+    if (!data.sendInvitations.success) {
+      enqueueToast({
+        status: 'error',
+        children: data.sendInvitations.errors.join(', '),
+        duration: 5000,
       });
     }
   });
@@ -125,8 +183,11 @@ export const WorkspaceInviteTeam = () => {
             control={control}
             render={({ field: { value, onChange }, fieldState: { error } }) => {
               return (
-                <TextInput
-                  placeholder="tim@apple.com, jony.ive@apple.dev"
+                <SettingsTextInput
+                  instanceId="workspace-invite-team-emails"
+                  placeholder={doNotTranslate(
+                    'tim@apple.com, jony.ive@apple.dev',
+                  )}
                   value={value}
                   onChange={onChange}
                   error={error?.message}
@@ -136,14 +197,33 @@ export const WorkspaceInviteTeam = () => {
             }}
           />
         </StyledLinkContainer>
+        <StyledRoleContainer>
+          <Controller
+            name="roleId"
+            control={control}
+            render={({ field: { value, onChange } }) => {
+              return (
+                <Select
+                  dropdownId="workspace-invite-team-role"
+                  options={roleOptions}
+                  emptyOption={emptyRoleOption}
+                  value={value}
+                  onChange={onChange}
+                  withSearchInput
+                  fullWidth
+                  disabled={roleOptions.length === 0}
+                />
+              );
+            }}
+          />
+        </StyledRoleContainer>
         <Button
-          Icon={IconSend}
-          variant="primary"
-          accent="blue"
-          title={t`Invite`}
+          startIcon={<IconSend />}
           type="submit"
           disabled={isEmailsEmpty || !!errors.emails}
-        />
+          variant="solid"
+          color="accent"
+        >{t`Invite`}</Button>
       </StyledContainer>
     </form>
   );

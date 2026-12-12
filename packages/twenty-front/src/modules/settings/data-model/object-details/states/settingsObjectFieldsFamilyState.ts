@@ -1,14 +1,15 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { createFamilyState } from '@/ui/utilities/state/utils/createFamilyState';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { createAtomFamilyState } from '@/ui/utilities/state/jotai/utils/createAtomFamilyState';
 
 export type SortedFieldByTableFamilyStateKey = {
   objectMetadataItemId: string;
 };
 
-export const settingsObjectFieldsFamilyState = createFamilyState<
+export const settingsObjectFieldsFamilyState = createAtomFamilyState<
   FieldMetadataItem[] | null,
   SortedFieldByTableFamilyStateKey
 >({
   key: 'settingsObjectFieldsFamilyState',
+  scope: 'routed-flow',
   defaultValue: null,
 });

@@ -1,33 +1,48 @@
-import { useRecoilValue } from 'recoil';
-
 import { isMultiWorkspaceEnabledState } from '@/client-config/states/isMultiWorkspaceEnabledState';
 import { useReadWorkspaceUrlFromCurrentLocation } from '@/domain-manager/hooks/useReadWorkspaceUrlFromCurrentLocation';
 import { useRedirectToWorkspaceDomain } from '@/domain-manager/hooks/useRedirectToWorkspaceDomain';
 import { lastAuthenticatedWorkspaceDomainState } from '@/domain-manager/states/lastAuthenticatedWorkspaceDomainState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useEffect, useCallback } from 'react';
 
 import { useInitializeQueryParamState } from '@/app/hooks/useInitializeQueryParamState';
+import { useIsLogged } from '@/auth/hooks/useIsLogged';
+import { isChooseWorkspaceActionRequested } from '@/auth/utils/isChooseWorkspaceActionRequested';
 import { useGetPublicWorkspaceDataByDomain } from '@/domain-manager/hooks/useGetPublicWorkspaceDataByDomain';
+import { useIsCurrentLocationOnBareFrontDomain } from '@/domain-manager/hooks/useIsCurrentLocationOnBareFrontDomain';
 import { useIsCurrentLocationOnDefaultDomain } from '@/domain-manager/hooks/useIsCurrentLocationOnDefaultDomain';
+import { useRedirectToDefaultDomain } from '@/domain-manager/hooks/useRedirectToDefaultDomain';
+import { AppPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { WorkspaceUrls } from '~/generated/graphql';
+import { type WorkspaceUrls } from '~/generated-metadata/graphql';
 import { getWorkspaceUrl } from '~/utils/getWorkspaceUrl';
+import { isMatchingPathname } from '~/utils/isMatchingPathname';
+
+const getCurrentSearchParams = (): Record<string, string> =>
+  Object.fromEntries(new URLSearchParams(window.location.search));
 
 export const WorkspaceProviderEffect = () => {
   const { data: getPublicWorkspaceData } = useGetPublicWorkspaceDataByDomain();
 
-  const lastAuthenticatedWorkspaceDomain = useRecoilValue(
+  const lastAuthenticatedWorkspaceDomain = useAtomStateValue(
     lastAuthenticatedWorkspaceDomainState,
   );
 
   const { redirectToWorkspaceDomain } = useRedirectToWorkspaceDomain();
   const { isDefaultDomain } = useIsCurrentLocationOnDefaultDomain();
+  const { isBareFrontDomain } = useIsCurrentLocationOnBareFrontDomain();
+  const { redirectCurrentLocationToDefaultDomain } =
+    useRedirectToDefaultDomain();
 
   const { currentLocationHostname } = useReadWorkspaceUrlFromCurrentLocation();
 
-  const isMultiWorkspaceEnabled = useRecoilValue(isMultiWorkspaceEnabledState);
+  const isMultiWorkspaceEnabled = useAtomStateValue(
+    isMultiWorkspaceEnabledState,
+  );
 
   const { initializeQueryParamState } = useInitializeQueryParamState();
+
+  const isLogged = useIsLogged();
 
   const isWorkspaceHostnameMatchCurrentLocationHostname = useCallback(
     (workspaceUrls: WorkspaceUrls) => {
@@ -38,6 +53,12 @@ export const WorkspaceProviderEffect = () => {
   );
 
   useEffect(() => {
+    if (isBareFrontDomain) {
+      redirectCurrentLocationToDefaultDomain();
+    }
+  }, [isBareFrontDomain, redirectCurrentLocationToDefaultDomain]);
+
+  useEffect(() => {
     if (
       isMultiWorkspaceEnabled &&
       isDefined(getPublicWorkspaceData) &&
@@ -45,9 +66,11 @@ export const WorkspaceProviderEffect = () => {
         getPublicWorkspaceData.workspaceUrls,
       )
     ) {
-      redirectToWorkspaceDomain(
-        getWorkspaceUrl(getPublicWorkspaceData.workspaceUrls),
-      );
+      redirectToWorkspaceDomain({
+        baseUrl: getWorkspaceUrl(getPublicWorkspaceData.workspaceUrls),
+        pathname: window.location.pathname,
+        searchParams: getCurrentSearchParams(),
+      });
     }
   }, [
     isMultiWorkspaceEnabled,
@@ -58,17 +81,31 @@ export const WorkspaceProviderEffect = () => {
   ]);
 
   useEffect(() => {
+    const shouldLetUserChooseWorkspace =
+      isLogged &&
+      isDefined(lastAuthenticatedWorkspaceDomain) &&
+      'hasMultipleWorkspaces' in lastAuthenticatedWorkspaceDomain &&
+      lastAuthenticatedWorkspaceDomain.hasMultipleWorkspaces &&
+      isMatchingPathname(window.location.pathname, AppPath.SignInUp);
+
     if (
       isMultiWorkspaceEnabled &&
       isDefaultDomain &&
+      !shouldLetUserChooseWorkspace &&
+      !isChooseWorkspaceActionRequested() &&
       isDefined(lastAuthenticatedWorkspaceDomain) &&
       'workspaceUrl' in lastAuthenticatedWorkspaceDomain &&
       isDefined(lastAuthenticatedWorkspaceDomain?.workspaceUrl)
     ) {
       initializeQueryParamState();
-      redirectToWorkspaceDomain(lastAuthenticatedWorkspaceDomain.workspaceUrl);
+      redirectToWorkspaceDomain({
+        baseUrl: lastAuthenticatedWorkspaceDomain.workspaceUrl,
+        pathname: window.location.pathname,
+        searchParams: getCurrentSearchParams(),
+      });
     }
   }, [
+    isLogged,
     isMultiWorkspaceEnabled,
     isDefaultDomain,
     lastAuthenticatedWorkspaceDomain,

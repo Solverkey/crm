@@ -1,15 +1,27 @@
 import {
-  WorkflowRunOutputStepsOutput,
-  WorkflowStep,
-  WorkflowTrigger,
+  type WorkflowStep,
+  type WorkflowTrigger,
 } from '@/workflow/types/Workflow';
+import { generateWorkflowRunDiagram } from '@/workflow/workflow-diagram/utils/generateWorkflowRunDiagram';
 import { FieldMetadataType } from 'twenty-shared/types';
-import { getUuidV4Mock } from '~/testing/utils/getUuidV4Mock';
-import { generateWorkflowRunDiagram } from '../generateWorkflowRunDiagram';
+import { StepStatus, type WorkflowRunStepInfos } from 'twenty-shared/workflow';
+import { v4 as uuidv4 } from 'uuid';
 
 jest.mock('uuid', () => ({
-  v4: getUuidV4Mock(),
+  ...jest.requireActual('uuid'),
+  v4: jest.fn(),
 }));
+
+beforeEach(() => {
+  let counter = 0;
+  (uuidv4 as jest.Mock).mockImplementation(
+    () => `8f3b2121-f194-4ba4-9fbf-${counter++}`,
+  );
+});
+
+afterAll(() => {
+  jest.resetAllMocks();
+});
 
 describe('generateWorkflowRunDiagram', () => {
   it('marks node as failed when the last attempt failed', () => {
@@ -20,6 +32,7 @@ describe('generateWorkflowRunDiagram', () => {
         eventName: 'company.created',
         outputSchema: {},
       },
+      nextStepIds: ['step1'],
     };
 
     const steps: WorkflowStep[] = [
@@ -30,13 +43,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -49,13 +61,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -68,13 +79,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -82,55 +92,96 @@ describe('generateWorkflowRunDiagram', () => {
       },
     ];
 
-    const stepsOutput: WorkflowRunOutputStepsOutput = {
+    const stepInfos: WorkflowRunStepInfos = {
+      trigger: {
+        result: {},
+        status: StepStatus.SUCCESS,
+      },
       step1: {
-        result: undefined,
         error: '',
+        status: StepStatus.FAILED,
+      },
+      step2: {
+        status: StepStatus.NOT_STARTED,
+      },
+      step3: {
+        status: StepStatus.NOT_STARTED,
       },
     };
 
-    const result = generateWorkflowRunDiagram({ trigger, steps, stepsOutput });
+    const result = generateWorkflowRunDiagram({
+      trigger,
+      steps,
+      stepInfos,
+    });
 
     expect(result).toMatchInlineSnapshot(`
 {
   "diagram": {
     "edges": [
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgeType": "default",
+        },
         "deletable": false,
         "id": "8f3b2121-f194-4ba4-9fbf-0",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "trigger",
+        "sourceHandle": "default",
         "target": "step1",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "FAILED",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
         "id": "8f3b2121-f194-4ba4-9fbf-1",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step1",
+        "sourceHandle": "default",
         "target": "step2",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "NOT_STARTED",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
         "id": "8f3b2121-f194-4ba4-9fbf-2",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step2",
+        "sourceHandle": "default",
         "target": "step3",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
     ],
     "nodes": [
       {
         "data": {
+          "hasNextStepIds": true,
           "icon": "IconPlaylistAdd",
           "name": "Company created",
           "nodeType": "trigger",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "trigger",
           "triggerType": "DATABASE_EVENT",
         },
         "id": "trigger",
@@ -142,40 +193,46 @@ describe('generateWorkflowRunDiagram', () => {
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 1",
           "nodeType": "action",
-          "runStatus": "failure",
+          "runStatus": "FAILED",
+          "stepId": "step1",
         },
         "id": "step1",
         "position": {
           "x": 0,
-          "y": 150,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 2",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step2",
         },
         "id": "step2",
         "position": {
           "x": 0,
-          "y": 300,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": false,
           "name": "Step 3",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step3",
         },
         "id": "step3",
         "position": {
           "x": 0,
-          "y": 450,
+          "y": 0,
         },
       },
     ],
@@ -193,6 +250,7 @@ describe('generateWorkflowRunDiagram', () => {
         eventName: 'company.created',
         outputSchema: {},
       },
+      nextStepIds: ['step1'],
     };
 
     const steps: WorkflowStep[] = [
@@ -203,13 +261,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -222,13 +279,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -241,13 +297,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -255,65 +310,98 @@ describe('generateWorkflowRunDiagram', () => {
       },
     ];
 
-    const stepsOutput: WorkflowRunOutputStepsOutput = {
+    const stepInfos: WorkflowRunStepInfos = {
+      trigger: {
+        result: {},
+        status: StepStatus.SUCCESS,
+      },
       step1: {
         result: {},
-        error: undefined,
+        status: StepStatus.SUCCESS,
       },
       step2: {
         result: {},
-        error: undefined,
+        status: StepStatus.SUCCESS,
       },
       step3: {
         result: {},
-        error: undefined,
+        status: StepStatus.SUCCESS,
       },
     };
 
-    const result = generateWorkflowRunDiagram({ trigger, steps, stepsOutput });
+    const result = generateWorkflowRunDiagram({
+      trigger,
+      steps,
+      stepInfos,
+    });
 
     expect(result).toMatchInlineSnapshot(`
 {
   "diagram": {
     "edges": [
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-3",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-0",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "trigger",
+        "sourceHandle": "default",
         "target": "step1",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-4",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-1",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step1",
+        "sourceHandle": "default",
         "target": "step2",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-5",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-2",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step2",
+        "sourceHandle": "default",
         "target": "step3",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
     ],
     "nodes": [
       {
         "data": {
+          "hasNextStepIds": true,
           "icon": "IconPlaylistAdd",
           "name": "Company created",
           "nodeType": "trigger",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "trigger",
           "triggerType": "DATABASE_EVENT",
         },
         "id": "trigger",
@@ -325,40 +413,46 @@ describe('generateWorkflowRunDiagram', () => {
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 1",
           "nodeType": "action",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "step1",
         },
         "id": "step1",
         "position": {
           "x": 0,
-          "y": 150,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 2",
           "nodeType": "action",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "step2",
         },
         "id": "step2",
         "position": {
           "x": 0,
-          "y": 300,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": false,
           "name": "Step 3",
           "nodeType": "action",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "step3",
         },
         "id": "step3",
         "position": {
           "x": 0,
-          "y": 450,
+          "y": 0,
         },
       },
     ],
@@ -376,6 +470,7 @@ describe('generateWorkflowRunDiagram', () => {
         eventName: 'company.created',
         outputSchema: {},
       },
+      nextStepIds: ['step1'],
     };
 
     const steps: WorkflowStep[] = [
@@ -386,13 +481,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -405,13 +499,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -424,13 +517,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -438,50 +530,98 @@ describe('generateWorkflowRunDiagram', () => {
       },
     ];
 
-    const stepsOutput = undefined;
+    const stepInfos: WorkflowRunStepInfos = {
+      trigger: {
+        result: {},
+        status: StepStatus.SUCCESS,
+      },
+      step1: {
+        error: '',
+        status: StepStatus.RUNNING,
+      },
+      step2: {
+        error: '',
+        status: StepStatus.NOT_STARTED,
+      },
+      step3: {
+        error: '',
+        status: StepStatus.NOT_STARTED,
+      },
+    };
 
-    const result = generateWorkflowRunDiagram({ trigger, steps, stepsOutput });
+    const result = generateWorkflowRunDiagram({
+      trigger,
+      steps,
+      stepInfos,
+    });
 
     expect(result).toMatchInlineSnapshot(`
 {
   "diagram": {
     "edges": [
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-6",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-0",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "trigger",
+        "sourceHandle": "default",
         "target": "step1",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "RUNNING",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-7",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-1",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step1",
+        "sourceHandle": "default",
         "target": "step2",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "NOT_STARTED",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-8",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-2",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step2",
+        "sourceHandle": "default",
         "target": "step3",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
     ],
     "nodes": [
       {
         "data": {
+          "hasNextStepIds": true,
           "icon": "IconPlaylistAdd",
           "name": "Company created",
           "nodeType": "trigger",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "trigger",
           "triggerType": "DATABASE_EVENT",
         },
         "id": "trigger",
@@ -493,40 +633,46 @@ describe('generateWorkflowRunDiagram', () => {
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 1",
           "nodeType": "action",
-          "runStatus": "running",
+          "runStatus": "RUNNING",
+          "stepId": "step1",
         },
         "id": "step1",
         "position": {
           "x": 0,
-          "y": 150,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 2",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step2",
         },
         "id": "step2",
         "position": {
           "x": 0,
-          "y": 300,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": false,
           "name": "Step 3",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step3",
         },
         "id": "step3",
         "position": {
           "x": 0,
-          "y": 450,
+          "y": 0,
         },
       },
     ],
@@ -544,6 +690,7 @@ describe('generateWorkflowRunDiagram', () => {
         eventName: 'company.created',
         outputSchema: {},
       },
+      nextStepIds: ['step1'],
     };
 
     const steps: WorkflowStep[] = [
@@ -554,13 +701,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -573,13 +719,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -592,13 +737,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -611,13 +755,12 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: {
-            serverlessFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
-            serverlessFunctionVersion: '1',
-            serverlessFunctionInput: {},
+            logicFunctionId: 'a5434be2-c10b-465c-acec-46492782a997',
+            logicFunctionInput: {},
           },
           outputSchema: {},
         },
@@ -625,65 +768,116 @@ describe('generateWorkflowRunDiagram', () => {
       },
     ];
 
-    const stepsOutput: WorkflowRunOutputStepsOutput = {
+    const stepInfos: WorkflowRunStepInfos = {
+      trigger: {
+        result: {},
+        status: StepStatus.SUCCESS,
+      },
       step1: {
         result: {},
-        error: undefined,
+        status: StepStatus.SUCCESS,
+      },
+      step2: {
+        result: {},
+        status: StepStatus.RUNNING,
+      },
+      step3: {
+        result: {},
+        status: StepStatus.NOT_STARTED,
       },
     };
 
-    const result = generateWorkflowRunDiagram({ trigger, steps, stepsOutput });
+    const result = generateWorkflowRunDiagram({
+      trigger,
+      steps,
+      stepInfos,
+    });
 
     expect(result).toMatchInlineSnapshot(`
 {
   "diagram": {
     "edges": [
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-9",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-0",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "trigger",
+        "sourceHandle": "default",
         "target": "step1",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-10",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-1",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step1",
+        "sourceHandle": "default",
         "target": "step2",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "RUNNING",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-11",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-2",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step2",
+        "sourceHandle": "default",
         "target": "step3",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
       {
+        "data": {
+          "edgeExecutionStatus": "NOT_STARTED",
+          "edgePathStrategy": undefined,
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-12",
-        "markerEnd": "workflow-edge-arrow-rounded",
-        "markerStart": "workflow-edge-gray-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-3",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "step3",
+        "sourceHandle": "default",
         "target": "step4",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
     ],
     "nodes": [
       {
         "data": {
+          "hasNextStepIds": true,
           "icon": "IconPlaylistAdd",
           "name": "Company created",
           "nodeType": "trigger",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "trigger",
           "triggerType": "DATABASE_EVENT",
         },
         "id": "trigger",
@@ -695,53 +889,61 @@ describe('generateWorkflowRunDiagram', () => {
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 1",
           "nodeType": "action",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "step1",
         },
         "id": "step1",
         "position": {
           "x": 0,
-          "y": 150,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 2",
           "nodeType": "action",
-          "runStatus": "running",
+          "runStatus": "RUNNING",
+          "stepId": "step2",
         },
         "id": "step2",
         "position": {
           "x": 0,
-          "y": 300,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": true,
           "name": "Step 3",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step3",
         },
         "id": "step3",
         "position": {
           "x": 0,
-          "y": 450,
+          "y": 0,
         },
       },
       {
         "data": {
           "actionType": "CODE",
+          "hasNextStepIds": false,
           "name": "Step 4",
           "nodeType": "action",
-          "runStatus": "not-executed",
+          "runStatus": "NOT_STARTED",
+          "stepId": "step4",
         },
         "id": "step4",
         "position": {
           "x": 0,
-          "y": 600,
+          "y": 0,
         },
       },
     ],
@@ -759,6 +961,7 @@ describe('generateWorkflowRunDiagram', () => {
         eventName: 'company.created',
         outputSchema: {},
       },
+      nextStepIds: ['step1'],
     };
     const steps: WorkflowStep[] = [
       {
@@ -768,7 +971,7 @@ describe('generateWorkflowRunDiagram', () => {
         valid: true,
         settings: {
           errorHandlingOptions: {
-            retryOnFailure: { value: true },
+            retryOnFailure: { value: 3 },
             continueOnFailure: { value: false },
           },
           input: [
@@ -786,38 +989,63 @@ describe('generateWorkflowRunDiagram', () => {
         nextStepIds: undefined,
       },
     ];
-    const stepsOutput = {
+
+    const stepInfos: WorkflowRunStepInfos = {
+      trigger: {
+        result: {},
+        status: StepStatus.SUCCESS,
+      },
       step1: {
-        result: undefined,
-        error: undefined,
-        pendingEvent: true,
+        result: {},
+        status: StepStatus.PENDING,
+      },
+      step2: {
+        result: {},
+        status: StepStatus.NOT_STARTED,
+      },
+      step3: {
+        result: {},
+        status: StepStatus.NOT_STARTED,
       },
     };
 
-    const result = generateWorkflowRunDiagram({ trigger, steps, stepsOutput });
+    const result = generateWorkflowRunDiagram({
+      trigger,
+      steps,
+      stepInfos,
+    });
 
     expect(result).toMatchInlineSnapshot(`
 {
   "diagram": {
     "edges": [
       {
+        "data": {
+          "edgeExecutionStatus": "SUCCESS",
+          "edgeType": "default",
+        },
         "deletable": false,
-        "id": "8f3b2121-f194-4ba4-9fbf-13",
-        "markerEnd": "workflow-edge-green-arrow-rounded",
-        "markerStart": "workflow-edge-green-circle",
+        "id": "8f3b2121-f194-4ba4-9fbf-0",
+        "markerEnd": "edge-branch-arrow-default",
+        "markerStart": undefined,
         "selectable": false,
         "source": "trigger",
+        "sourceHandle": "default",
         "target": "step1",
-        "type": "success",
+        "targetHandle": "default",
+        "type": "readonly",
+        "zIndex": -2,
       },
     ],
     "nodes": [
       {
         "data": {
+          "hasNextStepIds": true,
           "icon": "IconPlaylistAdd",
           "name": "Company created",
           "nodeType": "trigger",
-          "runStatus": "success",
+          "runStatus": "SUCCESS",
+          "stepId": "trigger",
           "triggerType": "DATABASE_EVENT",
         },
         "id": "trigger",
@@ -829,14 +1057,16 @@ describe('generateWorkflowRunDiagram', () => {
       {
         "data": {
           "actionType": "FORM",
+          "hasNextStepIds": false,
           "name": "Step 1",
           "nodeType": "action",
-          "runStatus": "running",
+          "runStatus": "PENDING",
+          "stepId": "step1",
         },
         "id": "step1",
         "position": {
           "x": 0,
-          "y": 150,
+          "y": 0,
         },
       },
     ],
@@ -844,9 +1074,11 @@ describe('generateWorkflowRunDiagram', () => {
   "stepToOpenByDefault": {
     "data": {
       "actionType": "FORM",
+      "hasNextStepIds": false,
       "name": "Step 1",
       "nodeType": "action",
-      "runStatus": "running",
+      "runStatus": "PENDING",
+      "stepId": "step1",
     },
     "id": "step1",
   },

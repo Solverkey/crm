@@ -1,70 +1,84 @@
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { CardContent } from 'twenty-ui/layout';
-import { IconComponent } from 'twenty-ui/display';
-import { Radio } from 'twenty-ui/input';
+import { styled } from '@linaria/react';
+import { isNonEmptyString } from '@sniptt/guards';
+import { useId } from 'react';
+import { Card } from 'twenty-ui/primitives/surfaces';
+import { type IconComponent } from 'twenty-ui/icon';
+import { Radio } from 'twenty-ui/primitives/input';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
 
-const StyledRadioCardContent = styled(CardContent)`
-  display: flex;
-  align-items: center;
-  padding: ${({ theme }) => theme.spacing(2)};
-  border: 1px solid ${({ theme }) => theme.border.color.medium};
-  border-radius: ${({ theme }) => theme.border.radius.sm};
-  flex-grow: 1;
-  gap: ${({ theme }) => theme.spacing(2)};
-  cursor: pointer;
+const StyledRadioCardContentContainer = styled.label`
+  > div {
+    align-items: center;
+    border: 1px solid ${themeCssVariables.border.color.medium};
+    border-radius: ${themeCssVariables.border.radius.sm};
+    cursor: pointer;
+    display: flex;
+    flex-grow: 1;
+    gap: ${themeCssVariables.spacing[2]};
+    padding: ${themeCssVariables.spacing[2]};
 
-  &:hover {
-    background: ${({ theme }) => theme.background.transparent.lighter};
+    &:hover {
+      background: ${themeCssVariables.background.transparent.lighter};
+    }
   }
 `;
 
-const StyledRadio = styled(Radio)`
+const StyledRadioContainer = styled.span`
+  align-items: center;
+  display: flex;
   margin-left: auto;
-  padding: ${({ theme }) => theme.spacing(1)};
+  padding: ${themeCssVariables.spacing[1]};
 `;
 
 const StyledTitle = styled.div`
-  color: ${({ theme }) => theme.font.color.secondary};
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+  color: ${themeCssVariables.font.color.secondary};
+  font-weight: ${themeCssVariables.font.weight.medium};
 `;
 
 const StyledDescription = styled.div`
-  color: ${({ theme }) => theme.font.color.tertiary};
-  font-size: ${({ theme }) => theme.font.size.sm};
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.sm};
+  line-height: ${themeCssVariables.text.lineHeight.lg};
 `;
 
 type SettingsRadioCardProps = {
   value: string;
-  handleSelect: (value: string) => void;
-  isSelected: boolean;
   title: string;
   description?: string;
   Icon?: IconComponent;
-  role?: string;
-  ariaChecked?: boolean;
 };
 
 export const SettingsRadioCard = ({
   value,
-  handleSelect,
   title,
   description,
-  isSelected,
   Icon,
 }: SettingsRadioCardProps) => {
+  const titleId = useId();
+  const descriptionId = useId();
   const theme = useTheme();
-
-  const onClick = () => handleSelect(value);
+  const hasDescription = isNonEmptyString(description);
 
   return (
-    <StyledRadioCardContent tabIndex={0} onClick={onClick}>
-      {Icon && <Icon size={theme.icon.size.xl} color={theme.color.gray50} />}
-      <span>
-        {title && <StyledTitle>{title}</StyledTitle>}
-        {description && <StyledDescription>{description}</StyledDescription>}
-      </span>
-      <StyledRadio value={value} checked={isSelected} />
-    </StyledRadioCardContent>
+    <StyledRadioCardContentContainer>
+      <Card.Content>
+        {Icon && <Icon size={theme.icon.size.xl} color={theme.color.gray10} />}
+        <span>
+          {title && <StyledTitle id={titleId}>{title}</StyledTitle>}
+          {hasDescription && (
+            <StyledDescription id={descriptionId}>
+              {description}
+            </StyledDescription>
+          )}
+        </span>
+        <StyledRadioContainer>
+          <Radio
+            value={value}
+            aria-labelledby={titleId}
+            aria-describedby={hasDescription ? descriptionId : undefined}
+          />
+        </StyledRadioContainer>
+      </Card.Content>
+    </StyledRadioCardContentContainer>
   );
 };

@@ -1,20 +1,22 @@
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { isHiddenSystemField } from '@/object-metadata/utils/isHiddenSystemField';
 import { isObjectMetadataAvailableForRelation } from '@/object-metadata/utils/isObjectMetadataAvailableForRelation';
+import { isUsableJunctionConfig } from '@/object-record/record-field/ui/utils/junction/isUsableJunctionConfig';
+import { resolveJunctionConfig } from '@/object-record/record-field/ui/utils/junction/resolveJunctionConfig';
+import { isDefined } from 'twenty-shared/utils';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
+
+type IsFieldCellSupportedOptions = {
+  includeSystemObjectRelations?: boolean;
+};
 
 export const isFieldCellSupported = (
   fieldMetadataItem: FieldMetadataItem,
-  objectMetadataItems: ObjectMetadataItem[],
+  objectMetadataItems: EnrichedObjectMetadataItem[],
+  options: IsFieldCellSupportedOptions = {},
 ) => {
-  if (
-    [
-      FieldMetadataType.UUID,
-      FieldMetadataType.POSITION,
-      FieldMetadataType.RICH_TEXT,
-    ].includes(fieldMetadataItem.type)
-  ) {
+  if (fieldMetadataItem.type === FieldMetadataType.POSITION) {
     return false;
   }
 
@@ -26,33 +28,34 @@ export const isFieldCellSupported = (
       (item) => item.id === relationObjectMetadataItemId,
     );
 
-    // Hack to display targets on Notes and Tasks
-    if (
-      fieldMetadataItem.relation?.targetObjectMetadata?.nameSingular ===
-        CoreObjectNameSingular.NoteTarget &&
-      fieldMetadataItem.relation?.sourceObjectMetadata.nameSingular ===
-        CoreObjectNameSingular.Note
-    ) {
-      return true;
+    // Junction objects are system objects by design, so their relation stays cell-supported.
+    const junctionConfig = resolveJunctionConfig({
+      settings: fieldMetadataItem.settings,
+      relationObjectMetadataId: relationObjectMetadataItemId ?? '',
+      relationTargetFieldMetadataId:
+        fieldMetadataItem.relation?.targetFieldMetadata.id,
+      sourceObjectMetadataId:
+        fieldMetadataItem.relation?.sourceObjectMetadata.id,
+      objectMetadataItems,
+    });
+
+    if (isDefined(junctionConfig)) {
+      return isUsableJunctionConfig(junctionConfig);
+    }
+
+    if (!fieldMetadataItem.relation || !relationObjectMetadataItem) {
+      return false;
     }
 
     if (
-      fieldMetadataItem.relation?.targetObjectMetadata?.nameSingular ===
-        CoreObjectNameSingular.TaskTarget &&
-      fieldMetadataItem.relation?.sourceObjectMetadata.nameSingular ===
-        CoreObjectNameSingular.Task
-    ) {
-      return true;
-    }
-
-    if (
-      !fieldMetadataItem.relation ||
-      !relationObjectMetadataItem ||
+      !options.includeSystemObjectRelations &&
       !isObjectMetadataAvailableForRelation(relationObjectMetadataItem)
     ) {
       return false;
     }
   }
 
-  return !fieldMetadataItem.isSystem && !!fieldMetadataItem.isActive;
+  return (
+    !isHiddenSystemField(fieldMetadataItem) && !!fieldMetadataItem.isActive
+  );
 };

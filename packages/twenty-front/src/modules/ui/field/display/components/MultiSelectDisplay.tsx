@@ -1,15 +1,13 @@
-import { FieldMultiSelectValue } from '@/object-record/record-field/types/FieldMetadata';
+import { type FieldMultiSelectValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { isDefined } from 'twenty-shared/utils';
 import { styled } from '@linaria/react';
-import { Tag } from 'twenty-ui/components';
-import { SelectOption } from 'twenty-ui/input';
-import { THEME_COMMON } from 'twenty-ui/theme';
-
-const spacing1 = THEME_COMMON.spacing(1);
+import { Tag } from 'twenty-ui/primitives/data-display';
+import { type SelectOption } from 'twenty-ui/primitives/input';
 
 const StyledContainer = styled.div`
   align-items: center;
   display: flex;
-  gap: ${spacing1};
+  gap: 4px;
   justify-content: flex-start;
 
   max-width: 100%;
@@ -22,26 +20,33 @@ const StyledContainer = styled.div`
 export const MultiSelectDisplay = ({
   values,
   options,
+  className,
 }: {
   values: FieldMultiSelectValue | undefined;
   options: SelectOption[];
+  className?: string;
 }) => {
   const selectedOptions = values
     ? options?.filter((option) => values.includes(option.value))
     : [];
 
-  if (!selectedOptions) return null;
+  if (!isDefined(selectedOptions)) {
+    return null;
+  }
 
   return (
-    <StyledContainer>
+    <StyledContainer className={className}>
       {selectedOptions.map((selectedOption, index) => (
         <Tag
-          preventShrink
+          truncate={false}
           key={index}
           color={selectedOption.color ?? 'transparent'}
-          text={selectedOption.label}
-          Icon={selectedOption.Icon ?? undefined}
-        />
+          startIcon={
+            isDefined(selectedOption.Icon) ? <selectedOption.Icon /> : undefined
+          }
+        >
+          {selectedOption.label}
+        </Tag>
       ))}
     </StyledContainer>
   );

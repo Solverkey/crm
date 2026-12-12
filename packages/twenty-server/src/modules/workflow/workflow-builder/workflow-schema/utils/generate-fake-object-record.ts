@@ -1,21 +1,26 @@
-import { RecordOutputSchema } from 'src/modules/workflow/workflow-builder/workflow-schema/types/output-schema.type';
+import { type ObjectMetadataInfo } from 'src/modules/workflow/common/workspace-services/workflow-metadata-read.workspace-service';
+import { type RecordOutputSchema } from 'src/modules/workflow/workflow-builder/workflow-schema/types/output-schema.type';
 import { generateObjectRecordFields } from 'src/modules/workflow/workflow-builder/workflow-schema/utils/generate-object-record-fields';
-import { ObjectMetadataInfo } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
 
-export const generateFakeObjectRecord = (
-  objectMetadataInfo: ObjectMetadataInfo,
-): RecordOutputSchema => {
+export const generateFakeObjectRecord = ({
+  objectMetadataInfo,
+}: {
+  objectMetadataInfo: ObjectMetadataInfo;
+}): RecordOutputSchema => {
+  const { flatObjectMetadata } = objectMetadataInfo;
+
   return {
     object: {
       isLeaf: true,
-      icon: objectMetadataInfo.objectMetadataItemWithFieldsMaps.icon,
-      label: objectMetadataInfo.objectMetadataItemWithFieldsMaps.labelSingular,
-      value: objectMetadataInfo.objectMetadataItemWithFieldsMaps.description,
-      nameSingular:
-        objectMetadataInfo.objectMetadataItemWithFieldsMaps.nameSingular,
+      icon: flatObjectMetadata.icon ?? undefined,
+      label: flatObjectMetadata.labelSingular,
+      value: flatObjectMetadata.description,
       fieldIdName: 'id',
+      objectMetadataId: flatObjectMetadata.id,
     },
-    fields: generateObjectRecordFields({ objectMetadataInfo }),
+    fields: generateObjectRecordFields({
+      objectMetadataInfo,
+    }),
     _outputSchemaType: 'RECORD',
   };
 };

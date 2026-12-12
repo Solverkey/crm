@@ -1,37 +1,30 @@
-import { Meta, StoryObj } from '@storybook/react';
+import { StyledAuthContent } from '@/auth/components/StyledAuthContent';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 
-import { Modal } from '@/ui/layout/modal/components/Modal';
+import { EmailVerificationSent } from '@/auth/sign-in-up/components/EmailVerificationSent';
 import { ComponentDecorator } from 'twenty-ui/testing';
-import { SnackBarDecorator } from '~/testing/decorators/SnackBarDecorator';
-import { EmailVerificationSent } from '../EmailVerificationSent';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
 
-// Wrap the component in Modal.Content to reflect how it's used in the app
-const RenderWithModal = (
+const RenderWithStyledAuthContent = (
   args: React.ComponentProps<typeof EmailVerificationSent>,
 ) => {
   return (
-    <Modal
-      modalId={'email-verification-sent-modal'}
-      padding="none"
-      modalVariant="primary"
-    >
-      <Modal.Content isVerticalCentered isHorizontalCentered>
-        <EmailVerificationSent email={args.email} isError={args.isError} />
-      </Modal.Content>
-    </Modal>
+    <StyledAuthContent>
+      <EmailVerificationSent email={args.email} isError={args.isError} />
+    </StyledAuthContent>
   );
 };
 
 const meta: Meta<typeof EmailVerificationSent> = {
   title: 'Modules/Auth/EmailVerificationSent',
   component: EmailVerificationSent,
-  decorators: [ComponentDecorator, SnackBarDecorator],
+  decorators: [ComponentDecorator, ToastDecorator],
   parameters: {
     codeSection: {
-      docs: 'This component should always be wrapped with Modal.Content in the app.\n\nCorrect usage:\n```tsx\n<Modal.Content isVerticalCentered isHorizontalCentered>\n  <EmailVerificationSent email={email} />\n</Modal.Content>\n```\n',
+      docs: 'This component should always be wrapped with StyledAuthContent in the app.\n\nCorrect usage:\n```tsx\n<StyledAuthContent>\n  <EmailVerificationSent email={email} />\n</StyledAuthContent>\n```\n',
     },
   },
-  render: RenderWithModal,
+  render: RenderWithStyledAuthContent,
 };
 
 export default meta;

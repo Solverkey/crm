@@ -1,36 +1,36 @@
-import { RATING_VALUES } from '@/object-record/record-field/meta-types/constants/RatingValues';
-import { FieldRatingValue } from '@/object-record/record-field/types/FieldMetadata';
-import { RatingInput } from '@/ui/field/input/components/RatingInput';
-
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
 import { useObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useObjectFilterDropdownFilterValue';
-import styled from '@emotion/styled';
+import { RatingInput } from '@/ui/field/input/components/RatingInput';
+import { styled } from '@linaria/react';
+import { RATING_VALUES } from 'twenty-shared/constants';
+import { type FieldRatingValue } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledRatingInputContainer = styled.div`
-  padding: ${({ theme }) => theme.spacing(2)};
+  padding: ${themeCssVariables.spacing[2]};
 `;
 
 const convertFieldRatingValueToNumber = (
   rating: Exclude<FieldRatingValue, null>,
-): string => {
-  return rating.split('_')[1];
-};
+): string => rating.split('_')[1];
 
-export const convertGreaterThanRatingToArrayOfRatingValues = (
+export const convertGreaterThanOrEqualRatingToArrayOfRatingValues = (
   greaterThanValue: number,
-) => {
-  return RATING_VALUES.filter((_, index) => index + 1 > greaterThanValue);
-};
+) =>
+  RATING_VALUES.filter(
+    (ratingValue) => +ratingValue.split('_')[1] >= greaterThanValue,
+  );
 
-export const convertLessThanRatingToArrayOfRatingValues = (
+export const convertLessThanOrEqualRatingToArrayOfRatingValues = (
   lessThanValue: number,
-) => {
-  return RATING_VALUES.filter((_, index) => index + 1 <= lessThanValue);
-};
+) =>
+  RATING_VALUES.filter(
+    (ratingValue) => +ratingValue.split('_')[1] <= lessThanValue,
+  );
 
-export const convertRatingToRatingValue = (rating: number) => {
-  return `RATING_${rating}` as FieldRatingValue;
-};
+export const convertRatingToRatingValue = (rating: number) =>
+  `RATING_${rating}` as FieldRatingValue;
 
 export const ObjectFilterDropdownRatingInput = () => {
   const { applyObjectFilterDropdownFilterValue } =
@@ -50,9 +50,11 @@ export const ObjectFilterDropdownRatingInput = () => {
     applyObjectFilterDropdownFilterValue(ratingValueConverted);
   };
 
-  const currentFilterValueConvertedToRatingValue = convertRatingToRatingValue(
-    Number(objectFilterDropdownFilterValue),
-  );
+  const currentFilterValueConvertedToRatingValue = isDefined(
+    objectFilterDropdownFilterValue,
+  )
+    ? convertRatingToRatingValue(Number(objectFilterDropdownFilterValue))
+    : null;
 
   return (
     <StyledRatingInputContainer>

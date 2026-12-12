@@ -1,30 +1,34 @@
 import {
-  CurrentWorkspace,
+  type CurrentWorkspace,
   currentWorkspaceState,
 } from '@/auth/states/currentWorkspaceState';
 import { SettingsOptionCardContentSelect } from '@/settings/components/SettingsOptions/SettingsOptionCardContentSelect';
+import { type RoleWithPartialMembers } from '@/settings/roles/types/RoleWithPartialMembers';
 import { Select } from '@/ui/input/components/Select';
-import { t } from '@lingui/core/macro';
-import { useRecoilState } from 'recoil';
+import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { isDefined } from 'twenty-shared/utils';
-import { H2Title, IconUserPin, useIcons } from 'twenty-ui/display';
-import { Card, Section } from 'twenty-ui/layout';
+import { IconUserPin } from 'twenty-ui/icon';
+import { useIcons } from 'twenty-ui/icon/provider';
+import { useMutation } from '@apollo/client/react';
 import {
-  Role,
-  UpdateWorkspaceMutation,
-  useUpdateWorkspaceMutation,
-} from '~/generated/graphql';
+  type UpdateWorkspaceMutation,
+  UpdateWorkspaceDocument,
+} from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsRoleDefaultRoleProps = {
-  roles: Role[];
+  roles: RoleWithPartialMembers[];
+  divider?: boolean;
 };
 
 export const SettingsRoleDefaultRole = ({
   roles,
+  divider,
 }: SettingsRoleDefaultRoleProps) => {
-  const [updateWorkspace] = useUpdateWorkspaceMutation();
+  const { t } = useLingui();
+  const [updateWorkspace] = useMutation(UpdateWorkspaceDocument);
 
-  const [currentWorkspace, setCurrentWorkspace] = useRecoilState(
+  const [currentWorkspace, setCurrentWorkspace] = useAtomState(
     currentWorkspaceState,
   );
 
@@ -57,36 +61,33 @@ export const SettingsRoleDefaultRole = ({
     return null;
   }
 
-  const options = roles.map((role) => ({
-    label: role.label,
-    value: role.id,
-    Icon: getIcon(role.icon),
-  }));
+  const options = roles
+    .filter((role) => role.canBeAssignedToUsers)
+    .map((role) => ({
+      label: role.label,
+      value: role.id,
+      Icon: getIcon(role.icon) ?? IconUserPin,
+    }));
+
+  if (options.length === 0) {
+    return null;
+  }
 
   return (
-    <Section>
-      <H2Title
-        title={t`Options`}
-        description={t`Adjust the role-related settings`}
+    <SettingsOptionCardContentSelect
+      Icon={IconUserPin}
+      title={t`Default Role`}
+      description={t`For members who join without a role or lose theirs`}
+      divider={divider}
+    >
+      <Select<string>
+        selectSizeVariant="small"
+        withSearchInput
+        dropdownId="default-role-select"
+        options={options}
+        value={defaultRole?.id ?? ''}
+        onChange={(value) => updateDefaultRole(value, currentWorkspace)}
       />
-      <Card rounded>
-        <SettingsOptionCardContentSelect
-          Icon={IconUserPin}
-          title="Default Role"
-          description={t`Set a default role for this workspace`}
-        >
-          <Select
-            selectSizeVariant="small"
-            withSearchInput
-            dropdownId="default-role-select"
-            options={options}
-            value={defaultRole?.id ?? ''}
-            onChange={(value) =>
-              updateDefaultRole(value as string, currentWorkspace)
-            }
-          />
-        </SettingsOptionCardContentSelect>
-      </Card>
-    </Section>
+    </SettingsOptionCardContentSelect>
   );
 };

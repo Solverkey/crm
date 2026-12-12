@@ -1,174 +1,40 @@
-import { MockedResponse } from '@apollo/client/testing';
+import { type MockedResponse } from '@apollo/client/testing';
 import { act, renderHook } from '@testing-library/react';
-import gql from 'graphql-tag';
 
 import { useCompleteTask } from '@/activities/tasks/hooks/useCompleteTask';
-import { Task } from '@/activities/types/Task';
+import { type Task } from '@/activities/types/Task';
+import { generateUpdateOneRecordMutation } from '@/object-metadata/utils/generateUpdateOneRecordMutation';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
 
 const task: Task = {
   id: '123',
   status: 'DONE',
   title: 'Test',
   bodyV2: {
-    blocknote: 'Test',
     markdown: 'Test',
+    tiptap: null,
   },
   dueAt: '2024-03-15T07:33:14.212Z',
   createdAt: '2024-03-15T07:33:14.212Z',
   updatedAt: '2024-03-15T07:33:14.212Z',
   assignee: null,
   assigneeId: null,
-  taskTargets: [],
   __typename: 'Task',
 };
+
+const updateOneTaskMutation = generateUpdateOneRecordMutation({
+  objectMetadataItem: getMockObjectMetadataItemOrThrow('task'),
+  objectMetadataItems: getTestEnrichedObjectMetadataItemsMock(),
+  computeReferences: false,
+  objectPermissionsByObjectMetadataId: {},
+});
 
 const mocks: MockedResponse[] = [
   {
     request: {
-      query: gql`
-        mutation UpdateOneTask($idToUpdate: UUID!, $input: TaskUpdateInput!) {
-          updateTask(id: $idToUpdate, data: $input) {
-            __typename
-            assignee {
-              __typename
-              avatarUrl
-              colorScheme
-              createdAt
-              dateFormat
-              deletedAt
-              id
-              locale
-              name {
-                firstName
-                lastName
-              }
-              position
-              timeFormat
-              timeZone
-              updatedAt
-              userEmail
-              userId
-            }
-            assigneeId
-            attachments {
-              edges {
-                node {
-                  __typename
-                  authorId
-                  companyId
-                  createdAt
-                  deletedAt
-                  fullPath
-                  id
-                  name
-                  noteId
-                  opportunityId
-                  personId
-                  petId
-                  rocketId
-                  surveyResultId
-                  taskId
-                  type
-                  updatedAt
-                }
-              }
-            }
-            body
-            bodyV2 {
-              blocknote
-              markdown
-            }
-            createdAt
-            createdBy {
-              source
-              workspaceMemberId
-              name
-              context
-            }
-            deletedAt
-            dueAt
-            favorites {
-              edges {
-                node {
-                  __typename
-                  companyId
-                  createdAt
-                  deletedAt
-                  favoriteFolderId
-                  forWorkspaceMemberId
-                  id
-                  noteId
-                  opportunityId
-                  personId
-                  petId
-                  position
-                  rocketId
-                  surveyResultId
-                  taskId
-                  updatedAt
-                  viewId
-                  workflowId
-                  workflowRunId
-                  workflowVersionId
-                }
-              }
-            }
-            id
-            position
-            status
-            taskTargets {
-              edges {
-                node {
-                  __typename
-                  companyId
-                  createdAt
-                  deletedAt
-                  id
-                  opportunityId
-                  personId
-                  petId
-                  rocketId
-                  surveyResultId
-                  taskId
-                  updatedAt
-                }
-              }
-            }
-            timelineActivities {
-              edges {
-                node {
-                  __typename
-                  companyId
-                  createdAt
-                  deletedAt
-                  happensAt
-                  id
-                  linkedObjectMetadataId
-                  linkedRecordCachedName
-                  linkedRecordId
-                  name
-                  noteId
-                  opportunityId
-                  personId
-                  petId
-                  properties
-                  rocketId
-                  surveyResultId
-                  taskId
-                  updatedAt
-                  workflowId
-                  workflowRunId
-                  workflowVersionId
-                  workspaceMemberId
-                }
-              }
-            }
-            title
-            updatedAt
-          }
-        }
-      `,
+      query: updateOneTaskMutation,
       variables: {
         idToUpdate: task.id,
         input: { status: task.status },
@@ -178,17 +44,30 @@ const mocks: MockedResponse[] = [
       data: {
         updateTask: {
           __typename: 'Task',
-          createdAt: '2024-03-15T07:33:14.212Z',
-          reminderAt: null,
-          authorId: '123',
-          title: 'Test',
-          status: 'DONE',
-          updatedAt: '2024-03-15T07:33:14.212Z',
-          body: 'Test',
-          dueAt: '2024-03-15T07:33:14.212Z',
-          type: 'TASK',
-          id: '123',
+          assignee: null,
           assigneeId: '123',
+          attachments: { edges: [] },
+          bodyV2: {
+            markdown: 'Test',
+            tiptap: null,
+          },
+          createdAt: '2024-03-15T07:33:14.212Z',
+          createdBy: {
+            source: 'MANUAL',
+            workspaceMemberId: '123',
+            name: 'Test User',
+            context: 'test',
+          },
+          deletedAt: null,
+          dueAt: '2024-03-15T07:33:14.212Z',
+          favorites: { edges: [] },
+          id: '123',
+          position: 1,
+          status: 'DONE',
+          taskTargets: { edges: [] },
+          timelineActivities: { edges: [] },
+          title: 'Test',
+          updatedAt: '2024-03-15T07:33:14.212Z',
         },
       },
     })),

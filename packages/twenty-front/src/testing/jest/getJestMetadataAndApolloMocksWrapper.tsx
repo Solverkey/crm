@@ -1,59 +1,67 @@
-import { MockedProvider, MockedResponse } from '@apollo/client/testing';
-import { ReactNode } from 'react';
-import { MutableSnapshot, RecoilRoot } from 'recoil';
+import { type MockedResponse } from '@apollo/client/testing';
+import { MockedProvider } from '@apollo/client/testing/react';
+import { Provider as JotaiProvider } from 'jotai';
+import { type ReactNode, useState } from 'react';
 
 import { ContextStoreComponentInstanceContext } from '@/context-store/states/contexts/ContextStoreComponentInstanceContext';
-import { RecordFilterGroupsComponentInstanceContext } from '@/object-record/record-filter-group/states/context/RecordFilterGroupsComponentInstanceContext';
-import { RecordFiltersComponentInstanceContext } from '@/object-record/record-filter/states/context/RecordFiltersComponentInstanceContext';
-import { RecordSortsComponentInstanceContext } from '@/object-record/record-sort/states/context/RecordSortsComponentInstanceContext';
-import { SnackBarProviderScope } from '@/ui/feedback/snack-bar-manager/scopes/SnackBarProviderScope';
+
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { RecordComponentInstanceContextsWrapper } from '@/object-record/components/RecordComponentInstanceContextsWrapper';
+import {
+  jotaiStore,
+  resetJotaiStore,
+} from '@/ui/utilities/state/jotai/jotaiStore';
 import { ViewComponentInstanceContext } from '@/views/states/contexts/ViewComponentInstanceContext';
-import { InMemoryCache } from '@apollo/client';
+import { type InMemoryCache } from '@apollo/client';
+import type { Store } from 'jotai/vanilla/store';
+import { ToastProvider } from 'twenty-ui/components/feedback';
 import { JestContextStoreSetter } from '~/testing/jest/JestContextStoreSetter';
 import { JestObjectMetadataItemSetter } from '~/testing/jest/JestObjectMetadataItemSetter';
 
 export const getJestMetadataAndApolloMocksWrapper = ({
   apolloMocks,
   cache,
-  onInitializeRecoilSnapshot,
+  onInitializeJotaiStore,
+  objectMetadataItems,
 }: {
   cache?: InMemoryCache;
   apolloMocks?:
     | readonly MockedResponse<Record<string, any>, Record<string, any>>[]
     | undefined;
-  onInitializeRecoilSnapshot?: (snapshot: MutableSnapshot) => void;
+  onInitializeJotaiStore?: (store: Store) => void;
+  objectMetadataItems?: EnrichedObjectMetadataItem[];
 }) => {
-  return ({ children }: { children: ReactNode }) => (
-    <RecoilRoot initializeState={onInitializeRecoilSnapshot}>
-      <SnackBarProviderScope snackBarManagerScopeId="snack-bar-manager">
-        <MockedProvider mocks={apolloMocks} addTypename={false} cache={cache}>
-          <RecordFilterGroupsComponentInstanceContext.Provider
-            value={{ instanceId: 'instanceId' }}
-          >
-            <RecordFiltersComponentInstanceContext.Provider
-              value={{ instanceId: 'instanceId' }}
-            >
-              <RecordSortsComponentInstanceContext.Provider
+  resetJotaiStore();
+
+  return ({ children }: { children: ReactNode }) => {
+    const [store] = useState(() => {
+      const currentStore = jotaiStore;
+      onInitializeJotaiStore?.(currentStore);
+      return currentStore;
+    });
+
+    return (
+      <JotaiProvider store={store}>
+        <ToastProvider>
+          <MockedProvider mocks={apolloMocks} cache={cache}>
+            <RecordComponentInstanceContextsWrapper componentInstanceId="instanceId">
+              <ViewComponentInstanceContext.Provider
                 value={{ instanceId: 'instanceId' }}
               >
-                <ViewComponentInstanceContext.Provider
-                  value={{ instanceId: 'instanceId' }}
+                <JestObjectMetadataItemSetter
+                  objectMetadataItems={objectMetadataItems}
                 >
-                  <JestObjectMetadataItemSetter>
-                    <ContextStoreComponentInstanceContext.Provider
-                      value={{ instanceId: 'instanceId' }}
-                    >
-                      <JestContextStoreSetter>
-                        {children}
-                      </JestContextStoreSetter>
-                    </ContextStoreComponentInstanceContext.Provider>
-                  </JestObjectMetadataItemSetter>
-                </ViewComponentInstanceContext.Provider>
-              </RecordSortsComponentInstanceContext.Provider>
-            </RecordFiltersComponentInstanceContext.Provider>
-          </RecordFilterGroupsComponentInstanceContext.Provider>
-        </MockedProvider>
-      </SnackBarProviderScope>
-    </RecoilRoot>
-  );
+                  <ContextStoreComponentInstanceContext.Provider
+                    value={{ instanceId: 'instanceId' }}
+                  >
+                    <JestContextStoreSetter>{children}</JestContextStoreSetter>
+                  </ContextStoreComponentInstanceContext.Provider>
+                </JestObjectMetadataItemSetter>
+              </ViewComponentInstanceContext.Provider>
+            </RecordComponentInstanceContextsWrapper>
+          </MockedProvider>
+        </ToastProvider>
+      </JotaiProvider>
+    );
+  };
 };

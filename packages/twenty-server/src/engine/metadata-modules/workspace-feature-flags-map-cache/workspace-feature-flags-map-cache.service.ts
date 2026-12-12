@@ -1,115 +1,32 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Injectable } from '@nestjs/common';
 
-import { Repository } from 'typeorm';
+import { WorkspaceCacheProvider } from 'src/engine/workspace-cache/interfaces/workspace-cache-provider.service';
+import { type FeatureFlagMap } from 'src/engine/core-modules/feature-flag/interfaces/feature-flag-map.interface';
 
-import { FeatureFlagMap } from 'src/engine/core-modules/feature-flag/interfaces/feature-flag-map.interface';
+import { WorkspaceCache } from 'src/engine/workspace-cache/decorators/workspace-cache.decorator';
+import { type WorkspaceCacheProviderContext } from 'src/engine/workspace-cache/types/workspace-cache-provider-context.type';
+import { type WorkspaceCacheRowsRequirement } from 'src/engine/workspace-cache/types/workspace-cache-rows-requirement.type';
 
-import { FeatureFlag } from 'src/engine/core-modules/feature-flag/feature-flag.entity';
-import { TwentyORMExceptionCode } from 'src/engine/twenty-orm/exceptions/twenty-orm.exception';
-import { getFromCacheWithRecompute } from 'src/engine/utils/get-data-from-cache-with-recompute.util';
-import { WorkspaceCacheStorageService } from 'src/engine/workspace-cache-storage/workspace-cache-storage.service';
-
-const FEATURE_FLAG_MAP = 'Feature flag map';
+const FEATURE_FLAGS_ROWS_REQUIREMENT = {
+  featureFlag: true,
+} as const satisfies WorkspaceCacheRowsRequirement;
 
 @Injectable()
-export class WorkspaceFeatureFlagsMapCacheService {
-  logger = new Logger(WorkspaceFeatureFlagsMapCacheService.name);
+@WorkspaceCache('featureFlagsMap', { packingPonderation: 1 })
+export class WorkspaceFeatureFlagsMapCacheService extends WorkspaceCacheProvider<FeatureFlagMap> {
+  override readonly rowsRequirement = FEATURE_FLAGS_ROWS_REQUIREMENT;
 
-  constructor(
-    private readonly workspaceCacheStorageService: WorkspaceCacheStorageService,
-    @InjectRepository(FeatureFlag, 'core')
-    private readonly featureFlagRepository: Repository<FeatureFlag>,
-  ) {}
+  computeForCache({
+    rows,
+  }: WorkspaceCacheProviderContext<
+    typeof FEATURE_FLAGS_ROWS_REQUIREMENT
+  >): FeatureFlagMap {
+    const { featureFlag: workspaceFeatureFlags } = rows;
 
-  async getWorkspaceFeatureFlagsMap({
-    workspaceId,
-  }: {
-    workspaceId: string;
-  }): Promise<FeatureFlagMap> {
-    const { data: workspaceFeatureFlagsMap } =
-      await this.getWorkspaceFeatureFlagsMapAndVersion({ workspaceId });
+    return workspaceFeatureFlags.reduce((result, currentFeatureFlag) => {
+      result[currentFeatureFlag.key] = currentFeatureFlag.value;
 
-    return workspaceFeatureFlagsMap;
-  }
-
-  async getWorkspaceFeatureFlagsMapAndVersion({
-    workspaceId,
-  }: {
-    workspaceId: string;
-  }) {
-    return getFromCacheWithRecompute<string, FeatureFlagMap>({
-      workspaceId,
-      getCacheData: () =>
-        this.workspaceCacheStorageService.getFeatureFlagsMap(workspaceId),
-      getCacheVersion: () =>
-        this.workspaceCacheStorageService.getFeatureFlagsMapVersionFromCache(
-          workspaceId,
-        ),
-      recomputeCache: (params) => this.recomputeFeatureFlagsMapCache(params),
-      cachedEntityName: FEATURE_FLAG_MAP,
-      exceptionCode: TwentyORMExceptionCode.FEATURE_FLAG_MAP_VERSION_NOT_FOUND,
-      logger: this.logger,
-    });
-  }
-
-  async recomputeFeatureFlagsMapCache({
-    workspaceId,
-    ignoreLock = false,
-  }: {
-    workspaceId: string;
-    ignoreLock?: boolean;
-  }): Promise<void> {
-    const isAlreadyCaching =
-      await this.workspaceCacheStorageService.getFeatureFlagsMapOngoingCachingLock(
-        workspaceId,
-      );
-
-    if (isAlreadyCaching) {
-      if (ignoreLock) {
-        this.logger.warn(
-          `Feature flags map cache is already being cached (workspace ${workspaceId}), respecting lock and returning no data`,
-        );
-
-        return;
-      } else {
-        this.logger.warn(
-          `Feature flags map cache is already being cached (workspace ${workspaceId}), ignoring lock`,
-        );
-      }
-    }
-
-    await this.workspaceCacheStorageService.addFeatureFlagMapOngoingCachingLock(
-      workspaceId,
-    );
-
-    const freshFeatureFlagMap =
-      await this.getFeatureFlagsMapFromDatabase(workspaceId);
-
-    await this.workspaceCacheStorageService.setFeatureFlagsMap(
-      workspaceId,
-      freshFeatureFlagMap,
-    );
-
-    await this.workspaceCacheStorageService.removeFeatureFlagsMapOngoingCachingLock(
-      workspaceId,
-    );
-  }
-
-  private async getFeatureFlagsMapFromDatabase(workspaceId: string) {
-    const workspaceFeatureFlags = await this.featureFlagRepository.find({
-      where: { workspaceId },
-    });
-
-    const workspaceFeatureFlagsMap = workspaceFeatureFlags.reduce(
-      (result, currentFeatureFlag) => {
-        result[currentFeatureFlag.key] = currentFeatureFlag.value;
-
-        return result;
-      },
-      {} as FeatureFlagMap,
-    );
-
-    return workspaceFeatureFlagsMap;
+      return result;
+    }, {} as FeatureFlagMap);
   }
 }

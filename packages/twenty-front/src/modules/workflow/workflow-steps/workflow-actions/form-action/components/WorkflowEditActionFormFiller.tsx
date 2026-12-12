@@ -1,22 +1,22 @@
-import { CmdEnterActionButton } from '@/action-menu/components/CmdEnterActionButton';
-import { useCommandMenuHistory } from '@/command-menu/hooks/useCommandMenuHistory';
-import { FormFieldInput } from '@/object-record/record-field/components/FormFieldInput';
-import { FormSingleRecordPicker } from '@/object-record/record-field/form-types/components/FormSingleRecordPicker';
-import { FieldMetadata } from '@/object-record/record-field/types/FieldMetadata';
-import { RightDrawerFooter } from '@/ui/layout/right-drawer/components/RightDrawerFooter';
-import { useWorkflowStepContextOrThrow } from '@/workflow/states/context/WorkflowStepContext';
-import { WorkflowFormAction } from '@/workflow/types/Workflow';
+import { useSidePanelHistory } from '@/side-panel/hooks/useSidePanelHistory';
+import { workflowRunIteratorSubStepIterationIndexComponentState } from '@/side-panel/pages/workflow/step/view-run/states/workflowRunIteratorSubStepIterationIndexComponentState';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { styled } from '@linaria/react';
+import { SidePanelFooter } from '@/ui/layout/side-panel/components/SidePanelFooter';
+import { useWorkflowRun } from '@/workflow/hooks/useWorkflowRun';
+import { useWorkflowRunIdOrThrow } from '@/workflow/hooks/useWorkflowRunIdOrThrow';
+import { type WorkflowFormAction } from '@/workflow/types/Workflow';
+import { WorkflowRunSSESubscribeEffect } from '@/workflow/workflow-diagram/components/WorkflowRunSSESubscribeEffect';
 import { WorkflowStepBody } from '@/workflow/workflow-steps/components/WorkflowStepBody';
-import { WorkflowStepHeader } from '@/workflow/workflow-steps/components/WorkflowStepHeader';
 import { useUpdateWorkflowRunStep } from '@/workflow/workflow-steps/hooks/useUpdateWorkflowRunStep';
-import { useSubmitFormStep } from '@/workflow/workflow-steps/workflow-actions/form-action/hooks/useSubmitFormStep';
-import { WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
-import { getDefaultFormFieldSettings } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getDefaultFormFieldSettings';
-import { getActionIcon } from '@/workflow/workflow-steps/workflow-actions/utils/getActionIcon';
-import { useTheme } from '@emotion/react';
+import { WorkflowFormFields } from '@/workflow/workflow-steps/workflow-actions/form-action/components/WorkflowFormFields';
+import { WorkflowFormStepSubmitButton } from '@/workflow/workflow-steps/workflow-actions/form-action/components/WorkflowFormStepSubmitButton';
+import { type WorkflowFormActionField } from '@/workflow/workflow-steps/workflow-actions/form-action/types/WorkflowFormActionField';
+import { getFormInstructionsContext } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/getFormInstructionsContext';
+import { resolveFormInstructions } from '@/workflow/workflow-steps/workflow-actions/form-action/utils/resolveFormInstructions';
 import { useEffect, useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/display';
+import { themeCssVariables } from 'twenty-ui/theme';
 import { useDebouncedCallback } from 'use-debounce';
 
 export type WorkflowEditActionFormFillerProps = {
@@ -28,40 +28,46 @@ export type WorkflowEditActionFormFillerProps = {
 
 type FormData = WorkflowFormActionField[];
 
+const StyledInstructions = styled.div`
+  color: ${themeCssVariables.font.color.secondary};
+  white-space: pre-wrap;
+  word-break: break-word;
+`;
+
 export const WorkflowEditActionFormFiller = ({
   action,
   actionOptions,
 }: WorkflowEditActionFormFillerProps) => {
-  const theme = useTheme();
-  const { getIcon } = useIcons();
-  const { submitFormStep } = useSubmitFormStep();
   const [formData, setFormData] = useState<FormData>(action.settings.input);
-  const { workflowRunId } = useWorkflowStepContextOrThrow();
-  const { goBackFromCommandMenu } = useCommandMenuHistory();
+  const workflowRunId = useWorkflowRunIdOrThrow();
+  const workflowRun = useWorkflowRun({ workflowRunId });
+  const workflowRunIteratorSubStepIterationIndex = useAtomComponentStateValue(
+    workflowRunIteratorSubStepIterationIndexComponentState,
+  );
+  const instructionsContext = getFormInstructionsContext({
+    stepId: action.id,
+    workflowRun,
+    iterationIndex: workflowRunIteratorSubStepIterationIndex,
+  });
+  const instructions = isDefined(instructionsContext)
+    ? resolveFormInstructions({
+        instructions: action.settings.instructions,
+        context: instructionsContext,
+      })
+    : undefined;
+  const { goBackFromSidePanel } = useSidePanelHistory();
   const { updateWorkflowRunStep } = useUpdateWorkflowRunStep();
   const [error, setError] = useState<string | undefined>(undefined);
+
   const canSubmit = !actionOptions.readonly && !isDefined(error);
 
-  if (!isDefined(workflowRunId)) {
-    throw new Error('Form filler action must be used in a workflow run');
-  }
-
-  const headerTitle = isDefined(action.name) ? action.name : `Form`;
-  const headerIcon = getActionIcon(action.type);
-
-  const onFieldUpdate = ({
-    fieldId,
-    value,
-  }: {
-    fieldId: string;
-    value: any;
-  }) => {
-    if (actionOptions.readonly === true) {
+  const onFieldUpdate = (fieldName: string, value: unknown) => {
+    if (actionOptions.readonly) {
       return;
     }
 
     const updatedFormData = formData.map((field) =>
-      field.id === fieldId ? { ...field, value } : field,
+      field.name === fieldName ? { ...field, value } : field,
     );
 
     setFormData(updatedFormData);
@@ -70,7 +76,7 @@ export const WorkflowEditActionFormFiller = ({
   };
 
   const saveAction = useDebouncedCallback(async (updatedFormData: FormData) => {
-    if (actionOptions.readonly === true) {
+    if (actionOptions.readonly) {
       return;
     }
 
@@ -83,22 +89,12 @@ export const WorkflowEditActionFormFiller = ({
     });
   }, 1_000);
 
-  const onSubmit = async () => {
-    const response = formData.reduce(
-      (acc, field) => {
-        acc[field.name] = field.value;
-        return acc;
-      },
-      {} as Record<string, any>,
+  const getResponse = async () => {
+    await saveAction.flush();
+
+    return Object.fromEntries(
+      formData.map((field) => [field.name, field.value]),
     );
-
-    await submitFormStep({
-      stepId: action.id,
-      workflowRunId,
-      response,
-    });
-
-    goBackFromCommandMenu();
   };
 
   useEffect(() => {
@@ -109,77 +105,28 @@ export const WorkflowEditActionFormFiller = ({
 
   return (
     <>
-      <WorkflowStepHeader
-        Icon={getIcon(headerIcon)}
-        iconColor={theme.font.color.tertiary}
-        initialTitle={headerTitle}
-        headerType="Action"
-        disabled
-      />
+      <WorkflowRunSSESubscribeEffect workflowRunId={workflowRunId} />
       <WorkflowStepBody>
-        {formData.map((field) => {
-          if (field.type === 'RECORD') {
-            const objectNameSingular = field.settings?.objectName;
-
-            if (!isDefined(objectNameSingular)) {
-              return null;
-            }
-
-            const recordId = field.value?.id;
-
-            return (
-              <FormSingleRecordPicker
-                key={field.id}
-                label={field.label}
-                defaultValue={recordId}
-                onChange={(recordId) => {
-                  onFieldUpdate({
-                    fieldId: field.id,
-                    value: {
-                      id: recordId,
-                    },
-                  });
-                }}
-                objectNameSingular={objectNameSingular}
-                disabled={actionOptions.readonly}
-              />
-            );
-          }
-
-          return (
-            <FormFieldInput
-              key={field.id}
-              field={{
-                label: field.label,
-                type: field.type,
-                metadata: {} as FieldMetadata,
-              }}
-              onChange={(value) => {
-                onFieldUpdate({
-                  fieldId: field.id,
-                  value,
-                });
-              }}
-              defaultValue={field.value}
-              readonly={actionOptions.readonly}
-              placeholder={
-                field.placeholder ??
-                getDefaultFormFieldSettings(field.type).placeholder
-              }
-              onError={(error) => {
-                setError(error);
-              }}
-            />
-          );
-        })}
+        {isDefined(instructions) && (
+          <StyledInstructions>{instructions}</StyledInstructions>
+        )}
+        <WorkflowFormFields
+          fields={formData}
+          readonly={actionOptions.readonly}
+          onChange={onFieldUpdate}
+          onError={setError}
+        />
       </WorkflowStepBody>
       {!actionOptions.readonly && (
-        <RightDrawerFooter
+        <SidePanelFooter
           actions={[
-            <CmdEnterActionButton
-              title="Submit"
-              onClick={onSubmit}
+            <WorkflowFormStepSubmitButton
+              key="submit"
+              workflowRunId={workflowRunId}
+              stepId={action.id}
               disabled={!canSubmit}
+              getResponse={getResponse}
+              onSubmitted={goBackFromSidePanel}
             />,
           ]}
         />

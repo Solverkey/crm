@@ -1,70 +1,51 @@
-import styled from '@emotion/styled';
-import { MouseEvent, useMemo, useRef, useState } from 'react';
-
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
-import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-
-import { SelectControl } from '@/ui/input/components/SelectControl';
+import { SelectOptionDescriptionTooltip } from '@/ui/input/components/SelectOptionDescriptionTooltip';
+import { SelectOptionDescriptionTooltipProvider } from '@/ui/input/components/SelectOptionDescriptionTooltipProvider';
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
+import { type SelectProps } from '@/ui/input/types/SelectProps';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
 import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
 import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
-import { DropdownOffset } from '@/ui/layout/dropdown/types/DropdownOffset';
-import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
-import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
-import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useSelectTriggerFocus } from '@/ui/input/hooks/useSelectTriggerFocus';
+import { hasFullFormFieldBorder } from '@/ui/input/utils/hasFullFormFieldBorder';
+import { styled } from '@linaria/react';
+import { useMemo, useRef, useState } from 'react';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { VisuallyHidden } from 'twenty-ui/primitives/accessibility';
+import { Tag } from 'twenty-ui/primitives/data-display';
+
+import { type SelectValue } from '@/ui/input/components/internal/select/types';
+import { getSelectOptionIdentifier } from '@/ui/input/components/internal/select/utils/getSelectOptionIdentifier';
+import { isFocusMovingWithinSelect } from '@/ui/input/components/internal/select/utils/isFocusMovingWithinSelect';
+import { isSelectOptionMatchingSearch } from '@/ui/input/components/internal/select/utils/isSelectOptionMatchingSearch';
+import { SelectControl } from '@/ui/input/components/SelectControl';
+import { isNonEmptyArray, isNonEmptyString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
-import { IconComponent } from 'twenty-ui/display';
-import { SelectOption } from 'twenty-ui/input';
-import { MenuItem, MenuItemSelect } from 'twenty-ui/navigation';
-import { SelectHotkeyScope } from '../types/SelectHotkeyScope';
-
-export type SelectSizeVariant = 'small' | 'default';
-
-type CallToActionButton = {
-  text: string;
-  onClick: (event: MouseEvent<HTMLDivElement>) => void;
-  Icon?: IconComponent;
-};
-
-export type SelectValue = string | number | boolean | null;
-
-export type SelectProps<Value extends SelectValue> = {
-  className?: string;
-  disabled?: boolean;
-  selectSizeVariant?: SelectSizeVariant;
-  dropdownId: string;
-  dropdownWidth?: number;
-  dropdownWidthAuto?: boolean;
-  emptyOption?: SelectOption<Value>;
-  fullWidth?: boolean;
-  label?: string;
-  onChange?: (value: Value) => void;
-  onBlur?: () => void;
-  options: SelectOption<Value>[];
-  value?: Value;
-  withSearchInput?: boolean;
-  needIconCheck?: boolean;
-  callToActionButton?: CallToActionButton;
-  dropdownOffset?: DropdownOffset;
-  hasRightElement?: boolean;
-};
+import { themeCssVariables } from 'twenty-ui/theme';
+import { normalizeSearchText } from 'twenty-ui/utilities';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledContainer = styled.div<{ fullWidth?: boolean }>`
   width: ${({ fullWidth }) => (fullWidth ? '100%' : 'auto')};
 `;
 
-const StyledLabel = styled.span`
-  color: ${({ theme }) => theme.font.color.light};
-  display: block;
-  font-size: ${({ theme }) => theme.font.size.xs};
-  font-weight: ${({ theme }) => theme.font.weight.semiBold};
-  margin-bottom: ${({ theme }) => theme.spacing(1)};
+const StyledSelectTrigger = styled.div<{ hasOutline: boolean }>`
+  outline: ${({ hasOutline }) => (hasOutline ? 'revert' : 'none')};
 `;
 
-export const Select = <Value extends SelectValue>({
+const StyledLabel = styled.span`
+  color: ${themeCssVariables.font.color.light};
+  display: block;
+  font-size: ${themeCssVariables.font.size.xs};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  margin-bottom: ${themeCssVariables.spacing[1]};
+`;
+
+const StyledDescription = styled.span`
+  color: ${themeCssVariables.font.color.light};
+  font-size: ${themeCssVariables.font.size.sm};
+`;
+
+export const Select = <TValue extends SelectValue>({
   className,
   disabled: disabledFromProps,
   selectSizeVariant,
@@ -74,145 +55,303 @@ export const Select = <Value extends SelectValue>({
   emptyOption,
   fullWidth,
   label,
+  ariaLabel,
+  description,
   onChange,
   onBlur,
   options,
   value,
   withSearchInput,
   needIconCheck,
+  pinnedOption,
   callToActionButton,
-  dropdownOffset,
+  dropdownSideOffset = 0,
   hasRightElement,
-}: SelectProps<Value>) => {
-  const selectContainerRef = useRef<HTMLDivElement>(null);
+  showContextualTextInControl = true,
+  showIconInControl = true,
+  variant = 'default',
+  renderAsTag = false,
+}: SelectProps<TValue>) => {
+  const { t } = useLingui();
+  const accessibleName = [ariaLabel, label].find(isNonEmptyString);
+  const dropdownContentRef = useRef<HTMLDivElement>(null);
 
   const [searchInputValue, setSearchInputValue] = useState('');
+  const { isTriggerFocused, handleTriggerFocus, handleTriggerBlur } =
+    useSelectTriggerFocus();
 
-  const selectedOption =
-    options.find(({ value: key }) => key === value) ||
-    emptyOption ||
-    options[0];
+  const selectedOption = useMemo(() => {
+    if (isDefined(pinnedOption) && pinnedOption.value === value) {
+      return pinnedOption;
+    }
+
+    const fromMatchingOption = options.find(
+      ({ value: optionValue }) => optionValue === value,
+    );
+
+    if (isDefined(fromMatchingOption)) {
+      return fromMatchingOption;
+    }
+
+    if (isDefined(emptyOption)) {
+      return emptyOption;
+    }
+
+    if (isNonEmptyArray(options)) {
+      return options[0];
+    }
+
+    return null;
+  }, [emptyOption, options, pinnedOption, value]);
+
+  const normalizedSearchInputValue = normalizeSearchText(searchInputValue);
+
   const filteredOptions = useMemo(
     () =>
-      searchInputValue
-        ? options.filter(({ label }) =>
-            label.toLowerCase().includes(searchInputValue.toLowerCase()),
-          )
-        : options,
-    [options, searchInputValue],
+      options.filter((option) =>
+        isSelectOptionMatchingSearch({ option, normalizedSearchInputValue }),
+      ),
+    [options, normalizedSearchInputValue],
   );
 
   const isDisabled =
     disabledFromProps ||
     (options.length <= 1 &&
+      !isDefined(pinnedOption) &&
       !isDefined(callToActionButton) &&
       (!isDefined(emptyOption) || selectedOption !== emptyOption));
 
-  const { closeDropdown } = useDropdown(dropdownId);
+  const shouldShowPinnedOption =
+    isDefined(pinnedOption) &&
+    isSelectOptionMatchingSearch({
+      option: pinnedOption,
+      normalizedSearchInputValue,
+    });
 
-  const dropDownMenuWidth =
-    dropdownWidthAuto && selectContainerRef.current?.clientWidth
-      ? selectContainerRef.current?.clientWidth
-      : dropdownWidth;
+  const controlSelectedOption = useMemo(() => {
+    if (!isDefined(selectedOption)) {
+      return selectedOption;
+    }
 
-  const selectableItemIdArray = filteredOptions.map((option) => option.label);
+    return {
+      ...selectedOption,
+      contextualText: showContextualTextInControl
+        ? selectedOption.contextualText
+        : undefined,
+      Icon: showIconInControl ? selectedOption.Icon : undefined,
+    };
+  }, [selectedOption, showContextualTextInControl, showIconInControl]);
 
-  const selectedItemId = useRecoilComponentValueV2(
-    selectedItemIdComponentState,
-    dropdownId,
-  );
+  const isShowingEmptyPrompt =
+    isDefined(emptyOption) &&
+    selectedOption === emptyOption &&
+    !isDefined(emptyOption.Icon);
+
+  if (!isDefined(controlSelectedOption)) {
+    return <></>;
+  }
+
+  const selectableOptions = isDefined(pinnedOption)
+    ? [pinnedOption, ...options]
+    : options;
+  const isControlOptionSelected = controlSelectedOption.value === value;
 
   return (
     <StyledContainer
       className={className}
       fullWidth={fullWidth}
-      tabIndex={0}
-      onBlur={onBlur}
-      ref={selectContainerRef}
+      onBlur={(event) => {
+        if (
+          isFocusMovingWithinSelect({
+            event,
+            dropdownContent: dropdownContentRef.current,
+          })
+        ) {
+          return;
+        }
+
+        onBlur?.();
+      }}
     >
-      {!!label && <StyledLabel>{label}</StyledLabel>}
+      {isNonEmptyString(label) && <StyledLabel>{label}</StyledLabel>}
       {isDisabled ? (
         <SelectControl
-          selectedOption={selectedOption}
+          renderAsTag={renderAsTag}
+          selectedOption={controlSelectedOption}
+          textAccent={isShowingEmptyPrompt ? 'placeholder' : 'default'}
           isDisabled={isDisabled}
           selectSizeVariant={selectSizeVariant}
           hasRightElement={hasRightElement}
+          variant={variant}
         />
       ) : (
-        <Dropdown
+        <DropdownRoot
           dropdownId={dropdownId}
-          dropdownPlacement="bottom-start"
-          dropdownOffset={dropdownOffset}
-          clickableComponent={
+          type="picker"
+          onOpenChange={(open) => {
+            if (open) {
+              setSearchInputValue('');
+            }
+          }}
+        >
+          <Dropdown.Trigger
+            render={
+              <StyledSelectTrigger
+                hasOutline={
+                  !hasFullFormFieldBorder({ hasRightElement, variant })
+                }
+              />
+            }
+            nativeButton={false}
+            onFocus={handleTriggerFocus}
+            onBlur={handleTriggerBlur}
+          >
+            {isNonEmptyString(ariaLabel) && (
+              <VisuallyHidden>{ariaLabel}</VisuallyHidden>
+            )}
             <SelectControl
-              selectedOption={selectedOption}
+              renderAsTag={renderAsTag}
+              selectedOption={controlSelectedOption}
+              textAccent={isShowingEmptyPrompt ? 'placeholder' : 'default'}
               isDisabled={isDisabled}
               selectSizeVariant={selectSizeVariant}
               hasRightElement={hasRightElement}
+              isFocused={isTriggerFocused}
+              variant={variant}
             />
-          }
-          dropdownComponents={
-            <DropdownContent widthInPixels={dropDownMenuWidth}>
-              {!!withSearchInput && (
-                <DropdownMenuSearchInput
-                  autoFocus
-                  value={searchInputValue}
-                  onChange={(event) => setSearchInputValue(event.target.value)}
-                />
-              )}
-              {!!withSearchInput && !!filteredOptions.length && (
-                <DropdownMenuSeparator />
-              )}
-              {!!filteredOptions.length && (
-                <DropdownMenuItemsContainer hasMaxHeight>
-                  <SelectableList
-                    hotkeyScope={SelectHotkeyScope.Select}
-                    selectableListInstanceId={dropdownId}
-                    selectableItemIdArray={selectableItemIdArray}
-                  >
-                    {filteredOptions.map((option) => (
-                      <SelectableListItem
-                        key={`${option.value}-${option.label}`}
-                        itemId={option.label}
-                        onEnter={() => {
-                          onChange?.(option.value);
-                          onBlur?.();
-                          closeDropdown();
-                        }}
-                      >
-                        <MenuItemSelect
-                          LeftIcon={option.Icon}
-                          text={option.label}
-                          selected={selectedOption.value === option.value}
-                          focused={selectedItemId === option.label}
-                          needIconCheck={needIconCheck}
-                          onClick={() => {
-                            onChange?.(option.value);
-                            onBlur?.();
-                            closeDropdown();
-                          }}
+          </Dropdown.Trigger>
+          <DropdownContent
+            ref={dropdownContentRef}
+            width={dropdownWidthAuto ? 'var(--anchor-width)' : dropdownWidth}
+            align="start"
+            sideOffset={dropdownSideOffset}
+            aria-label={accessibleName}
+          >
+            {withSearchInput === true && (
+              <Dropdown.Search
+                value={searchInputValue}
+                onValueChange={setSearchInputValue}
+                placeholder={t`Search`}
+                aria-label={t`Search`}
+              />
+            )}
+            {withSearchInput === true && isNonEmptyArray(filteredOptions) && (
+              <Dropdown.Separator />
+            )}
+            <Dropdown.SelectionGroup
+              aria-label={accessibleName ?? t`Options`}
+              value={
+                isControlOptionSelected
+                  ? getSelectOptionIdentifier(controlSelectedOption.value)
+                  : null
+              }
+              onValueChange={(selectedIdentifier) => {
+                const option = selectableOptions.find(
+                  ({ value: optionValue }) =>
+                    getSelectOptionIdentifier(optionValue) ===
+                    selectedIdentifier,
+                );
+
+                if (!isDefined(option)) {
+                  return;
+                }
+
+                onChange?.(option.value);
+                onBlur?.();
+              }}
+            >
+              {shouldShowPinnedOption && (
+                <Dropdown.Section>
+                  <Dropdown.OptionItem
+                    value={getSelectOptionIdentifier(pinnedOption.value)}
+                    disabled={pinnedOption.disabled}
+                    indicator={needIconCheck ? 'check' : 'none'}
+                    description={pinnedOption.contextualText}
+                    startIcon={
+                      <>
+                        <SelectOptionIcon
+                          Icon={pinnedOption.Icon}
+                          color={pinnedOption.iconThemeColor}
                         />
-                      </SelectableListItem>
-                    ))}
-                  </SelectableList>
-                </DropdownMenuItemsContainer>
+                        {pinnedOption.LeftComponent}
+                      </>
+                    }
+                  >
+                    {pinnedOption.label}
+                  </Dropdown.OptionItem>
+                </Dropdown.Section>
               )}
-              {!!callToActionButton && !!filteredOptions.length && (
-                <DropdownMenuSeparator />
+              {shouldShowPinnedOption && isNonEmptyArray(filteredOptions) && (
+                <Dropdown.Separator />
               )}
-              {!!callToActionButton && (
-                <DropdownMenuItemsContainer hasMaxHeight scrollable={false}>
-                  <MenuItem
-                    onClick={callToActionButton.onClick}
-                    LeftIcon={callToActionButton.Icon}
-                    text={callToActionButton.text}
-                  />
-                </DropdownMenuItemsContainer>
+              {isNonEmptyArray(filteredOptions) && (
+                <SelectOptionDescriptionTooltipProvider>
+                  <Dropdown.Section scrollable>
+                    {filteredOptions.map((option) => {
+                      const tagColor = renderAsTag ? option.color : undefined;
+                      const isColoredTag = isDefined(tagColor);
+
+                      return (
+                        <SelectOptionDescriptionTooltip
+                          key={`${option.value}-${option.label}`}
+                          description={option.description}
+                        >
+                          <Dropdown.OptionItem
+                            value={getSelectOptionIdentifier(option.value)}
+                            disabled={option.disabled}
+                            // React drops mouse events on natively disabled buttons, which blocks the tooltip
+                            focusableWhenDisabled
+                            indicator={
+                              isColoredTag || needIconCheck ? 'check' : 'none'
+                            }
+                            description={
+                              isColoredTag ? undefined : option.contextualText
+                            }
+                            startIcon={
+                              isColoredTag ? undefined : (
+                                <>
+                                  <SelectOptionIcon
+                                    Icon={option.Icon}
+                                    color={option.iconThemeColor}
+                                  />
+                                  {option.LeftComponent}
+                                </>
+                              )
+                            }
+                          >
+                            {isColoredTag ? (
+                              <Tag color={tagColor}>{option.label}</Tag>
+                            ) : (
+                              option.label
+                            )}
+                          </Dropdown.OptionItem>
+                        </SelectOptionDescriptionTooltip>
+                      );
+                    })}
+                  </Dropdown.Section>
+                </SelectOptionDescriptionTooltipProvider>
               )}
-            </DropdownContent>
-          }
-          dropdownHotkeyScope={{ scope: SelectHotkeyScope.Select }}
-        />
+            </Dropdown.SelectionGroup>
+            {isDefined(callToActionButton) &&
+              isNonEmptyArray(filteredOptions) && <Dropdown.Separator />}
+            {isDefined(callToActionButton) && (
+              <Dropdown.Section>
+                <Dropdown.ActionItem
+                  onClick={callToActionButton.onClick}
+                  closeOnClick={false}
+                  startIcon={
+                    <SelectOptionIcon Icon={callToActionButton.Icon} />
+                  }
+                >
+                  {callToActionButton.text}
+                </Dropdown.ActionItem>
+              </Dropdown.Section>
+            )}
+          </DropdownContent>
+        </DropdownRoot>
+      )}
+      {isNonEmptyString(description) && (
+        <StyledDescription>{description}</StyledDescription>
       )}
     </StyledContainer>
   );

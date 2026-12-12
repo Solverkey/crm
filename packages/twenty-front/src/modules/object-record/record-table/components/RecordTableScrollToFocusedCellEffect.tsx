@@ -1,48 +1,73 @@
+import { RECORD_TABLE_ROW_HEIGHT } from '@/object-record/record-table/constants/RecordTableRowHeight';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
 import { isRecordTableCellFocusActiveComponentState } from '@/object-record/record-table/states/isRecordTableCellFocusActiveComponentState';
 import { recordTableFocusPositionComponentState } from '@/object-record/record-table/states/recordTableFocusPositionComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { getRecordTableCellId } from '@/object-record/record-table/utils/getRecordTableCellId';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useStore } from 'jotai';
 import { useEffect } from 'react';
+import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
+import { useAtomComponentSelectorCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorCallbackState';
 import { isDefined } from 'twenty-shared/utils';
 
 export const RecordTableScrollToFocusedCellEffect = () => {
   const { recordTableId } = useRecordTableContextOrThrow();
 
-  const isRecordTableCellFocusActive = useRecoilComponentValueV2(
+  const isRecordTableCellFocusActive = useAtomComponentStateValue(
     isRecordTableCellFocusActiveComponentState,
     recordTableId,
   );
 
-  const focusPosition = useRecoilComponentValueV2(
+  const store = useStore();
+
+  const allRecordIdsCallbackState = useAtomComponentSelectorCallbackState(
+    recordIndexAllRecordIdsComponentSelector,
+    recordTableId,
+  );
+
+  const recordTableFocusPosition = useAtomComponentStateValue(
     recordTableFocusPositionComponentState,
     recordTableId,
   );
 
-  // Handle cell focus
   useEffect(() => {
     if (!isRecordTableCellFocusActive) {
       return;
     }
 
-    if (!focusPosition) {
+    if (!recordTableFocusPosition) {
+      return;
+    }
+
+    const recordId = store.get(allRecordIdsCallbackState)[
+      recordTableFocusPosition.row
+    ];
+
+    if (!isDefined(recordId)) {
       return;
     }
 
     const focusElement = document.getElementById(
-      `record-table-cell-${focusPosition.column}-${focusPosition.row}`,
+      getRecordTableCellId({
+        recordTableId,
+        columnIndex: recordTableFocusPosition.column,
+        recordId,
+      }),
     );
 
     if (!focusElement) {
       return;
     }
 
-    const isSecondColumn = focusPosition.column === 1;
+    const isSecondColumn = recordTableFocusPosition.column === 1;
 
     if (isSecondColumn) {
       const checkBoxColumnCell = document.getElementById(
-        `record-table-cell-0-0`,
+        getRecordTableCellId({ recordTableId, columnIndex: 0, recordId }),
       );
-      const firstColumnCell = document.getElementById(`record-table-cell-1-0`);
+      const firstColumnCell = document.getElementById(
+        getRecordTableCellId({ recordTableId, columnIndex: 1, recordId }),
+      );
 
       if (isDefined(checkBoxColumnCell) && isDefined(firstColumnCell)) {
         const checkBoxColumnWidth = checkBoxColumnCell.offsetWidth;
@@ -51,8 +76,8 @@ export const RecordTableScrollToFocusedCellEffect = () => {
       }
     }
 
-    focusElement.style.scrollMarginTop = '32px';
-    focusElement.style.scrollMarginBottom = '32px';
+    focusElement.style.scrollMarginTop = `${RECORD_TABLE_ROW_HEIGHT}px`;
+    focusElement.style.scrollMarginBottom = `${RECORD_TABLE_ROW_HEIGHT}px`;
 
     focusElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
@@ -62,7 +87,13 @@ export const RecordTableScrollToFocusedCellEffect = () => {
         focusElement.style.scrollMarginBottom = '';
       }
     };
-  }, [focusPosition, isRecordTableCellFocusActive]);
+  }, [
+    recordTableId,
+    recordTableFocusPosition,
+    isRecordTableCellFocusActive,
+    allRecordIdsCallbackState,
+    store,
+  ]);
 
   return null;
 };

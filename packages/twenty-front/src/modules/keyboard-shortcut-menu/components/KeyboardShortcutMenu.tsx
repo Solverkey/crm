@@ -1,33 +1,23 @@
-import { useRecoilValue } from 'recoil';
+import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
 
-import { useCommandMenu } from '@/command-menu/hooks/useCommandMenu';
-import { AppHotkeyScope } from '@/ui/utilities/hotkey/types/AppHotkeyScope';
-
-import { useKeyboardShortcutMenu } from '../hooks/useKeyboardShortcutMenu';
-import { isKeyboardShortcutMenuOpenedState } from '../states/isKeyboardShortcutMenuOpenedState';
+import { useKeyboardShortcutMenu } from '@/keyboard-shortcut-menu/hooks/useKeyboardShortcutMenu';
 
 import { KeyboardShortcutMenuOpenContent } from '@/keyboard-shortcut-menu/components/KeyboardShortcutMenuOpenContent';
 import { useGlobalHotkeys } from '@/ui/utilities/hotkey/hooks/useGlobalHotkeys';
 
 export const KeyboardShortcutMenu = () => {
   const { toggleKeyboardShortcutMenu } = useKeyboardShortcutMenu();
-  const isKeyboardShortcutMenuOpened = useRecoilValue(
-    isKeyboardShortcutMenuOpenedState,
-  );
-  const { closeCommandMenu } = useCommandMenu();
+  const { closeSidePanelMenu } = useSidePanelMenu();
 
-  useGlobalHotkeys(
-    'shift+?,meta+?',
-    () => {
-      closeCommandMenu();
+  useGlobalHotkeys({
+    keys: ['shift+?', 'meta+?'],
+    callback: () => {
+      closeSidePanelMenu();
       toggleKeyboardShortcutMenu();
     },
-    true,
-    AppHotkeyScope.KeyboardShortcutMenu,
-    [toggleKeyboardShortcutMenu],
-  );
+    containsModifier: false,
+    dependencies: [toggleKeyboardShortcutMenu],
+  });
 
-  return (
-    <>{isKeyboardShortcutMenuOpened && <KeyboardShortcutMenuOpenContent />}</>
-  );
+  return <KeyboardShortcutMenuOpenContent />;
 };

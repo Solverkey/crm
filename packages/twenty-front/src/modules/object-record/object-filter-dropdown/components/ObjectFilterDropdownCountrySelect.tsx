@@ -1,20 +1,25 @@
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { ListItem } from 'twenty-ui/primitives/navigation';
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
 import { fieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/fieldMetadataItemUsedInDropdownComponentSelector';
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
 import { getCountryFlagMenuItemAvatar } from '@/object-record/object-filter-dropdown/utils/getCountryFlagMenuItemAvatar';
 import { turnCountryIntoSelectableItem } from '@/object-record/object-filter-dropdown/utils/turnCountryIntoSelectableItem';
-import { SelectableItem } from '@/object-record/select/types/SelectableItem';
+import { type SelectableItem } from '@/object-record/select/types/SelectableItem';
 import { useCountries } from '@/ui/input/components/internal/hooks/useCountries';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { LegacyDropdownContent } from '@/ui/layout/dropdown/components/LegacyDropdownContent';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
-import { ChangeEvent, useState } from 'react';
-import { isDefined } from 'twenty-shared/utils';
-import { MenuItem, MenuItemMultiSelectAvatar } from 'twenty-ui/navigation';
+import { type ChangeEvent, useState } from 'react';
+import { isDefined, parseJson } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { z } from 'zod';
 
 export const EMPTY_FILTER_VALUE = '[]';
 export const MAX_ITEMS_TO_DISPLAY = 5;
@@ -22,14 +27,14 @@ export const MAX_ITEMS_TO_DISPLAY = 5;
 export const ObjectFilterDropdownCountrySelect = () => {
   const [searchText, setSearchText] = useState('');
 
-  const objectFilterDropdownCurrentRecordFilter = useRecoilComponentValueV2(
+  const objectFilterDropdownCurrentRecordFilter = useAtomComponentStateValue(
     objectFilterDropdownCurrentRecordFilterComponentState,
   );
 
   const { applyObjectFilterDropdownFilterValue } =
     useApplyObjectFilterDropdownFilterValue();
 
-  const fieldMetadataItemUsedInFilterDropdown = useRecoilComponentValueV2(
+  const fieldMetadataItemUsedInFilterDropdown = useAtomComponentSelectorValue(
     fieldMetadataItemUsedInDropdownComponentSelector,
   );
 
@@ -42,7 +47,10 @@ export const ObjectFilterDropdownCountrySelect = () => {
   const selectedCountryNames = isNonEmptyString(
     objectFilterDropdownCurrentRecordFilter?.value,
   )
-    ? (JSON.parse(objectFilterDropdownCurrentRecordFilter.value) as string[]) // TODO: replace by a safe parse
+    ? (z
+        .array(z.string())
+        .safeParse(parseJson(objectFilterDropdownCurrentRecordFilter.value))
+        .data ?? [])
     : [];
 
   const filteredSelectableItems = countriesAsSelectableItems.filter(
@@ -67,7 +75,9 @@ export const ObjectFilterDropdownCountrySelect = () => {
 
     if (!isDefined(fieldMetadataItemUsedInFilterDropdown)) {
       throw new Error(
-        'Field metadata item used in filter dropdown should be defined',
+        doNotTranslate(
+          'Field metadata item used in filter dropdown should be defined',
+        ),
       );
     }
 
@@ -96,7 +106,9 @@ export const ObjectFilterDropdownCountrySelect = () => {
   const { t } = useLingui();
 
   return (
-    <DropdownContent>
+    <LegacyDropdownContent
+      widthInPixels={GenericDropdownContentWidth.ExtraLarge}
+    >
       <DropdownMenuSearchInput
         autoFocus
         type="text"
@@ -107,35 +119,43 @@ export const ObjectFilterDropdownCountrySelect = () => {
         }}
       />
       <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer hasMaxHeight>
+      <DropdownMenuItemsContainer isMultiSelect hasMaxHeight>
         {filteredSelectedItems?.map((item) => {
           return (
-            <MenuItemMultiSelectAvatar
+            <ListItemButton
               key={item.id}
+              role="option"
+              aria-selected={true}
               selected={true}
-              onSelectChange={(newCheckedValue) => {
-                handleMultipleItemSelectChange(item, newCheckedValue);
+              indicator="checkbox"
+              onClick={() => {
+                handleMultipleItemSelectChange(item, false);
               }}
-              text={item.name}
-              avatar={getCountryFlagMenuItemAvatar(item.name, countries)}
-            />
+              startIcon={getCountryFlagMenuItemAvatar(item.name, countries)}
+            >
+              {item.name}
+            </ListItemButton>
           );
         })}
         {filteredSelectableItems?.map((item) => {
           return (
-            <MenuItemMultiSelectAvatar
+            <ListItemButton
               key={item.id}
+              role="option"
+              aria-selected={false}
               selected={false}
-              onSelectChange={(newCheckedValue) => {
-                handleMultipleItemSelectChange(item, newCheckedValue);
+              indicator="checkbox"
+              onClick={() => {
+                handleMultipleItemSelectChange(item, true);
               }}
-              text={item.name}
-              avatar={getCountryFlagMenuItemAvatar(item.name, countries)}
-            />
+              startIcon={getCountryFlagMenuItemAvatar(item.name, countries)}
+            >
+              {item.name}
+            </ListItemButton>
           );
         })}
-        {showNoResult && <MenuItem text={t`No results`} />}
+        {showNoResult && <ListItem disabled>{t`No results`}</ListItem>}
       </DropdownMenuItemsContainer>
-    </DropdownContent>
+    </LegacyDropdownContent>
   );
 };

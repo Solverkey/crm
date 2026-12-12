@@ -1,22 +1,20 @@
-import { DROPDOWN_OFFSET_Y } from '@/dropdown/constants/DropdownOffsetY';
-import { useCurrentContentId } from '@/dropdown/hooks/useCurrentContentId';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { useDropdownContextCurrentContentId } from '@/dropdown-context-state-management/hooks/useDropdownContextCurrentContentId';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { ObjectOptionsDropdownContent } from '@/object-record/object-options-dropdown/components/ObjectOptionsDropdownContent';
-import { OBJECT_OPTIONS_DROPDOWN_ID } from '@/object-record/object-options-dropdown/constants/ObjectOptionsDropdownId';
+import { getObjectOptionsDropdownId } from '@/object-record/object-options-dropdown/utils/getObjectOptionsDropdownId';
 import { ObjectOptionsDropdownContext } from '@/object-record/object-options-dropdown/states/contexts/ObjectOptionsDropdownContext';
-import { ObjectOptionsContentId } from '@/object-record/object-options-dropdown/types/ObjectOptionsContentId';
+import { type ObjectOptionsContentId } from '@/object-record/object-options-dropdown/types/ObjectOptionsContentId';
 import { RecordGroupReorderConfirmationModal } from '@/object-record/record-group/components/RecordGroupReorderConfirmationModal';
 import { useRecordGroupReorderConfirmationModal } from '@/object-record/record-group/hooks/useRecordGroupReorderConfirmationModal';
-import { TableOptionsHotkeyScope } from '@/object-record/record-table/types/TableOptionsHotkeyScope';
 import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { StyledHeaderDropdownButton } from '@/ui/layout/dropdown/components/StyledHeaderDropdownButton';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { ViewType } from '@/views/types/ViewType';
+import { DropdownButton } from '@/ui/layout/dropdown/components/DropdownButton';
+import { DROPDOWN_OFFSET_Y } from '@/ui/layout/dropdown/constants/DropdownOffsetY';
+import { type ViewType } from '@/views/types/ViewType';
 import { Trans } from '@lingui/react/macro';
 
 type ObjectOptionsDropdownProps = {
   viewType: ViewType;
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
   recordIndexId: string;
 };
 
@@ -26,9 +24,10 @@ export const ObjectOptionsDropdown = ({
   viewType,
 }: ObjectOptionsDropdownProps) => {
   const { currentContentId, handleContentChange, handleResetContent } =
-    useCurrentContentId<ObjectOptionsContentId>();
+    useDropdownContextCurrentContentId<ObjectOptionsContentId>();
 
-  const { isDropdownOpen } = useDropdown(OBJECT_OPTIONS_DROPDOWN_ID);
+  const dropdownId = getObjectOptionsDropdownId(recordIndexId);
+
   const {
     handleRecordGroupOrderChangeWithModal,
     handleRecordGroupReorderConfirmClick,
@@ -39,13 +38,12 @@ export const ObjectOptionsDropdown = ({
   return (
     <>
       <Dropdown
-        dropdownId={OBJECT_OPTIONS_DROPDOWN_ID}
-        dropdownHotkeyScope={{ scope: TableOptionsHotkeyScope.Dropdown }}
+        dropdownId={dropdownId}
         dropdownOffset={{ y: DROPDOWN_OFFSET_Y }}
         clickableComponent={
-          <StyledHeaderDropdownButton isUnfolded={isDropdownOpen}>
+          <DropdownButton>
             <Trans>Options</Trans>
-          </StyledHeaderDropdownButton>
+          </DropdownButton>
         }
         onClose={handleResetContent}
         dropdownComponents={
@@ -57,7 +55,7 @@ export const ObjectOptionsDropdown = ({
               currentContentId,
               onContentChange: handleContentChange,
               resetContent: handleResetContent,
-              dropdownId: OBJECT_OPTIONS_DROPDOWN_ID,
+              dropdownId,
               handleRecordGroupOrderChangeWithModal,
             }}
           >

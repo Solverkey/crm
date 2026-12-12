@@ -1,42 +1,74 @@
-import {
-  TextInputV2,
-  TextInputV2Size,
-} from '@/ui/input/components/TextInputV2';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { type TextInputSize } from '@/ui/input/types/TextInputSize';
 import { useRef, useState } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 
-import { useRegisterInputEvents } from '@/object-record/record-field/meta-types/input/hooks/useRegisterInputEvents';
-import { usePreviousHotkeyScope } from '@/ui/utilities/hotkey/hooks/usePreviousHotkeyScope';
-import styled from '@emotion/styled';
-import { OverflowingTextWithTooltip } from 'twenty-ui/display';
+import { useRegisterInputEvents } from '@/ui/input/hooks/useRegisterInputEvents';
+import { TitleInputAutoOpenEffect } from '@/ui/input/components/TitleInputAutoOpenEffect';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { styled } from '@linaria/react';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { themeCssVariables } from 'twenty-ui/theme';
 
-type InputProps = {
+type CommonInputProps = {
+  instanceId: string;
   value?: string;
-  onChange: (value: string) => void;
   placeholder?: string;
-  hotkeyScope?: string;
   onEnter?: () => void;
   onEscape?: () => void;
   onClickOutside?: () => void;
   onTab?: () => void;
   onShiftTab?: () => void;
-  sizeVariant?: TextInputV2Size;
+  sizeVariant?: TextInputSize;
 };
 
-export type TitleInputProps = {
-  disabled?: boolean;
-} & InputProps;
+type InputProps = CommonInputProps & {
+  onChange?: (value: string) => void;
+};
+
+type TitleInputReadonlyProps = {
+  disabled: true;
+  onChange?: (value: string) => void;
+};
+
+type TitleInputEditableProps = {
+  disabled?: false;
+  onChange: (value: string) => void;
+};
+
+type TitleInputConditionallyReadonlyProps = {
+  disabled: boolean;
+  onChange: (value: string) => void;
+};
+
+type TitleInputEditionProps =
+  | TitleInputReadonlyProps
+  | TitleInputEditableProps
+  | TitleInputConditionallyReadonlyProps;
+
+export type TitleInputProps = CommonInputProps &
+  TitleInputEditionProps & {
+    shouldFocus?: boolean;
+    onFocus?: () => void;
+    textColor?: string;
+  };
 
 const StyledDiv = styled.div<{
-  sizeVariant: TextInputV2Size;
+  sizeVariant: TextInputSize;
   disabled?: boolean;
+  textColor?: string;
 }>`
+  align-items: center;
   background: inherit;
   border: none;
-  border-radius: ${({ theme }) => theme.border.radius.sm};
-  color: ${({ theme }) => theme.font.color.primary};
+  border-radius: ${themeCssVariables.border.radius.md};
+  box-sizing: border-box;
+  color: ${({ textColor }) =>
+    textColor ?? themeCssVariables.font.color.primary};
   cursor: ${({ disabled }) => (disabled ? 'default' : 'pointer')};
-  overflow: hidden;
+  display: flex;
   height: ${({ sizeVariant }) =>
     sizeVariant === 'xs'
       ? '20px'
@@ -45,21 +77,19 @@ const StyledDiv = styled.div<{
         : sizeVariant === 'md'
           ? '28px'
           : '32px'};
-  padding: ${({ theme }) => theme.spacing(0, 1.25)};
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  :hover {
-    background: ${({ theme, disabled }) =>
-      disabled ? 'inherit' : theme.background.transparent.light};
+  overflow: hidden;
+  padding: ${themeCssVariables.spacing[0]} 5px;
+  &:hover {
+    background: ${({ disabled }) =>
+      disabled ? 'inherit' : themeCssVariables.background.transparent.light};
   }
 `;
 
 const Input = ({
+  instanceId,
   value,
   onChange,
   placeholder,
-  hotkeyScope = 'title-input',
   onEnter,
   onEscape,
   onClickOutside,
@@ -78,14 +108,16 @@ const Input = ({
     }
   };
 
-  const { goBackToPreviousHotkeyScope } = usePreviousHotkeyScope();
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
   const handleLeaveFocus = () => {
     setIsOpened(false);
-    goBackToPreviousHotkeyScope();
+    removeFocusItemFromFocusStackById({ focusId: instanceId });
   };
 
   useRegisterInputEvents<string>({
+    focusId: instanceId,
     inputRef: wrapperRef,
     inputValue: draftValue,
     onEnter: () => {
@@ -109,11 +141,10 @@ const Input = ({
       handleLeaveFocus();
       onShiftTab?.();
     },
-    hotkeyScope: hotkeyScope,
   });
 
   return (
-    <TextInputV2
+    <TextInput
       ref={wrapperRef}
       autoGrow
       sizeVariant={sizeVariant}
@@ -131,31 +162,42 @@ const Input = ({
 };
 
 export const TitleInput = ({
+  instanceId,
   disabled,
   value,
   sizeVariant = 'md',
   onChange,
   placeholder,
-  hotkeyScope = 'title-input',
   onEnter,
   onEscape,
   onClickOutside,
   onTab,
   onShiftTab,
+  shouldFocus,
+  onFocus,
+  textColor,
 }: TitleInputProps) => {
   const [isOpened, setIsOpened] = useState(false);
 
-  const { setHotkeyScopeAndMemorizePreviousScope } = usePreviousHotkeyScope();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
 
   return (
     <>
+      <TitleInputAutoOpenEffect
+        shouldFocus={shouldFocus}
+        isOpened={isOpened}
+        disabled={disabled}
+        instanceId={instanceId}
+        onFocus={onFocus}
+        setIsOpened={setIsOpened}
+      />
       {isOpened ? (
         <Input
+          instanceId={instanceId}
           sizeVariant={sizeVariant}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          hotkeyScope={hotkeyScope}
           onEnter={onEnter}
           onEscape={onEscape}
           onClickOutside={onClickOutside}
@@ -167,11 +209,19 @@ export const TitleInput = ({
         <StyledDiv
           sizeVariant={sizeVariant}
           disabled={disabled}
+          textColor={textColor}
           onClick={() => {
             if (!disabled) {
               setIsOpened(true);
-              setHotkeyScopeAndMemorizePreviousScope({
-                scope: hotkeyScope,
+              pushFocusItemToFocusStack({
+                focusId: instanceId,
+                component: {
+                  type: FocusComponentType.TEXT_INPUT,
+                  instanceId: instanceId,
+                },
+                globalHotkeysConfig: {
+                  enableGlobalHotkeysConflictingWithKeyboard: false,
+                },
               });
             }
           }}

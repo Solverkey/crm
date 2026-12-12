@@ -15,6 +15,7 @@ describe('blocklistsResolver (e2e)', () => {
                 createdAt
                 updatedAt
                 deletedAt
+                scope
                 workspaceMemberId
               }
             }
@@ -25,7 +26,7 @@ describe('blocklistsResolver (e2e)', () => {
 
     return client
       .post('/graphql')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .send(queryData)
       .expect(200)
       .expect((res) => {
@@ -48,6 +49,7 @@ describe('blocklistsResolver (e2e)', () => {
           expect(blocklists).toHaveProperty('createdAt');
           expect(blocklists).toHaveProperty('updatedAt');
           expect(blocklists).toHaveProperty('deletedAt');
+          expect(blocklists).toHaveProperty('scope');
           expect(blocklists).toHaveProperty('workspaceMemberId');
         }
       });

@@ -1,9 +1,10 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { getImageIdentifierFieldMetadataItem } from '@/object-metadata/utils/getImageIdentifierFieldMetadataItem';
 import { getLabelIdentifierFieldMetadataItem } from '@/object-metadata/utils/getLabelIdentifierFieldMetadataItem';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
-import { ObjectRecordIdentifier } from '@/object-record/types/ObjectRecordIdentifier';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecordIdentifier } from '@/object-record/types/ObjectRecordIdentifier';
 
-import { getAvatarType } from './getAvatarType';
+import { getAvatarShape } from './getAvatarShape';
 import { getAvatarUrl } from './getAvatarUrl';
 import { getLabelIdentifierFieldValue } from './getLabelIdentifierFieldValue';
 import { getLinkToShowPage } from './getLinkToShowPage';
@@ -11,15 +12,17 @@ import { getLinkToShowPage } from './getLinkToShowPage';
 export const getObjectRecordIdentifier = ({
   objectMetadataItem,
   record,
+  allowRequestsToTwentyIcons,
 }: {
   objectMetadataItem: Pick<
-    ObjectMetadataItem,
+    EnrichedObjectMetadataItem,
     | 'fields'
     | 'labelIdentifierFieldMetadataId'
     | 'nameSingular'
     | 'imageIdentifierFieldMetadataId'
   >;
   record: ObjectRecord;
+  allowRequestsToTwentyIcons: boolean;
 }): ObjectRecordIdentifier => {
   const labelIdentifierFieldMetadataItem =
     getLabelIdentifierFieldMetadataItem(objectMetadataItem);
@@ -27,20 +30,18 @@ export const getObjectRecordIdentifier = ({
   const labelIdentifierFieldValue = getLabelIdentifierFieldValue(
     record,
     labelIdentifierFieldMetadataItem,
-    objectMetadataItem.nameSingular,
   );
 
-  const imageIdentifierFieldMetadata = objectMetadataItem.fields.find(
-    (field) => field.id === objectMetadataItem.imageIdentifierFieldMetadataId,
-  );
+  const imageIdentifierFieldMetadata =
+    getImageIdentifierFieldMetadataItem(objectMetadataItem);
 
-  const avatarType = getAvatarType(objectMetadataItem.nameSingular);
+  const avatarShape = getAvatarShape(objectMetadataItem);
 
-  // TODO: This is a temporary solution before we seed imageIdentifierFieldMetadataId in the database
   const avatarUrl = getAvatarUrl(
     objectMetadataItem.nameSingular,
     record,
     imageIdentifierFieldMetadata,
+    allowRequestsToTwentyIcons,
   );
 
   const linkToShowPage = getLinkToShowPage(
@@ -52,7 +53,7 @@ export const getObjectRecordIdentifier = ({
     id: record.id,
     name: `${labelIdentifierFieldValue}`,
     avatarUrl,
-    avatarType,
+    avatarShape,
     linkToShowPage,
   };
 };

@@ -2,12 +2,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as process from 'process';
 
+import { pascalToKebab } from 'twenty-shared/utils';
+
 import { INTROSPECTION_QUERY } from './introspection-query';
 import {
-  Field,
-  InputValue,
-  IntrospectionResponse,
-  TypeRef,
+  type Field,
+  type InputValue,
+  type IntrospectionResponse,
+  type TypeRef,
 } from './introspection.interface';
 
 const GRAPHQL_URL = 'http://localhost:3000/graphql';
@@ -33,10 +35,6 @@ const fetchGraphQLSchema = async (): Promise<IntrospectionResponse> => {
   return response.json();
 };
 
-const toKebabCase = (name: string): string => {
-  return name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-};
-
 const unwrapType = (typeInfo: TypeRef): any => {
   while (typeInfo.ofType) {
     typeInfo = typeInfo.ofType;
@@ -58,7 +56,7 @@ const generateTestContent = (
     .map((f) => f.name);
 
   if (fieldNames.length === 0) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(`Skipping ${queryName}: No usable fields found.`);
 
     return null;
@@ -91,7 +89,7 @@ describe('${queryName}Resolver (e2e)', () => {
 
     return client
       .post('/graphql')
-      .set('Authorization', \`Bearer \${ADMIN_ACCESS_TOKEN}\`)
+      .set('Authorization', \`Bearer \${APPLE_JANE_ADMIN_ACCESS_TOKEN}\`)
       .send(queryData)
       .expect(200)
       .expect((res) => {
@@ -122,9 +120,11 @@ const writeTestFile = (
   content: string | null,
   force = false,
 ): string => {
-  if (!content) return 'skipped';
+  if (!content) {
+    return 'skipped';
+  }
 
-  const fileName = `${toKebabCase(queryName)}.integration-spec.ts`;
+  const fileName = `${pascalToKebab(queryName)}.integration-spec.ts`;
   const filePath = path.join(TEST_OUTPUT_DIR, fileName);
 
   if (fs.existsSync(filePath) && !force) {
@@ -149,7 +149,7 @@ const generateTests = async (force = false) => {
   let totalCount = 0;
 
   if (!queryType?.fields) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log('No query fields found.');
 
     return;
@@ -158,8 +158,12 @@ const generateTests = async (force = false) => {
   for (const query of queryType.fields) {
     const queryName = query.name;
 
-    if (hasRequiredArgs(query.args)) continue;
-    if (queryName.includes('Duplicates')) continue;
+    if (hasRequiredArgs(query.args)) {
+      continue;
+    }
+    if (queryName.includes('Duplicates')) {
+      continue;
+    }
 
     const queryReturnType = unwrapType(query.type);
 
@@ -195,23 +199,25 @@ const generateTests = async (force = false) => {
           const content = generateTestContent(queryName, nodeTypeInfo?.fields);
           const result = writeTestFile(queryName, content, force);
 
-          if (result === 'created') createdCount++;
-          if (result === 'updated') updatedCount++;
+          if (result === 'created') {
+            createdCount++;
+          }
+          if (result === 'updated') {
+            updatedCount++;
+          }
         }
       }
     }
   }
 
-  // eslint-disable-next-line no-console
+  // oxlint-disable-next-line no-console
   console.log(`Number of tests created: ${createdCount}/${totalCount}`);
   if (force) {
-    // eslint-disable-next-line no-console
+    // oxlint-disable-next-line no-console
     console.log(`Number of tests updated: ${updatedCount}/${totalCount}`);
   }
 };
 
-// Basic command-line argument parsing
 const forceArg = process.argv.includes('--force');
 
-// Call the function with the parsed argument
-generateTests(forceArg);
+void generateTests(forceArg);

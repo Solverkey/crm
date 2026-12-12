@@ -1,42 +1,52 @@
 import { Injectable } from '@nestjs/common';
 
-import { Request } from 'express';
-import { OpenAPIV3_1 } from 'openapi-types';
-import { capitalize } from 'twenty-shared/utils';
+import { type Request } from 'express';
+import { type OpenAPIV3_1 } from 'openapi-types';
+import {
+  assertIsDefinedOrThrow,
+  capitalize,
+  isDefined,
+} from 'twenty-shared/utils';
 
-import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
+import { DatabaseEventAction } from 'src/engine/workspace-event-emitter/enums/database-event-action';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
-import { baseSchema } from 'src/engine/core-modules/open-api/utils/base-schema.utils';
+import { baseSchema } from 'src/engine/core-modules/open-api/utils/base-schema.util';
 import {
   computeMetadataSchemaComponents,
   computeParameterComponents,
   computeSchemaComponents,
-} from 'src/engine/core-modules/open-api/utils/components.utils';
-import { computeSchemaTags } from 'src/engine/core-modules/open-api/utils/compute-schema-tags.utils';
-import { computeWebhooks } from 'src/engine/core-modules/open-api/utils/computeWebhooks.utils';
+} from 'src/engine/core-modules/open-api/utils/components.util';
+import { computeSchemaTags } from 'src/engine/core-modules/open-api/utils/compute-schema-tags.util';
+import { computeWebhooks } from 'src/engine/core-modules/open-api/utils/computeWebhooks.util';
 import {
   get400ErrorResponses,
   get401ErrorResponses,
-} from 'src/engine/core-modules/open-api/utils/get-error-responses.utils';
+} from 'src/engine/core-modules/open-api/utils/get-error-responses.util';
 import {
   computeBatchPath,
   computeDuplicatesResultPath,
+  computeGroupByResultPath,
   computeManyResultPath,
+  computeMergeManyResultPath,
+  computeRestoreManyResultPath,
+  computeRestoreOneResultPath,
   computeSingleResultPath,
-} from 'src/engine/core-modules/open-api/utils/path.utils';
+} from 'src/engine/core-modules/open-api/utils/path.util';
 import {
   getRequestBody,
   getUpdateRequestBody,
-} from 'src/engine/core-modules/open-api/utils/request-body.utils';
+} from 'src/engine/core-modules/open-api/utils/request-body.util';
 import {
   getCreateOneResponse201,
   getDeleteResponse200,
   getFindManyResponse200,
   getFindOneResponse200,
   getUpdateOneResponse200,
-} from 'src/engine/core-modules/open-api/utils/responses.utils';
+} from 'src/engine/core-modules/open-api/utils/responses.util';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
-import { ObjectMetadataService } from 'src/engine/metadata-modules/object-metadata/object-metadata.service';
+import { WorkspaceNotFoundDefaultError } from 'src/engine/core-modules/workspace/workspace.exception';
+import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { getServerUrl } from 'src/utils/get-server-url';
 
 @Injectable()
@@ -44,47 +54,120 @@ export class OpenApiService {
   constructor(
     private readonly accessTokenService: AccessTokenService,
     private readonly twentyConfigService: TwentyConfigService,
-    private readonly objectMetadataService: ObjectMetadataService,
+    private readonly flatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
   ) {}
 
-  async generateCoreSchema(request: Request): Promise<OpenAPIV3_1.Document> {
-    const baseUrl = getServerUrl(
-      request,
-      this.twentyConfigService.get('SERVER_URL'),
-    );
-
-    const schema = baseSchema('core', baseUrl);
-
-    let objectMetadataItems;
-
+  private async getWorkspaceFromRequest(request: Request) {
     try {
       const { workspace } =
         await this.accessTokenService.validateTokenByRequest(request);
 
-      objectMetadataItems =
-        await this.objectMetadataService.findManyWithinWorkspace(workspace.id, {
-          order: {
-            namePlural: 'ASC',
-          },
-        });
-    } catch (err) {
+      assertIsDefinedOrThrow(workspace, WorkspaceNotFoundDefaultError);
+
+      return workspace;
+    } catch {
+      return null;
+    }
+  }
+
+  private async getFlatObjectMetadataArray(workspaceId: string) {
+    const {
+      flatObjectMetadataMaps,
+      flatFieldMetadataMaps,
+      flatFieldMetadataOptionMaps,
+    } =
+      await this.flatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
+        {
+          workspaceId,
+          flatMapsKeys: [
+            'flatObjectMetadataMaps',
+            'flatFieldMetadataMaps',
+            'flatFieldMetadataOptionMaps',
+          ],
+        },
+      );
+
+    const flatObjectMetadataArray = Object.values(
+      flatObjectMetadataMaps.byUniversalIdentifier,
+    ).filter(isDefined);
+
+    flatObjectMetadataArray.sort((a, b) =>
+      a.namePlural.localeCompare(b.namePlural),
+    );
+
+    return {
+      flatObjectMetadataArray,
+      flatObjectMetadataMaps,
+      flatFieldMetadataMaps,
+      flatFieldMetadataOptionMaps,
+    };
+  }
+
+  async generateCoreSchema(request: Request): Promise<OpenAPIV3_1.Document> {
+    const baseUrl = getServerUrl({
+      serverUrlEnv: this.twentyConfigService.get('SERVER_URL'),
+      serverUrlFallback: `${request.protocol}://${request.get('host')}`,
+    });
+
+    const schema = baseSchema('core', baseUrl);
+
+    const workspace = await this.getWorkspaceFromRequest(request);
+
+    if (!isDefined(workspace)) {
       return schema;
     }
 
-    if (!objectMetadataItems.length) {
+    const {
+      flatObjectMetadataArray,
+      flatObjectMetadataMaps,
+      flatFieldMetadataMaps,
+      flatFieldMetadataOptionMaps,
+    } = await this.getFlatObjectMetadataArray(workspace.id);
+
+    if (!flatObjectMetadataArray.length) {
       return schema;
     }
-    schema.paths = objectMetadataItems.reduce((paths, item) => {
+
+    schema.paths = flatObjectMetadataArray.reduce((paths, item) => {
       paths[`/${item.namePlural}`] = computeManyResultPath(item);
       paths[`/batch/${item.namePlural}`] = computeBatchPath(item);
       paths[`/${item.namePlural}/{id}`] = computeSingleResultPath(item);
       paths[`/${item.namePlural}/duplicates`] =
         computeDuplicatesResultPath(item);
+      paths[`/${item.namePlural}/{id}/restore`] =
+        computeRestoreOneResultPath(item);
+      paths[`/${item.namePlural}/restore`] = computeRestoreManyResultPath(item);
+      paths[`/${item.namePlural}/merge`] = computeMergeManyResultPath(item);
+      paths[`/${item.namePlural}/groupBy`] = computeGroupByResultPath(item);
 
       return paths;
     }, schema.paths as OpenAPIV3_1.PathsObject);
 
-    schema.webhooks = objectMetadataItems.reduce(
+    schema.paths['/dashboards/{id}/duplicate'] = {
+      post: {
+        tags: ['dashboards'],
+        summary: 'Duplicate a dashboard',
+        description: 'Creates a duplicate of an existing dashboard',
+        operationId: 'duplicateDashboard',
+        parameters: [{ $ref: '#/components/parameters/idPath' }],
+        responses: {
+          '201': {
+            description: 'Dashboard duplicated successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/DashboardForResponse',
+                },
+              },
+            },
+          },
+          '400': { $ref: '#/components/responses/400' },
+          '401': { $ref: '#/components/responses/401' },
+        },
+      },
+    } as OpenAPIV3_1.PathItemObject;
+
+    schema.webhooks = flatObjectMetadataArray.reduce(
       (paths, item) => {
         paths[
           this.createWebhookEventName(
@@ -113,11 +196,14 @@ export class OpenApiService {
       >,
     );
 
-    schema.tags = computeSchemaTags(objectMetadataItems);
-
     schema.components = {
       ...schema.components, // components.securitySchemes is defined in base Schema
-      schemas: computeSchemaComponents(objectMetadataItems),
+      schemas: computeSchemaComponents({
+        flatObjectMetadataItems: flatObjectMetadataArray,
+        flatObjectMetadataMaps,
+        flatFieldMetadataMaps,
+        flatFieldMetadataOptionMaps,
+      }),
       parameters: computeParameterComponents(),
       responses: {
         '400': get400ErrorResponses(),
@@ -125,20 +211,26 @@ export class OpenApiService {
       },
     };
 
+    schema.tags = computeSchemaTags(flatObjectMetadataArray);
+
     return schema;
   }
 
   async generateMetaDataSchema(
     request: Request,
   ): Promise<OpenAPIV3_1.Document> {
-    const baseUrl = getServerUrl(
-      request,
-      this.twentyConfigService.get('SERVER_URL'),
-    );
+    const baseUrl = getServerUrl({
+      serverUrlEnv: this.twentyConfigService.get('SERVER_URL'),
+      serverUrlFallback: `${request.protocol}://${request.get('host')}`,
+    });
 
     const schema = baseSchema('metadata', baseUrl);
 
-    schema.tags = [{ name: 'placeholder' }];
+    const workspace = await this.getWorkspaceFromRequest(request);
+
+    if (!isDefined(workspace)) {
+      return schema;
+    }
 
     const metadata = [
       {
@@ -148,6 +240,50 @@ export class OpenApiService {
       {
         nameSingular: 'field',
         namePlural: 'fields',
+      },
+      {
+        nameSingular: 'webhook',
+        namePlural: 'webhooks',
+      },
+      {
+        nameSingular: 'apiKey',
+        namePlural: 'apiKeys',
+      },
+      {
+        nameSingular: 'view',
+        namePlural: 'views',
+      },
+      {
+        nameSingular: 'viewField',
+        namePlural: 'viewFields',
+      },
+      {
+        nameSingular: 'viewFilter',
+        namePlural: 'viewFilters',
+      },
+      {
+        nameSingular: 'viewSort',
+        namePlural: 'viewSorts',
+      },
+      {
+        nameSingular: 'viewGroup',
+        namePlural: 'viewGroups',
+      },
+      {
+        nameSingular: 'viewFilterGroup',
+        namePlural: 'viewFilterGroups',
+      },
+      {
+        nameSingular: 'pageLayout',
+        namePlural: 'pageLayouts',
+      },
+      {
+        nameSingular: 'pageLayoutTab',
+        namePlural: 'pageLayoutTabs',
+      },
+      {
+        nameSingular: 'pageLayoutWidget',
+        namePlural: 'pageLayoutWidgets',
       },
     ];
 
@@ -162,7 +298,10 @@ export class OpenApiService {
             { $ref: '#/components/parameters/endingBefore' },
           ],
           responses: {
-            '200': getFindManyResponse200(item, true),
+            '200': getFindManyResponse200({
+              item,
+              isDirectDataFeatureFlagged: true,
+            }),
             '400': { $ref: '#/components/responses/400' },
             '401': { $ref: '#/components/responses/401' },
           },
@@ -173,7 +312,7 @@ export class OpenApiService {
           operationId: `createOne${capitalize(item.nameSingular)}`,
           requestBody: getRequestBody(capitalize(item.nameSingular)),
           responses: {
-            '200': getCreateOneResponse201(item, true),
+            '201': getCreateOneResponse201(item, true),
             '400': { $ref: '#/components/responses/400' },
             '401': { $ref: '#/components/responses/401' },
           },
@@ -221,12 +360,19 @@ export class OpenApiService {
     schema.components = {
       ...schema.components, // components.securitySchemes is defined in base Schema
       schemas: computeMetadataSchemaComponents(metadata),
-      parameters: computeParameterComponents(true),
+      parameters: computeParameterComponents(),
       responses: {
         '400': get400ErrorResponses(),
         '401': get401ErrorResponses(),
       },
     };
+
+    schema.tags = computeSchemaTags(
+      metadata.map((item) => ({
+        nameSingular: item.nameSingular,
+        namePlural: item.namePlural,
+      })) as FlatObjectMetadata[],
+    );
 
     return schema;
   }

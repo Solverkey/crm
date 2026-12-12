@@ -1,48 +1,52 @@
+import { UserWorkspaceAuthContextService } from 'src/engine/core-modules/user-workspace/services/user-workspace-auth-context.service';
+import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { NestjsQueryGraphQLModule } from '@ptc-org/nestjs-query-graphql';
-import { NestjsQueryTypeOrmModule } from '@ptc-org/nestjs-query-typeorm';
-
-import { TypeORMModule } from 'src/database/typeorm/typeorm.module';
-import { DomainManagerModule } from 'src/engine/core-modules/domain-manager/domain-manager.module';
-import { FileUploadModule } from 'src/engine/core-modules/file/file-upload/file-upload.module';
+import { CoreEntityCacheModule } from 'src/engine/core-entity-cache/core-entity-cache.module';
+import { ApplicationAuthorizationModule } from 'src/engine/core-modules/application/application-authorization/application-authorization.module';
+import { ApplicationGrantRoleLookupModule } from 'src/engine/core-modules/application/application-grant-role-lookup/application-grant-role-lookup.module';
+import { ApprovedAccessDomainModule } from 'src/engine/core-modules/approved-access-domain/approved-access-domain.module';
+import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
+import { BillingModule } from 'src/engine/core-modules/billing/billing.module';
+import { WorkspaceDomainsModule } from 'src/engine/core-modules/domain/workspace-domains/workspace-domains.module';
 import { FileModule } from 'src/engine/core-modules/file/file.module';
-import { TwoFactorMethod } from 'src/engine/core-modules/two-factor-method/two-factor-method.entity';
-import { UserWorkspace } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
-import { UserWorkspaceResolver } from 'src/engine/core-modules/user-workspace/user-workspace.resolver';
+import { OnboardingModule } from 'src/engine/core-modules/onboarding/onboarding.module';
+import { UserWorkspaceEntityCacheProviderService } from 'src/engine/core-modules/user-workspace/services/user-workspace-entity-cache-provider.service';
+import { UserWorkspaceEntity } from 'src/engine/core-modules/user-workspace/user-workspace.entity';
 import { UserWorkspaceService } from 'src/engine/core-modules/user-workspace/user-workspace.service';
-import { User } from 'src/engine/core-modules/user/user.entity';
+import { UserEntity } from 'src/engine/core-modules/user/user.entity';
 import { WorkspaceInvitationModule } from 'src/engine/core-modules/workspace-invitation/workspace-invitation.module';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { DataSourceModule } from 'src/engine/metadata-modules/data-source/data-source.module';
-import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
-import { UserRoleModule } from 'src/engine/metadata-modules/user-role/user-role.module';
-import { TwentyORMModule } from 'src/engine/twenty-orm/twenty-orm.module';
-import { WorkspaceDataSourceModule } from 'src/engine/workspace-datasource/workspace-datasource.module';
+import { RoleTargetEntity } from 'src/engine/metadata-modules/role-target/role-target.entity';
+import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/provide-workspace-scoped-repository';
+import { RoleAssignmentModule } from 'src/engine/permissions/role-assignment/role-assignment.module';
 
 @Module({
   imports: [
-    NestjsQueryGraphQLModule.forFeature({
-      imports: [
-        NestjsQueryTypeOrmModule.forFeature(
-          [User, UserWorkspace, Workspace, TwoFactorMethod],
-          'core',
-        ),
-        NestjsQueryTypeOrmModule.forFeature([ObjectMetadataEntity], 'core'),
-        TypeORMModule,
-        DataSourceModule,
-        WorkspaceDataSourceModule,
-        WorkspaceInvitationModule,
-        DomainManagerModule,
-        TwentyORMModule,
-        UserRoleModule,
-        FileUploadModule,
-        FileModule,
-      ],
-      services: [UserWorkspaceService],
-    }),
+    WorkspaceCacheModule,
+    TypeOrmModule.forFeature([
+      UserWorkspaceEntity,
+      UserEntity,
+      RoleTargetEntity,
+    ]),
+    ApprovedAccessDomainModule,
+    WorkspaceInvitationModule,
+    WorkspaceDomainsModule,
+    RoleAssignmentModule,
+    FileModule,
+    TokenModule,
+    OnboardingModule,
+    BillingModule,
+    CoreEntityCacheModule,
+    ApplicationGrantRoleLookupModule,
+    ApplicationAuthorizationModule,
   ],
-  exports: [UserWorkspaceService],
-  providers: [UserWorkspaceService, UserWorkspaceResolver],
+  exports: [UserWorkspaceService, UserWorkspaceAuthContextService],
+  providers: [
+    UserWorkspaceAuthContextService,
+    UserWorkspaceService,
+    UserWorkspaceEntityCacheProviderService,
+    provideWorkspaceScopedRepository(RoleTargetEntity),
+  ],
 })
 export class UserWorkspaceModule {}

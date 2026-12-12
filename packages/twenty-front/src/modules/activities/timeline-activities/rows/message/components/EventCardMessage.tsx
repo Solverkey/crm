@@ -1,46 +1,48 @@
-import styled from '@emotion/styled';
-
-import { EmailThreadMessage } from '@/activities/emails/types/EmailThreadMessage';
-import { EventCardMessageBodyNotShared } from '@/activities/timeline-activities/rows/message/components/EventCardMessageBodyNotShared';
-import { EventCardMessageForbidden } from '@/activities/timeline-activities/rows/message/components/EventCardMessageForbidden';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
-import { useUpsertRecordsInStore } from '@/object-record/record-store/hooks/useUpsertRecordsInStore';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
+import { styled } from '@linaria/react';
 import { Trans } from '@lingui/react/macro';
-import { FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED } from 'twenty-shared/constants';
-import { isDefined } from 'twenty-shared/utils';
-import { OverflowingTextWithTooltip } from 'twenty-ui/display';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
+import { isDefined, isFieldValueRestricted } from 'twenty-shared/utils';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
+import { themeCssVariables } from 'twenty-ui/theme';
+
+import { type EmailThreadMessage } from '@/activities/emails/types/EmailThreadMessage';
+import { EventCardMessageForbidden } from '@/activities/timeline-activities/rows/message/components/EventCardMessageForbidden';
+import { useFindOneRecord } from '@/object-record/hooks/useFindOneRecord';
+import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
 
 const StyledEventCardMessageContainer = styled.div`
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  width: 380px;
+  max-width: 380px;
+  width: 100%;
 `;
 
 const StyledEmailContent = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(4)};
+  gap: ${themeCssVariables.spacing[4]};
   justify-content: center;
 `;
 
 const StyledEmailTop = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(2)};
+  gap: ${themeCssVariables.spacing[2]};
 `;
 
 const StyledEmailTitle = styled.div`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+  color: ${themeCssVariables.font.color.primary};
+  font-weight: ${themeCssVariables.font.weight.medium};
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 `;
 
 const StyledEmailParticipants = styled.div`
-  color: ${({ theme }) => theme.font.color.tertiary};
-  font-size: ${({ theme }) => theme.font.size.sm};
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.sm};
 `;
 
 const StyledEmailBody = styled.div`
@@ -57,14 +59,14 @@ export const EventCardMessage = ({
   messageId: string;
   authorFullName: string;
 }) => {
-  const { upsertRecords } = useUpsertRecordsInStore();
+  const { openRecordInSidePanel } = useOpenRecordInSidePanel();
 
   const {
     record: message,
     loading,
     error,
   } = useFindOneRecord<EmailThreadMessage>({
-    objectNameSingular: CoreObjectNameSingular.Message,
+    objectNameSingular: StandardObjectNameSingular.Message,
     objectRecordId: messageId,
     recordGqlFields: {
       id: true,
@@ -76,71 +78,68 @@ export const EventCardMessage = ({
         handle: true,
       },
     },
-    onCompleted: (data) => {
-      upsertRecords([data]);
-    },
   });
 
   if (isDefined(error)) {
-    const shouldHideMessageContent = error.graphQLErrors.some(
-      (e) => e.extensions?.code === 'FORBIDDEN',
-    );
+    if (CombinedGraphQLErrors.is(error)) {
+      if (
+        error.errors.some(
+          (graphQLError) => graphQLError.extensions?.code === 'FORBIDDEN',
+        )
+      ) {
+        return (
+          <EventCardMessageForbidden notSharedByFullName={authorFullName} />
+        );
+      }
 
-    if (shouldHideMessageContent) {
-      return <EventCardMessageForbidden notSharedByFullName={authorFullName} />;
+      if (
+        error.errors.some(
+          (graphQLError) => graphQLError.extensions?.code === 'NOT_FOUND',
+        )
+      ) {
+        return <Trans>Message not found</Trans>;
+      }
     }
 
-    const shouldHandleNotFound = error.graphQLErrors.some(
-      (e) => e.extensions?.code === 'NOT_FOUND',
-    );
-
-    if (shouldHandleNotFound) {
-      return (
-        <div>
-          <Trans>Message not found</Trans>
-        </div>
-      );
-    }
-
-    return (
-      <div>
-        <Trans>Error loading message</Trans>
-      </div>
-    );
+    return <Trans>Error loading message</Trans>;
   }
 
-  if (loading || !isDefined(message)) {
-    return (
-      <div>
-        <Trans>Loading...</Trans>
-      </div>
-    );
+  if (loading) {
+    return <Trans>Loading...</Trans>;
   }
 
-  const messageParticipantHandles = message.messageParticipants
+  if (!isDefined(message)) {
+    return <EventCardMessageForbidden notSharedByFullName={authorFullName} />;
+  }
+
+  if ([message.subject, message.text].some(isFieldValueRestricted)) {
+    return <EventCardMessageForbidden notSharedByFullName={authorFullName} />;
+  }
+
+  const participantHandles = message.messageParticipants
     .map((participant) => participant.handle)
     .filter((handle) => isDefined(handle) && handle !== '')
     .join(', ');
 
+  const handleClick = () => {
+    if (isDefined(message.messageThreadId)) {
+      openRecordInSidePanel({
+        recordId: message.messageThreadId,
+        objectNameSingular: StandardObjectNameSingular.MessageThread,
+      });
+    }
+  };
+
   return (
-    <StyledEventCardMessageContainer>
+    <StyledEventCardMessageContainer onClick={handleClick}>
       <StyledEmailContent>
         <StyledEmailTop>
-          <StyledEmailTitle>
-            {message.subject !==
-            FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED
-              ? message.subject
-              : `Subject not shared`}
-          </StyledEmailTitle>
+          <StyledEmailTitle>{message.subject}</StyledEmailTitle>
           <StyledEmailParticipants>
-            <OverflowingTextWithTooltip text={messageParticipantHandles} />
+            <OverflowingTextWithTooltip text={participantHandles} />
           </StyledEmailParticipants>
         </StyledEmailTop>
-        {message.text !== FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED ? (
-          <StyledEmailBody>{message.text}</StyledEmailBody>
-        ) : (
-          <EventCardMessageBodyNotShared notSharedByFullName={authorFullName} />
-        )}
+        <StyledEmailBody>{message.text}</StyledEmailBody>
       </StyledEmailContent>
     </StyledEventCardMessageContainer>
   );

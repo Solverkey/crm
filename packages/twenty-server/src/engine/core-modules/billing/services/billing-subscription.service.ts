@@ -3,259 +3,282 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import assert from 'assert';
-
 import { differenceInDays } from 'date-fns';
-import Stripe from 'stripe';
-import { isDefined } from 'twenty-shared/utils';
-import { Not, Repository } from 'typeorm';
+import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
+import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
+import { In, Not, Repository } from 'typeorm';
 
+import type Stripe from 'stripe';
+
+import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
+import { transformStripeSubscriptionEventToDatabaseCustomer } from 'src/engine/core-modules/billing-webhook/utils/transform-stripe-subscription-event-to-database-customer.util';
+import { transformStripeSubscriptionEventToDatabaseSubscriptionItem } from 'src/engine/core-modules/billing-webhook/utils/transform-stripe-subscription-event-to-database-subscription-item.util';
+import {
+  getSubscriptionStatus,
+  transformStripeSubscriptionEventToDatabaseSubscription,
+} from 'src/engine/core-modules/billing-webhook/utils/transform-stripe-subscription-event-to-database-subscription.util';
 import {
   BillingException,
   BillingExceptionCode,
 } from 'src/engine/core-modules/billing/billing.exception';
-import { BillingEntitlement } from 'src/engine/core-modules/billing/entities/billing-entitlement.entity';
-import { BillingPrice } from 'src/engine/core-modules/billing/entities/billing-price.entity';
-import { BillingSubscriptionItem } from 'src/engine/core-modules/billing/entities/billing-subscription-item.entity';
-import { BillingSubscription } from 'src/engine/core-modules/billing/entities/billing-subscription.entity';
+import { BillingEntitlementDTO } from 'src/engine/core-modules/billing/dtos/billing-entitlement.dto';
+import { BillingCustomerEntity } from 'src/engine/core-modules/billing/entities/billing-customer.entity';
+import { BillingSubscriptionItemEntity } from 'src/engine/core-modules/billing/entities/billing-subscription-item.entity';
+import { BillingSubscriptionEntity } from 'src/engine/core-modules/billing/entities/billing-subscription.entity';
 import { BillingEntitlementKey } from 'src/engine/core-modules/billing/enums/billing-entitlement-key.enum';
-import { BillingProductKey } from 'src/engine/core-modules/billing/enums/billing-product-key.enum';
-import { SubscriptionInterval } from 'src/engine/core-modules/billing/enums/billing-subscription-interval.enum';
+import { WORKSPACE_ACTIVATING_SUBSCRIPTION_STATUSES } from 'src/engine/core-modules/billing/constants/workspace-activating-subscription-statuses.constant';
 import { SubscriptionStatus } from 'src/engine/core-modules/billing/enums/billing-subscription-status.enum';
-import { BillingPlanService } from 'src/engine/core-modules/billing/services/billing-plan.service';
-import { BillingProductService } from 'src/engine/core-modules/billing/services/billing-product.service';
+import { BillingPriceService } from 'src/engine/core-modules/billing/services/billing-price.service';
 import { StripeCustomerService } from 'src/engine/core-modules/billing/stripe/services/stripe-customer.service';
-import { StripeSubscriptionItemService } from 'src/engine/core-modules/billing/stripe/services/stripe-subscription-item.service';
+import { StripeSubscriptionScheduleService } from 'src/engine/core-modules/billing/stripe/services/stripe-subscription-schedule.service';
 import { StripeSubscriptionService } from 'src/engine/core-modules/billing/stripe/services/stripe-subscription.service';
-import { getPlanKeyFromSubscription } from 'src/engine/core-modules/billing/utils/get-plan-key-from-subscription.util';
-import { getSubscriptionStatus } from 'src/engine/core-modules/billing/webhooks/utils/transform-stripe-subscription-event-to-database-subscription.util';
+import { isEntitlementActive } from 'src/engine/core-modules/billing/utils/is-entitlement-active.util';
+import { isSendInvoiceSubscription } from 'src/engine/core-modules/billing/utils/is-send-invoice-subscription.util';
+import { computeBillingPeriodUpdate } from 'src/engine/core-modules/billing/utils/compute-billing-period-update.util';
+import { EnterprisePlanService } from 'src/engine/core-modules/enterprise/services/enterprise-plan.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
-import { BillingPlanKey } from 'src/engine/core-modules/billing/enums/billing-plan-key.enum';
-
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
+import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 @Injectable()
+// oxlint-disable-next-line twenty/inject-workspace-repository
 export class BillingSubscriptionService {
   protected readonly logger = new Logger(BillingSubscriptionService.name);
+
   constructor(
+    @InjectRepository(WorkspaceEntity)
+    private readonly workspaceRepository: Repository<WorkspaceEntity>,
+    private readonly coreEntityCacheService: CoreEntityCacheService,
     private readonly stripeSubscriptionService: StripeSubscriptionService,
-    private readonly billingPlanService: BillingPlanService,
-    private readonly billingProductService: BillingProductService,
-    @InjectRepository(BillingEntitlement, 'core')
-    private readonly billingEntitlementRepository: Repository<BillingEntitlement>,
-    @InjectRepository(BillingSubscription, 'core')
-    private readonly billingSubscriptionRepository: Repository<BillingSubscription>,
+    private readonly billingPriceService: BillingPriceService,
+    @InjectWorkspaceScopedRepository(BillingSubscriptionEntity)
+    private readonly billingSubscriptionRepository: WorkspaceScopedRepository<BillingSubscriptionEntity>,
+    // Stripe webhooks resolve by stripeCustomerId before any workspaceId is known
+    // eslint-disable-next-line twenty/prefer-workspace-scoped-repository
+    @InjectRepository(BillingSubscriptionEntity)
+    private readonly billingSubscriptionRepositoryUnscoped: Repository<BillingSubscriptionEntity>,
     private readonly stripeCustomerService: StripeCustomerService,
     private readonly twentyConfigService: TwentyConfigService,
-    private readonly stripeSubscriptionItemService: StripeSubscriptionItemService,
-    @InjectRepository(BillingSubscriptionItem, 'core')
-    private readonly billingSubscriptionItemRepository: Repository<BillingSubscriptionItem>,
+    @InjectRepository(BillingSubscriptionItemEntity)
+    private readonly billingSubscriptionItemRepository: Repository<BillingSubscriptionItemEntity>,
+    private readonly stripeSubscriptionScheduleService: StripeSubscriptionScheduleService,
+    @InjectWorkspaceScopedRepository(BillingCustomerEntity)
+    private readonly billingCustomerRepository: WorkspaceScopedRepository<BillingCustomerEntity>,
+    private readonly enterprisePlanService: EnterprisePlanService,
+    private readonly workspaceCacheService: WorkspaceCacheService,
   ) {}
+
+  async getBillingSubscriptions(workspaceId: string) {
+    return await this.billingSubscriptionRepository.find(workspaceId);
+  }
+
+  async getBillingCustomer(
+    workspaceId: string,
+  ): Promise<BillingCustomerEntity | null> {
+    return await this.billingCustomerRepository.findOneBy(workspaceId, {});
+  }
+
+  async getCurrentBillingSubscription(criteria: {
+    workspaceId?: string;
+    stripeCustomerId?: string;
+  }): Promise<BillingSubscriptionEntity | undefined> {
+    const baseFindOptions = {
+      relations: [
+        'billingSubscriptionItems',
+        'billingSubscriptionItems.billingProduct',
+        'billingSubscriptionItems.billingProduct.billingPrices',
+      ],
+    };
+
+    const notCanceledSubscriptions = isDefined(criteria.workspaceId)
+      ? await this.billingSubscriptionRepository.find(criteria.workspaceId, {
+          ...baseFindOptions,
+          where: { status: Not(SubscriptionStatus.Canceled) },
+        })
+      : await this.billingSubscriptionRepositoryUnscoped.find({
+          ...baseFindOptions,
+          where: { ...criteria, status: Not(SubscriptionStatus.Canceled) },
+        });
+
+    if (notCanceledSubscriptions.length > 1) {
+      throw new BillingException(
+        `More than one not canceled subscription for workspace ${criteria.workspaceId}`,
+        BillingExceptionCode.BILLING_TOO_MUCH_SUBSCRIPTIONS_FOUND,
+      );
+    }
+
+    return notCanceledSubscriptions[0];
+  }
 
   async getCurrentBillingSubscriptionOrThrow(criteria: {
     workspaceId?: string;
     stripeCustomerId?: string;
-  }) {
-    const notCanceledSubscriptions =
-      await this.billingSubscriptionRepository.find({
-        where: { ...criteria, status: Not(SubscriptionStatus.Canceled) },
-        relations: [
-          'billingSubscriptionItems',
-          'billingSubscriptionItems.billingProduct',
-        ],
-      });
+  }): Promise<BillingSubscriptionEntity> {
+    const notCanceledSubscription =
+      await this.getCurrentBillingSubscription(criteria);
 
-    assert(
-      notCanceledSubscriptions.length <= 1,
-      `More than one not canceled subscription for workspace ${criteria.workspaceId}`,
+    assertIsDefinedOrThrow(
+      notCanceledSubscription,
+      new BillingException(
+        `No active subscription found for workspace ${criteria.workspaceId}`,
+        BillingExceptionCode.BILLING_SUBSCRIPTION_NOT_FOUND,
+      ),
     );
 
-    return notCanceledSubscriptions?.[0];
+    return notCanceledSubscription;
   }
 
-  async getBaseProductCurrentBillingSubscriptionItemOrThrow(
-    workspaceId: string,
-  ) {
-    const billingSubscription = await this.getCurrentBillingSubscriptionOrThrow(
-      { workspaceId },
-    );
+  async cancelSubscription(workspaceId: string): Promise<void> {
+    const subscription = await this.getCurrentBillingSubscription({
+      workspaceId,
+    });
 
-    const planKey = getPlanKeyFromSubscription(billingSubscription);
-
-    const baseProduct =
-      await this.billingPlanService.getPlanBaseProduct(planKey);
-
-    if (!baseProduct) {
-      throw new BillingException(
-        'Base product not found',
-        BillingExceptionCode.BILLING_PRODUCT_NOT_FOUND,
-      );
-    }
-
-    const stripeProductId = baseProduct.stripeProductId;
-
-    const billingSubscriptionItem =
-      billingSubscription.billingSubscriptionItems.filter(
-        (billingSubscriptionItem) =>
-          billingSubscriptionItem.stripeProductId === stripeProductId,
-      )?.[0];
-
-    if (!billingSubscriptionItem) {
-      throw new Error(
-        `Cannot find billingSubscriptionItem for product ${stripeProductId} for workspace ${workspaceId}`,
-      );
-    }
-
-    return billingSubscriptionItem;
-  }
-
-  async deleteSubscriptions(workspaceId: string) {
-    const subscriptionToCancel =
-      await this.getCurrentBillingSubscriptionOrThrow({
-        workspaceId,
-      });
-
-    if (subscriptionToCancel) {
+    if (isDefined(subscription)) {
       await this.stripeSubscriptionService.cancelSubscription(
-        subscriptionToCancel.stripeSubscriptionId,
+        subscription.stripeSubscriptionId,
       );
     }
-    await this.billingSubscriptionRepository.delete({ workspaceId });
+  }
+
+  async assertSubscriptionCanceledOrNone(workspaceId: string): Promise<void> {
+    const activeSubscription = await this.getCurrentBillingSubscription({
+      workspaceId,
+    });
+
+    if (isDefined(activeSubscription)) {
+      throw new BillingException(
+        `Subscription for workspace ${workspaceId} is not canceled`,
+        BillingExceptionCode.BILLING_SUBSCRIPTION_NOT_CANCELED,
+      );
+    }
   }
 
   async handleUnpaidInvoices(data: Stripe.SetupIntentSucceededEvent.Data) {
-    const billingSubscription = await this.getCurrentBillingSubscriptionOrThrow(
-      { stripeCustomerId: data.object.customer as string },
-    );
+    const stripeCustomerId =
+      typeof data.object.customer === 'string'
+        ? data.object.customer
+        : data.object.customer?.id;
 
-    if (billingSubscription?.status === 'unpaid') {
-      await this.stripeSubscriptionService.collectLastInvoice(
-        billingSubscription.stripeSubscriptionId,
+    // Setup intents unrelated to a subscription can't be recovered; failing only makes Stripe redeliver
+    if (!isDefined(stripeCustomerId)) {
+      this.logger.warn(
+        `Ignoring successful setup intent ${data.object.id} without customer`,
       );
+
+      return { handleUnpaidInvoiceStripeSubscriptionId: undefined };
+    }
+
+    const billingSubscription = await this.getCurrentBillingSubscription({
+      stripeCustomerId,
+    });
+
+    if (!isDefined(billingSubscription)) {
+      this.logger.warn(
+        `Ignoring successful setup intent ${data.object.id}, customer ${stripeCustomerId} has no current subscription`,
+      );
+
+      return { handleUnpaidInvoiceStripeSubscriptionId: undefined };
+    }
+
+    const stripePaymentMethodId =
+      typeof data.object.payment_method === 'string'
+        ? data.object.payment_method
+        : data.object.payment_method?.id;
+
+    if (!isDefined(stripePaymentMethodId)) {
+      this.logger.warn(
+        `Ignoring successful setup intent ${data.object.id} without payment method`,
+      );
+
+      return { handleUnpaidInvoiceStripeSubscriptionId: undefined };
+    }
+
+    await this.stripeCustomerService.setDefaultPaymentMethod({
+      stripeCustomerId: billingSubscription.stripeCustomerId,
+      stripePaymentMethodId,
+    });
+
+    const stripeSubscription =
+      await this.stripeSubscriptionService.updateSubscription(
+        billingSubscription.stripeSubscriptionId,
+        { default_payment_method: stripePaymentMethodId },
+      );
+
+    // The persisted status can lag Stripe when this event precedes the subscription update, so the live one decides
+    if (
+      [SubscriptionStatus.PastDue, SubscriptionStatus.Unpaid].includes(
+        getSubscriptionStatus(stripeSubscription.status),
+      )
+    ) {
+      await this.stripeSubscriptionService.payOpenInvoices({
+        stripeSubscriptionId: billingSubscription.stripeSubscriptionId,
+        stripePaymentMethodId,
+      });
     }
 
     return {
       handleUnpaidInvoiceStripeSubscriptionId:
-        billingSubscription?.stripeSubscriptionId,
+        billingSubscription.stripeSubscriptionId,
     };
+  }
+
+  async getWorkspaceEntitlements(
+    workspaceId: string,
+  ): Promise<BillingEntitlementDTO[]> {
+    const isBillingEnabled = this.twentyConfigService.get('IS_BILLING_ENABLED');
+    const hasValidEnterprisePlan = this.enterprisePlanService.isValid();
+
+    const { billingEntitlements } = isBillingEnabled
+      ? await this.workspaceCacheService.getOrRecompute(workspaceId, [
+          'billingEntitlements',
+        ])
+      : { billingEntitlements: {} };
+
+    return Object.values(BillingEntitlementKey).map((key) => ({
+      key,
+      value: isEntitlementActive({
+        key,
+        hasValidEnterprisePlan,
+        isBillingEnabled,
+        stripeEntitlementValue: billingEntitlements[key] ?? false,
+      }),
+    }));
   }
 
   async getWorkspaceEntitlementByKey(
     workspaceId: string,
     key: BillingEntitlementKey,
-  ) {
-    const entitlement = await this.billingEntitlementRepository.findOneBy({
-      workspaceId,
+  ): Promise<boolean> {
+    const { billingEntitlements } =
+      await this.workspaceCacheService.getOrRecompute(workspaceId, [
+        'billingEntitlements',
+      ]);
+
+    return billingEntitlements[key] ?? false;
+  }
+
+  async getWorkspaceEntitlementValue(
+    workspaceId: string,
+    key: BillingEntitlementKey,
+  ): Promise<boolean> {
+    const hasValidEnterprisePlan = this.enterprisePlanService.isValid();
+    const isBillingEnabled = this.twentyConfigService.get('IS_BILLING_ENABLED');
+
+    const stripeEntitlementValue =
+      hasValidEnterprisePlan && isBillingEnabled
+        ? await this.getWorkspaceEntitlementByKey(workspaceId, key)
+        : false;
+
+    return isEntitlementActive({
       key,
-      value: true,
+      hasValidEnterprisePlan,
+      isBillingEnabled,
+      stripeEntitlementValue,
     });
-
-    if (!entitlement) {
-      return false;
-    }
-
-    return entitlement.value;
   }
 
-  async switchToYearlyInterval(workspace: Workspace) {
-    const billingSubscription = await this.getCurrentBillingSubscriptionOrThrow(
-      { workspaceId: workspace.id },
-    );
-
-    if (billingSubscription.interval === SubscriptionInterval.Year) {
-      throw new BillingException(
-        'Cannot switch from yearly to monthly billing interval',
-        BillingExceptionCode.BILLING_SUBSCRIPTION_INTERVAL_NOT_SWITCHABLE,
-      );
-    }
-
-    const interval = SubscriptionInterval.Year;
-
-    const planKey = getPlanKeyFromSubscription(billingSubscription);
-
-    const pricesPerPlanArray =
-      await this.billingProductService.getProductPrices({
-        interval,
-        planKey,
-      });
-
-    const subscriptionItemsToUpdate = this.getSubscriptionItemsToUpdate(
-      billingSubscription,
-      pricesPerPlanArray,
-    );
-
-    await this.stripeSubscriptionService.updateSubscriptionItems(
-      billingSubscription.stripeSubscriptionId,
-      subscriptionItemsToUpdate,
-    );
-  }
-
-  async switchToEnterprisePlan(workspace: Workspace) {
-    const billingSubscription = await this.getCurrentBillingSubscriptionOrThrow(
-      { workspaceId: workspace.id },
-    );
-
-    if (billingSubscription.metadata?.plan === BillingPlanKey.ENTERPRISE) {
-      throw new BillingException(
-        'Cannot switch from Organization to Pro plan',
-        BillingExceptionCode.BILLING_SUBSCRIPTION_PLAN_NOT_SWITCHABLE,
-      );
-    }
-
-    const planKey = BillingPlanKey.ENTERPRISE;
-
-    const interval = billingSubscription.interval as SubscriptionInterval;
-
-    const pricesPerPlanArray =
-      await this.billingProductService.getProductPrices({
-        interval,
-        planKey,
-      });
-
-    const subscriptionItemsToUpdate = this.getSubscriptionItemsToUpdate(
-      billingSubscription,
-      pricesPerPlanArray,
-    );
-
-    await this.stripeSubscriptionService.updateSubscriptionItems(
-      billingSubscription.stripeSubscriptionId,
-      subscriptionItemsToUpdate,
-    );
-
-    await this.stripeSubscriptionService.updateSubscription(
-      billingSubscription.stripeSubscriptionId,
-      { metadata: { ...billingSubscription?.metadata, plan: planKey } },
-    );
-  }
-
-  private getSubscriptionItemsToUpdate(
-    billingSubscription: BillingSubscription,
-    billingPricesPerPlanAndIntervalArray: BillingPrice[],
-  ): BillingSubscriptionItem[] {
-    return billingSubscription.billingSubscriptionItems.map(
-      (subscriptionItem) => {
-        const matchingPrice = billingPricesPerPlanAndIntervalArray.find(
-          (price) =>
-            price.billingProduct.metadata.priceUsageBased ===
-            subscriptionItem.billingProduct.metadata.priceUsageBased,
-        );
-
-        if (!matchingPrice) {
-          throw new BillingException(
-            `Cannot find matching price for product ${subscriptionItem.stripeProductId}`,
-            BillingExceptionCode.BILLING_PRICE_NOT_FOUND,
-          );
-        }
-
-        return {
-          ...subscriptionItem,
-          stripePriceId: matchingPrice.stripePriceId,
-          stripeProductId: matchingPrice.stripeProductId,
-        };
-      },
-    );
-  }
-
-  async endTrialPeriod(workspace: Workspace) {
+  async endTrialPeriod(workspace: WorkspaceEntity) {
     const billingSubscription = await this.getCurrentBillingSubscriptionOrThrow(
       { workspaceId: workspace.id },
     );
@@ -267,12 +290,19 @@ export class BillingSubscriptionService {
       );
     }
 
-    const hasPaymentMethod = await this.stripeCustomerService.hasPaymentMethod(
-      billingSubscription.stripeCustomerId,
-    );
+    if (!isSendInvoiceSubscription(billingSubscription)) {
+      const hasPaymentMethod =
+        await this.stripeCustomerService.ensureDefaultPaymentMethod(
+          billingSubscription.stripeCustomerId,
+        );
 
-    if (!hasPaymentMethod) {
-      return { hasPaymentMethod: false, status: undefined };
+      if (!hasPaymentMethod) {
+        return {
+          hasPaymentMethod: false,
+          status: undefined,
+          stripeCustomerId: billingSubscription.stripeCustomerId,
+        };
+      }
     }
 
     const updatedSubscription =
@@ -280,13 +310,14 @@ export class BillingSubscriptionService {
         billingSubscription.stripeSubscriptionId,
         {
           trial_end: 'now',
+          cancel_at_period_end: false,
         },
       );
 
-    await this.billingSubscriptionItemRepository.update(
-      { stripeSubscriptionId: updatedSubscription.id },
-      { hasReachedCurrentPeriodCap: false },
-    );
+    await this.syncSubscriptionToDatabase({
+      workspaceId: billingSubscription.workspaceId,
+      stripeSubscriptionId: updatedSubscription.id,
+    });
 
     return {
       status: getSubscriptionStatus(updatedSubscription.status),
@@ -294,57 +325,148 @@ export class BillingSubscriptionService {
     };
   }
 
-  async setBillingThresholdsAndTrialPeriodWorkflowCredits(
-    billingSubscriptionId: string,
-  ) {
-    const billingSubscription =
-      await this.billingSubscriptionRepository.findOneOrFail({
-        where: { id: billingSubscriptionId },
+  async syncSubscriptionToDatabase({
+    workspaceId,
+    stripeSubscriptionId,
+    renewalDate,
+  }: {
+    workspaceId: string;
+    stripeSubscriptionId: string;
+    renewalDate?: Date;
+  }) {
+    const subscription =
+      await this.stripeSubscriptionScheduleService.getSubscriptionWithSchedule(
+        stripeSubscriptionId,
+      );
+
+    await this.billingCustomerRepository.upsert(
+      workspaceId,
+      transformStripeSubscriptionEventToDatabaseCustomer(workspaceId, {
+        object: subscription,
+      }),
+      {
+        conflictPaths: ['workspaceId'],
+        skipUpdateIfNoValuesChanged: true,
+      },
+    );
+
+    const incomingSubscription =
+      transformStripeSubscriptionEventToDatabaseSubscription(
+        workspaceId,
+        subscription,
+      );
+
+    const storedSubscription = await this.billingSubscriptionRepository.findOne(
+      workspaceId,
+      {
+        where: {
+          stripeSubscriptionId: incomingSubscription.stripeSubscriptionId,
+        },
+        select: {
+          id: true,
+          currentPeriodStart: true,
+          currentPeriodEnd: true,
+          currentPeriodMaxSeats: true,
+        },
         relations: [
           'billingSubscriptionItems',
           'billingSubscriptionItems.billingProduct',
         ],
-      });
-
-    await this.stripeSubscriptionService.updateSubscription(
-      billingSubscription.stripeSubscriptionId,
-      {
-        billing_thresholds: {
-          amount_gte: this.twentyConfigService.get(
-            'BILLING_SUBSCRIPTION_THRESHOLD_AMOUNT',
-          ),
-          reset_billing_cycle_anchor: false,
-        },
       },
     );
 
-    const workflowSubscriptionItem =
-      billingSubscription.billingSubscriptionItems.find(
-        (item) =>
-          item.billingProduct.metadata.productKey ===
-          BillingProductKey.WORKFLOW_NODE_EXECUTION,
-      );
+    await this.billingSubscriptionRepository.upsert(
+      workspaceId,
+      {
+        ...incomingSubscription,
+        ...computeBillingPeriodUpdate({
+          incomingPeriodStart: incomingSubscription.currentPeriodStart,
+          storedSubscription,
+          renewalDate,
+        }),
+      },
+      {
+        conflictPaths: ['stripeSubscriptionId'],
+        skipUpdateIfNoValuesChanged: true,
+      },
+    );
 
-    if (!workflowSubscriptionItem) {
+    const billingSubscriptions =
+      await this.billingSubscriptionRepository.find(workspaceId);
+
+    const currentBillingSubscription = billingSubscriptions.find(
+      (sub) => sub.stripeSubscriptionId === subscription.id,
+    );
+
+    if (!currentBillingSubscription) {
       throw new BillingException(
-        'Workflow subscription item not found',
-        BillingExceptionCode.BILLING_SUBSCRIPTION_ITEM_NOT_FOUND,
+        'Billing subscription not found after creation',
+        BillingExceptionCode.BILLING_SUBSCRIPTION_NOT_FOUND,
       );
     }
 
-    await this.stripeSubscriptionItemService.updateSubscriptionItem(
-      workflowSubscriptionItem.stripeSubscriptionItemId,
-      {
-        metadata: {
-          trialPeriodFreeWorkflowCredits:
-            this.getTrialPeriodFreeWorkflowCredits(billingSubscription),
+    const billingSubscriptionItems =
+      transformStripeSubscriptionEventToDatabaseSubscriptionItem(
+        currentBillingSubscription.id,
+        {
+          object: subscription,
         },
+        workspaceId,
+      );
+
+    await this.billingSubscriptionItemRepository.delete({
+      billingSubscriptionId: currentBillingSubscription.id,
+      stripeSubscriptionItemId: Not(
+        In(
+          billingSubscriptionItems.map(
+            ({ stripeSubscriptionItemId }) => stripeSubscriptionItemId,
+          ),
+        ),
+      ),
+    });
+
+    await this.billingSubscriptionItemRepository.upsert(
+      billingSubscriptionItems,
+      {
+        conflictPaths: ['stripeSubscriptionItemId'],
+        skipUpdateIfNoValuesChanged: true,
       },
     );
+
+    this.logger.log(
+      `Subscription synced to database: ${subscription.id} for workspace: ${workspaceId}`,
+    );
+
+    if (
+      WORKSPACE_ACTIVATING_SUBSCRIPTION_STATUSES.includes(
+        currentBillingSubscription.status,
+      )
+    ) {
+      const activationResult = await this.workspaceRepository.update(
+        {
+          id: workspaceId,
+          activationStatus: WorkspaceActivationStatus.CREATED,
+        },
+        { activationStatus: WorkspaceActivationStatus.ACTIVE },
+      );
+
+      if ((activationResult.affected ?? 0) > 0) {
+        await this.coreEntityCacheService.invalidate(
+          'workspaceEntity',
+          workspaceId,
+        );
+      }
+    }
+
+    await this.workspaceCacheService.invalidateAndRecompute(workspaceId, [
+      'currentBillingSubscription',
+    ]);
+
+    return currentBillingSubscription;
   }
 
-  private getTrialPeriodFreeWorkflowCredits(
-    billingSubscription: BillingSubscription,
+  getTrialPeriodFreeWorkflowCredits(
+    billingSubscription: BillingSubscriptionEntity,
   ) {
     const trialDuration =
       isDefined(billingSubscription.trialEnd) &&

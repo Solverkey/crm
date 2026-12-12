@@ -1,26 +1,23 @@
-import React from 'react';
-
-import { HandleContainerMouseEnterArgs } from '@/object-record/record-table/hooks/internal/useHandleContainerMouseEnter';
-import { OpenTableCellArgs } from '@/object-record/record-table/record-table-cell/hooks/useOpenRecordTableCellV2';
-import { MoveFocusDirection } from '@/object-record/record-table/types/MoveFocusDirection';
-import { TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
+import { type OpenTableCellArgs } from '@/object-record/record-table/types/OpenTableCellArgs';
+import { type CommandMenuDropdownTriggerEvent } from '@/command-menu-item/hooks/useOpenCommandMenuDropdownAtCursor';
+import { type MoveFocusDirection } from '@/object-record/record-table/types/MoveFocusDirection';
+import { type TableCellPosition } from '@/object-record/record-table/types/TableCellPosition';
 import { createRequiredContext } from '~/utils/createRequiredContext';
 
 export type RecordTableBodyContextProps = {
-  recordGroupId?: string;
   onOpenTableCell: (args: OpenTableCellArgs) => void;
   onMoveFocus: (direction: MoveFocusDirection) => void;
   onCloseTableCell: () => void;
   onMoveHoverToCurrentCell: (cellPosition: TableCellPosition) => void;
-  onActionMenuDropdownOpened: (
-    event: React.MouseEvent,
-    recordId: string,
-  ) => void;
-  onCellMouseEnter: (args: HandleContainerMouseEnterArgs) => void;
+  openRecordContextMenu: (args: {
+    event: CommandMenuDropdownTriggerEvent;
+    recordId: string;
+  }) => void;
+  hasUserSelectedAllRecords?: boolean;
 };
 
 export const [
-  RecordTableBodyContextProvider,
+  RecordTableBodyContextValueProvider,
   useRecordTableBodyContextOrThrow,
 ] = createRequiredContext<RecordTableBodyContextProps>(
   'RecordTableBodyContext',

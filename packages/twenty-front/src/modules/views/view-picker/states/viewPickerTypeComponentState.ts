@@ -1,9 +1,9 @@
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { createAtomComponentState } from '@/ui/utilities/state/jotai/utils/createAtomComponentState';
 import { ViewComponentInstanceContext } from '@/views/states/contexts/ViewComponentInstanceContext';
 import { ViewType } from '@/views/types/ViewType';
 
-export const viewPickerTypeComponentState = createComponentStateV2<ViewType>({
+export const viewPickerTypeComponentState = createAtomComponentState<ViewType>({
   key: 'viewPickerTypeComponentState',
-  defaultValue: ViewType.Table,
+  defaultValue: ViewType.TABLE,
   componentInstanceContext: ViewComponentInstanceContext,
 });

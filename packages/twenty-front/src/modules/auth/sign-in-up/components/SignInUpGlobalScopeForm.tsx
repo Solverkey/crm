@@ -1,160 +1,273 @@
-import styled from '@emotion/styled';
-import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { availableWorkspacesState } from '@/auth/states/availableWorkspacesState';
+import { returnToPathState } from '@/auth/states/returnToPathState';
+import { useBuildWorkspaceUrl } from '@/domain-manager/hooks/useBuildWorkspaceUrl';
+import { UndecoratedLink } from '@/ui/navigation/link/components/UndecoratedLink/UndecoratedLink';
+import { useQuery } from '@apollo/client/react';
+import { styled } from '@linaria/react';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { FormProvider } from 'react-hook-form';
-import { useLocation } from 'react-router-dom';
-import { useRecoilState, useRecoilValue, useSetRecoilState } from 'recoil';
+import { Button } from 'twenty-ui/primitives/input';
 
-import { useAuth } from '@/auth/hooks/useAuth';
-import { SignInUpEmailField } from '@/auth/sign-in-up/components/SignInUpEmailField';
-import { SignInUpPasswordField } from '@/auth/sign-in-up/components/SignInUpPasswordField';
-import { SignInUpWithGoogle } from '@/auth/sign-in-up/components/SignInUpWithGoogle';
-import { SignInUpWithMicrosoft } from '@/auth/sign-in-up/components/SignInUpWithMicrosoft';
-import { useSignInUp } from '@/auth/sign-in-up/hooks/useSignInUp';
+import { StyledOnboardingContentContainer } from '@/auth/components/StyledOnboardingContentContainer';
+import { SignInUpWithCredentials } from '@/auth/sign-in-up/components/internal/SignInUpWithCredentials';
+import { SignInUpWithGoogle } from '@/auth/sign-in-up/components/internal/SignInUpWithGoogle';
+import { SignInUpWithMicrosoft } from '@/auth/sign-in-up/components/internal/SignInUpWithMicrosoft';
+import { useHandleResetPassword } from '@/auth/sign-in-up/hooks/useHandleResetPassword';
 import { useSignInUpForm } from '@/auth/sign-in-up/hooks/useSignInUpForm';
-import { signInUpModeState } from '@/auth/states/signInUpModeState';
 import {
   SignInUpStep,
   signInUpStepState,
 } from '@/auth/states/signInUpStepState';
-import { SignInUpMode } from '@/auth/types/signInUpMode';
-import { useReadCaptchaToken } from '@/captcha/hooks/useReadCaptchaToken';
-import { useRequestFreshCaptchaToken } from '@/captcha/hooks/useRequestFreshCaptchaToken';
-import { isRequestingCaptchaTokenState } from '@/captcha/states/isRequestingCaptchaTokenState';
+import { getAvailableWorkspacePathAndSearchParams } from '@/auth/utils/availableWorkspacesUtils';
+import { isCreateNewWorkspaceActionRequested } from '@/auth/utils/isCreateNewWorkspaceActionRequested';
+import { CREATE_NEW_WORKSPACE_ACTION } from '@/auth/sign-in-up/constants/CreateNewWorkspaceAction';
 import { authProvidersState } from '@/client-config/states/authProvidersState';
-import { useRedirectToWorkspaceDomain } from '@/domain-manager/hooks/useRedirectToWorkspaceDomain';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { isDefined } from 'twenty-shared/utils';
-import { HorizontalSeparator } from 'twenty-ui/display';
-import { Loader } from 'twenty-ui/feedback';
-import { MainButton } from 'twenty-ui/input';
+import { isDDLLockedState } from '@/client-config/states/isDDLLockedState';
+import { OnboardingStepAnimatedItem } from '@/onboarding/components/OnboardingStepAnimatedItem';
+import { DEFAULT_WORKSPACE_LOGO } from '@/ui/navigation/navigation-drawer/constants/DefaultWorkspaceLogo';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { getWorkspaceAvatarColorSeed } from '@/workspace/utils/getWorkspaceAvatarColorSeed';
+import { isNonEmptyString } from '@sniptt/guards';
+import { IconChevronRight, IconPlus } from 'twenty-ui/icon';
+import { Avatar } from 'twenty-ui/primitives/data-display';
+import { Separator } from 'twenty-ui/primitives/layout';
+import { useTheme, themeCssVariables } from 'twenty-ui/theme';
+import {
+  type AvailableWorkspace,
+  GetWorkspaceCreationDefaultsDocument,
+} from '~/generated-metadata/graphql';
 import { getWorkspaceUrl } from '~/utils/getWorkspaceUrl';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
-const StyledContentContainer = styled(motion.div)`
-  margin-bottom: ${({ theme }) => theme.spacing(8)};
-  margin-top: ${({ theme }) => theme.spacing(4)};
-  min-width: 200px;
-`;
-
-const StyledForm = styled.form`
-  align-items: center;
+const StyledWorkspaceContainer = styled.div`
+  background-color: ${themeCssVariables.background.primary};
+  border: 1px solid ${themeCssVariables.border.color.medium};
+  border-radius: ${themeCssVariables.border.radius.md};
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  width: 100%;
+
+  > * {
+    border-bottom: 1px solid ${themeCssVariables.border.color.medium};
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+`;
+
+const StyledWorkspaceItem = styled.div`
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: row;
+  height: ${themeCssVariables.spacing[15]};
+  justify-content: space-between;
+  overflow: hidden;
+
+  padding: 0;
+  width: 100%;
+
+  &:hover {
+    background-color: ${themeCssVariables.background.transparent.light};
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+`;
+
+const StyledWorkspaceContent = styled.div`
+  align-items: center;
+  display: flex;
+  gap: ${themeCssVariables.spacing[4]};
+  padding: 0 ${themeCssVariables.spacing[4]};
   width: 100%;
 `;
 
+const StyledWorkspaceTextContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+`;
+
+const StyledWorkspaceLogo = styled.div`
+  align-items: center;
+  background-color: ${themeCssVariables.background.transparent.light};
+  border-radius: ${themeCssVariables.border.radius.sm};
+  display: flex;
+  height: ${themeCssVariables.spacing[6]};
+  justify-content: center;
+  width: ${themeCssVariables.spacing[6]};
+`;
+
+const StyledWorkspaceName = styled.div`
+  color: ${themeCssVariables.font.color.primary};
+  font-weight: ${themeCssVariables.font.weight.medium};
+  padding-bottom: ${themeCssVariables.spacing[1]};
+`;
+
+const StyledWorkspaceUrl = styled.div`
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.xs};
+`;
+
+const StyledChevronIcon = styled.div`
+  align-items: center;
+  color: ${themeCssVariables.font.color.tertiary};
+  display: flex;
+`;
+
+const StyledForgotPasswordLinkContainer = styled.div`
+  display: flex;
+  justify-content: center;
+  padding-top: ${themeCssVariables.spacing[4]};
+`;
+
 export const SignInUpGlobalScopeForm = () => {
-  const authProviders = useRecoilValue(authProvidersState);
-  const signInUpStep = useRecoilValue(signInUpStepState);
-
-  const { checkUserExists } = useAuth();
-  const { readCaptchaToken } = useReadCaptchaToken();
-  const { redirectToWorkspaceDomain } = useRedirectToWorkspaceDomain();
-  const setSignInUpStep = useSetRecoilState(signInUpStepState);
-  const [signInUpMode, setSignInUpMode] = useRecoilState(signInUpModeState);
-
-  const isRequestingCaptchaToken = useRecoilValue(
-    isRequestingCaptchaTokenState,
-  );
-
-  const { enqueueSnackBar } = useSnackBar();
-  const { requestFreshCaptchaToken } = useRequestFreshCaptchaToken();
-
-  const [showErrors, setShowErrors] = useState(false);
+  const theme = useTheme();
+  const authProviders = useAtomStateValue(authProvidersState);
+  const isDDLLocked = useAtomStateValue(isDDLLockedState);
+  const signInUpStep = useAtomStateValue(signInUpStepState);
+  const setSignInUpStep = useSetAtomState(signInUpStepState);
+  const { buildWorkspaceUrl } = useBuildWorkspaceUrl();
+  const availableWorkspaces = useAtomStateValue(availableWorkspacesState);
+  const { t } = useLingui();
 
   const { form } = useSignInUpForm();
-  const { pathname } = useLocation();
+  const { handleResetPassword } = useHandleResetPassword();
+  const returnToPath = useAtomStateValue(returnToPathState);
 
-  const { submitCredentials } = useSignInUp(form);
+  useQuery(GetWorkspaceCreationDefaultsDocument, {
+    skip: signInUpStep !== SignInUpStep.WorkspaceSelection,
+  });
 
-  const handleSubmit = async () => {
-    if (isDefined(form?.formState?.errors?.email)) {
-      setShowErrors(true);
-      return;
-    }
+  const getAvailableWorkspaceUrl = (availableWorkspace: AvailableWorkspace) => {
+    const { pathname, searchParams } = getAvailableWorkspacePathAndSearchParams(
+      availableWorkspace,
+      { email: form.getValues('email') },
+    );
 
-    if (signInUpStep === SignInUpStep.Password) {
-      await submitCredentials(form.getValues());
-      return;
-    }
-
-    const token = await readCaptchaToken();
-    await checkUserExists.checkUserExistsQuery({
-      variables: {
-        email: form.getValues('email').toLowerCase().trim(),
-        captchaToken: token,
-      },
-      onError: (error) => {
-        enqueueSnackBar(`${error.message}`, {
-          variant: SnackBarVariant.Error,
-        });
-      },
-      onCompleted: async (data) => {
-        requestFreshCaptchaToken();
-        const response = data.checkUserExists;
-        if (response.__typename === 'UserExists') {
-          if (response.availableWorkspaces.length >= 1) {
-            const workspace = response.availableWorkspaces[0];
-            return await redirectToWorkspaceDomain(
-              getWorkspaceUrl(workspace.workspaceUrls),
-              pathname,
-              {
-                email: form.getValues('email'),
-              },
-            );
-          }
-        }
-        if (response.__typename === 'UserNotExists') {
-          setSignInUpMode(SignInUpMode.SignUp);
-          setSignInUpStep(SignInUpStep.Password);
-        }
+    return buildWorkspaceUrl({
+      endpoint: getWorkspaceUrl(availableWorkspace.workspaceUrls),
+      pathname,
+      searchParams: {
+        ...searchParams,
+        ...(isNonEmptyString(returnToPath) ? { returnToPath } : {}),
       },
     });
   };
 
-  const onEmailChange = (email: string) => {
-    if (email !== form.getValues('email')) {
-      setSignInUpStep(SignInUpStep.Email);
-    }
-  };
+  const socialSsoAction = isCreateNewWorkspaceActionRequested()
+    ? CREATE_NEW_WORKSPACE_ACTION
+    : 'list-available-workspaces';
+
+  const availableWorkspacesList = [
+    ...availableWorkspaces.availableWorkspacesForSignIn,
+    ...availableWorkspaces.availableWorkspacesForSignUp,
+  ];
 
   return (
     <>
-      <StyledContentContainer>
-        {authProviders.google && <SignInUpWithGoogle />}
-        {authProviders.microsoft && <SignInUpWithMicrosoft />}
-        {(authProviders.google || authProviders.microsoft) && (
-          <HorizontalSeparator />
-        )}
-        {/* eslint-disable-next-line react/jsx-props-no-spreading */}
-        <FormProvider {...form}>
-          <StyledForm onSubmit={form.handleSubmit(handleSubmit)}>
-            <SignInUpEmailField
-              showErrors={showErrors}
-              onInputChange={onEmailChange}
-            />
-            {signInUpStep === SignInUpStep.Password && (
-              <SignInUpPasswordField
-                showErrors={showErrors}
-                signInUpMode={signInUpMode}
-              />
+      {signInUpStep === SignInUpStep.WorkspaceSelection && (
+        <StyledOnboardingContentContainer>
+          <StyledWorkspaceContainer>
+            {availableWorkspacesList.map((availableWorkspace, index) => (
+              <OnboardingStepAnimatedItem
+                key={availableWorkspace.id}
+                index={index}
+              >
+                <UndecoratedLink
+                  to={getAvailableWorkspaceUrl(availableWorkspace)}
+                >
+                  <StyledWorkspaceItem>
+                    <StyledWorkspaceContent>
+                      <Avatar
+                        name={availableWorkspace.displayName || ''}
+                        colorSeed={getWorkspaceAvatarColorSeed(
+                          availableWorkspace.displayName,
+                        )}
+                        src={getAbsoluteImageUrl(
+                          availableWorkspace.logo ?? DEFAULT_WORKSPACE_LOGO,
+                        )}
+                        size="lg"
+                      />
+                      <StyledWorkspaceTextContainer>
+                        <StyledWorkspaceName>
+                          {availableWorkspace.displayName ||
+                            availableWorkspace.id}
+                        </StyledWorkspaceName>
+                        <StyledWorkspaceUrl>
+                          {
+                            new URL(
+                              getWorkspaceUrl(availableWorkspace.workspaceUrls),
+                            ).hostname
+                          }
+                        </StyledWorkspaceUrl>
+                      </StyledWorkspaceTextContainer>
+                      <StyledChevronIcon>
+                        <IconChevronRight size={theme.icon.size.md} />
+                      </StyledChevronIcon>
+                    </StyledWorkspaceContent>
+                  </StyledWorkspaceItem>
+                </UndecoratedLink>
+              </OnboardingStepAnimatedItem>
+            ))}
+            {!isDDLLocked && (
+              <OnboardingStepAnimatedItem
+                index={availableWorkspacesList.length}
+              >
+                <StyledWorkspaceItem
+                  onClick={() =>
+                    setSignInUpStep(SignInUpStep.WorkspaceCreation)
+                  }
+                >
+                  <StyledWorkspaceContent>
+                    <StyledWorkspaceLogo>
+                      <IconPlus size={theme.icon.size.lg} />
+                    </StyledWorkspaceLogo>
+                    <StyledWorkspaceTextContainer>
+                      <StyledWorkspaceName>{t`Create a workspace`}</StyledWorkspaceName>
+                    </StyledWorkspaceTextContainer>
+                    <StyledChevronIcon>
+                      <IconChevronRight size={theme.icon.size.md} />
+                    </StyledChevronIcon>
+                  </StyledWorkspaceContent>
+                </StyledWorkspaceItem>
+              </OnboardingStepAnimatedItem>
             )}
-            <MainButton
-              disabled={isRequestingCaptchaToken}
-              title={
-                signInUpStep === SignInUpStep.Password ? 'Sign Up' : 'Continue'
-              }
-              type="submit"
-              variant={
-                signInUpStep === SignInUpStep.Init ? 'secondary' : 'primary'
-              }
-              Icon={() => (form.formState.isSubmitting ? <Loader /> : null)}
-              fullWidth
-            />
-          </StyledForm>
-        </FormProvider>
-      </StyledContentContainer>
+          </StyledWorkspaceContainer>
+        </StyledOnboardingContentContainer>
+      )}
+      {signInUpStep !== SignInUpStep.WorkspaceSelection && (
+        <StyledOnboardingContentContainer>
+          {authProviders.google && (
+            <SignInUpWithGoogle action={socialSsoAction} isGlobalScope />
+          )}
+          {authProviders.microsoft && (
+            <SignInUpWithMicrosoft action={socialSsoAction} isGlobalScope />
+          )}
+          {(authProviders.google || authProviders.microsoft) && (
+            <Separator style={{ marginBlock: themeCssVariables.spacing[3] }} />
+          )}
+          {/* oxlint-disable-next-line react/jsx-props-no-spreading */}
+          <FormProvider {...form}>
+            <SignInUpWithCredentials isGlobalScope />
+          </FormProvider>
+          {signInUpStep === SignInUpStep.Password && (
+            <StyledForgotPasswordLinkContainer>
+              <Button
+                variant="link"
+                onClick={handleResetPassword(form.getValues('email'))}
+              >
+                <Trans>Forgot your password?</Trans>
+              </Button>
+            </StyledForgotPasswordLinkContainer>
+          )}
+        </StyledOnboardingContentContainer>
+      )}
     </>
   );
 };

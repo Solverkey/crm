@@ -1,56 +1,56 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 
 import { EventRow } from '@/activities/timeline-activities/components/EventRow';
-import { EventGroup } from '@/activities/timeline-activities/utils/groupEventsByMonth';
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { TIMELINE_ICON_SLOT_SIZE } from '@/activities/timeline-activities/constants/TimelineIconSlotSize';
+import { type EventGroup } from '@/activities/timeline-activities/utils/groupEventsByMonth';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 type EventsGroupProps = {
   group: EventGroup;
   month: string;
   year?: number;
-  mainObjectMetadataItem: ObjectMetadataItem | null;
+  mainObjectMetadataItem: EnrichedObjectMetadataItem | null;
 };
 
 const StyledActivityGroup = styled.div`
   display: flex;
   flex-flow: column;
-  gap: ${({ theme }) => theme.spacing(4)};
-  margin-bottom: ${({ theme }) => theme.spacing(4)};
+  gap: ${themeCssVariables.spacing[4]};
+  margin-bottom: ${themeCssVariables.spacing[4]};
   width: 100%;
 `;
 
 const StyledActivityGroupContainer = styled.div`
-  margin-bottom: ${({ theme }) => theme.spacing(3)};
-  margin-top: ${({ theme }) => theme.spacing(3)};
+  margin-bottom: ${themeCssVariables.spacing[3]};
+  margin-top: ${themeCssVariables.spacing[3]};
   position: relative;
 `;
 
 const StyledActivityGroupBar = styled.div`
-  align-items: center;
-  background: ${({ theme }) => theme.background.secondary};
-  border: 1px solid ${({ theme }) => theme.border.color.light};
-  border-radius: ${({ theme }) => theme.border.radius.md};
-  display: flex;
-  flex-direction: column;
+  background: ${themeCssVariables.background.secondary};
+  border: 1px solid ${themeCssVariables.border.color.light};
+  border-radius: ${themeCssVariables.border.radius.md};
   height: 100%;
-  justify-content: center;
+  inset-inline-start: 0;
   position: absolute;
   top: 0;
-  width: 24px;
+  width: ${TIMELINE_ICON_SLOT_SIZE}px;
 `;
 
 const StyledMonthSeperator = styled.div`
   align-items: center;
   align-self: stretch;
-  color: ${({ theme }) => theme.font.color.light};
+  color: ${themeCssVariables.font.color.light};
   display: flex;
-  gap: ${({ theme }) => theme.spacing(4)};
-  font-weight: ${({ theme }) => theme.font.weight.semiBold};
-  font-size: ${({ theme }) => theme.font.size.xs};
+  font-size: ${themeCssVariables.font.size.xs};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  gap: ${themeCssVariables.spacing[4]};
 `;
 const StyledMonthSeperatorLine = styled.div`
-  background: ${({ theme }) => theme.border.color.light};
-  border-radius: 50px;
+  background: ${themeCssVariables.border.color.light};
+  border-radius: ${themeCssVariables.border.radius.pill};
+  corner-shape: round;
   flex: 1 0 0;
   height: 1px;
 `;

@@ -1,8 +1,15 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { WorkflowActionType } from '@/workflow/types/Workflow';
-import { FieldMetadataType } from '~/generated/graphql';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { isHiddenSystemField } from '@/object-metadata/utils/isHiddenSystemField';
+import { isConfiguredJunctionRelationField } from '@/object-record/record-field/ui/utils/junction/isConfiguredJunctionRelationField';
+import {
+  type WorkflowActionType,
+  type WorkflowTriggerType,
+} from '@/workflow/types/Workflow';
+import { CustomError } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { FieldMetadataType } from '~/generated-metadata/graphql';
 
-const DISPLAYABLE_FIELD_TYPES_FOR_UPDATE = [
+const SUPPORTED_FORM_FIELD_TYPES = [
   FieldMetadataType.TEXT,
   FieldMetadataType.NUMBER,
   FieldMetadataType.DATE,
@@ -18,6 +25,10 @@ const DISPLAYABLE_FIELD_TYPES_FOR_UPDATE = [
   FieldMetadataType.DATE_TIME,
   FieldMetadataType.RAW_JSON,
   FieldMetadataType.UUID,
+  FieldMetadataType.ARRAY,
+  FieldMetadataType.RELATION,
+  FieldMetadataType.MORPH_RELATION,
+  FieldMetadataType.RICH_TEXT,
 ];
 
 export const shouldDisplayFormField = ({
@@ -25,28 +36,53 @@ export const shouldDisplayFormField = ({
   actionType,
 }: {
   fieldMetadataItem: FieldMetadataItem;
-  actionType: WorkflowActionType;
+  actionType: WorkflowActionType | WorkflowTriggerType;
 }) => {
-  let isTypeAllowedForAction = false;
+  if (!SUPPORTED_FORM_FIELD_TYPES.includes(fieldMetadataItem.type)) {
+    return false;
+  }
+
+  const isIdField = fieldMetadataItem.name === 'id';
+
+  const isNotSupportedRelation =
+    (fieldMetadataItem.type === FieldMetadataType.RELATION ||
+      fieldMetadataItem.type === FieldMetadataType.MORPH_RELATION) &&
+    fieldMetadataItem.settings?.['relationType'] !== 'MANY_TO_ONE';
 
   switch (actionType) {
     case 'CREATE_RECORD':
-      isTypeAllowedForAction =
-        fieldMetadataItem.type !== FieldMetadataType.RELATION ||
-        fieldMetadataItem.settings?.['relationType'] === 'MANY_TO_ONE';
-      break;
     case 'UPDATE_RECORD':
-      isTypeAllowedForAction =
-        DISPLAYABLE_FIELD_TYPES_FOR_UPDATE.includes(fieldMetadataItem.type) ||
-        fieldMetadataItem.settings?.['relationType'] === 'MANY_TO_ONE';
-      break;
+      return (
+        (!isNotSupportedRelation ||
+          isConfiguredJunctionRelationField(fieldMetadataItem)) &&
+        (fieldMetadataItem.isUIEditable ?? true) &&
+        !isHiddenSystemField(fieldMetadataItem) &&
+        fieldMetadataItem.isActive
+      );
+    case 'UPSERT_RECORD':
+      return (
+        (!isNotSupportedRelation &&
+          (fieldMetadataItem.isUIEditable ?? true) &&
+          !isHiddenSystemField(fieldMetadataItem) &&
+          fieldMetadataItem.isActive) ||
+        isIdField
+      );
+    case 'FIND_RECORDS':
+      return (
+        !isNotSupportedRelation &&
+        (!isHiddenSystemField(fieldMetadataItem) || isIdField) &&
+        fieldMetadataItem.isActive
+      );
+    case 'DATABASE_EVENT':
+      return (
+        !isNotSupportedRelation &&
+        !isHiddenSystemField(fieldMetadataItem) &&
+        fieldMetadataItem.isActive
+      );
     default:
-      throw new Error(`Action "${actionType}" is not supported`);
+      throw new CustomError(
+        doNotTranslate(`Action "${actionType}" is not supported`),
+        'UNSUPPORTED_ACTION_TYPE',
+      );
   }
-
-  return (
-    isTypeAllowedForAction &&
-    !fieldMetadataItem.isSystem &&
-    fieldMetadataItem.isActive
-  );
 };

@@ -1,60 +1,108 @@
-import { DateTime } from 'luxon';
-import { useState } from 'react';
+import { addDays } from 'date-fns';
+import { SETTINGS_DEVELOPERS_PAGE } from '@/settings/developers/constants/SettingsDevelopersPage';
+import { useCallback, useEffect, useState } from 'react';
 
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
 import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
+import { SettingsSkeletonLoader } from '@/settings/components/SettingsSkeletonLoader';
+import { SettingsDevelopersRoleSelector } from '@/settings/developers/components/SettingsDevelopersRoleSelector';
 import { EXPIRATION_DATES } from '@/settings/developers/constants/ExpirationDates';
 import { apiKeyTokenFamilyState } from '@/settings/developers/states/apiKeyTokenFamilyState';
-import { ApiKey } from '@/settings/developers/types/api-key/ApiKey';
-import { SettingsPath } from '@/types/SettingsPath';
 import { Select } from '@/ui/input/components/Select';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useLingui } from '@lingui/react/macro';
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
 import { Key } from 'ts-key-enum';
-import { isDefined } from 'twenty-shared/utils';
-import { H2Title } from 'twenty-ui/display';
-import { Section } from 'twenty-ui/layout';
-import { useGenerateApiKeyTokenMutation } from '~/generated/graphql';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
+import {
+  CreateApiKeyDocument,
+  GenerateApiKeyTokenDocument,
+  GetApiKeyRolesDocument,
+  GetApiKeysDocument,
+} from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import { SETTINGS_DEVELOPERS_TABS } from '@/settings/developers/constants/SettingsDevelopersTabs';
+import { Section } from 'twenty-ui/components/layout';
 
 export const SettingsDevelopersApiKeysNew = () => {
-  const { t } = useLingui();
-  const [generateOneApiKeyToken] = useGenerateApiKeyTokenMutation();
+  const { t, i18n } = useLingui();
+  const [generateOneApiKeyToken] = useMutation(GenerateApiKeyTokenDocument);
   const navigateSettings = useNavigateSettings();
+  const { data: rolesData, loading: rolesLoading } = useQuery(
+    GetApiKeyRolesDocument,
+  );
+  const roles = rolesData?.getApiKeyRoles ?? [];
+
   const [formValues, setFormValues] = useState<{
     name: string;
     expirationDate: number | null;
+    roleId: string;
   }>({
     expirationDate: EXPIRATION_DATES[5].value,
     name: '',
+    roleId: '',
   });
 
-  const { createOneRecord: createOneApiKey } = useCreateOneRecord<ApiKey>({
-    objectNameSingular: CoreObjectNameSingular.ApiKey,
+  useEffect(() => {
+    if (isDefined(rolesData?.getApiKeyRoles)) {
+      const apiKeyAssignableRoles = rolesData.getApiKeyRoles.filter(
+        (role) => role.canBeAssignedToApiKeys,
+      );
+      if (apiKeyAssignableRoles.length > 0) {
+        setFormValues((prev) => {
+          if (!prev.roleId) {
+            return { ...prev, roleId: apiKeyAssignableRoles[0].id };
+          }
+          return prev;
+        });
+      }
+    }
+  }, [rolesData]);
+
+  const [createApiKey] = useMutation(CreateApiKeyDocument, {
+    refetchQueries: [GetApiKeysDocument],
+    awaitRefetchQueries: true,
   });
 
-  const setApiKeyTokenCallback = useRecoilCallback(
-    ({ set }) =>
-      (apiKeyId: string, token: string) => {
-        set(apiKeyTokenFamilyState(apiKeyId), token);
-      },
-    [],
+  const jotaiStore = useStore();
+
+  const setApiKeyTokenCallback = useCallback(
+    (apiKeyId: string, token: string) => {
+      jotaiStore.set(apiKeyTokenFamilyState.atomFamily(apiKeyId), token);
+    },
+    [jotaiStore],
   );
 
   const handleSave = async () => {
-    const expiresAt = DateTime.now()
-      .plus({ days: formValues.expirationDate ?? 30 })
-      .toString();
+    if (!formValues.name) {
+      return;
+    }
 
-    const newApiKey = await createOneApiKey?.({
-      name: formValues.name,
-      expiresAt,
+    const expiresAt = addDays(
+      new Date(),
+      formValues.expirationDate ?? 30,
+    ).toISOString();
+
+    const roleIdToUse = formValues.roleId;
+
+    if (!roleIdToUse) {
+      return;
+    }
+
+    const { data: newApiKeyData } = await createApiKey({
+      variables: {
+        input: {
+          name: formValues.name.trim(),
+          expiresAt,
+          roleId: roleIdToUse,
+        },
+      },
     });
+
+    const newApiKey = newApiKeyData?.createApiKey;
 
     if (!newApiKey) {
       return;
@@ -77,18 +125,29 @@ export const SettingsDevelopersApiKeysNew = () => {
       });
     }
   };
-  const canSave = !!formValues.name && createOneApiKey;
+
+  const canSave = !!formValues.name && !!formValues.roleId;
+
+  if (rolesLoading) {
+    return <SettingsSkeletonLoader />;
+  }
+
   return (
-    <SubMenuTopBarContainer
+    <SettingsPageLayout
       title={t`New key`}
       links={[
         {
           children: t`Workspace`,
-          href: getSettingsPath(SettingsPath.Workspace),
+          href: getSettingsPath(SettingsPath.General),
         },
         {
-          children: t`APIs`,
-          href: getSettingsPath(SettingsPath.APIs),
+          children: t(SETTINGS_DEVELOPERS_PAGE.label),
+          href: getSettingsPath(
+            SettingsPath.Developers,
+            undefined,
+            undefined,
+            SETTINGS_DEVELOPERS_TABS.TABS_IDS.API,
+          ),
         },
         { children: t`New Key` },
       ]}
@@ -96,19 +155,32 @@ export const SettingsDevelopersApiKeysNew = () => {
         <SaveAndCancelButtons
           isSaveDisabled={!canSave}
           onCancel={() => {
-            navigateSettings(SettingsPath.APIs);
+            navigateSettings(
+              SettingsPath.Developers,
+              undefined,
+              undefined,
+              undefined,
+              SETTINGS_DEVELOPERS_TABS.TABS_IDS.API,
+            );
           }}
           onSave={handleSave}
         />
       }
     >
       <SettingsPageContainer>
-        <Section>
-          <H2Title title={t`Name`} description={t`Name of your API key`} />
-          <TextInput
+        <Section.Root>
+          <Section.Header
+            title={t`Name`}
+            description={t`Name of your API key`}
+          />
+          <SettingsTextInput
+            instanceId="api-key-new-name"
             placeholder={t`E.g. backoffice integration`}
             value={formValues.name}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                return;
+              }
               if (e.key === Key.Enter) {
                 handleSave();
               }
@@ -121,15 +193,34 @@ export const SettingsDevelopersApiKeysNew = () => {
             }}
             fullWidth
           />
-        </Section>
-        <Section>
-          <H2Title
+        </Section.Root>
+        <Section.Root>
+          <Section.Header
+            title={t`Role`}
+            description={t`What this API can do: Select a user role to define its permissions.`}
+          />
+          <SettingsDevelopersRoleSelector
+            value={formValues.roleId}
+            onChange={(roleId) => {
+              setFormValues((prevState) => ({
+                ...prevState,
+                roleId,
+              }));
+            }}
+            roles={roles}
+          />
+        </Section.Root>
+        <Section.Root>
+          <Section.Header
             title={t`Expiration Date`}
             description={t`When the API key will expire.`}
           />
           <Select
             dropdownId="object-field-type-select"
-            options={EXPIRATION_DATES}
+            options={EXPIRATION_DATES.map(({ label, value }) => ({
+              label: i18n._(label),
+              value,
+            }))}
             value={formValues.expirationDate}
             onChange={(value) => {
               setFormValues((prevState) => ({
@@ -138,8 +229,8 @@ export const SettingsDevelopersApiKeysNew = () => {
               }));
             }}
           />
-        </Section>
+        </Section.Root>
       </SettingsPageContainer>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

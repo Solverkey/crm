@@ -1,110 +1,118 @@
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 import { useChangeView } from '@/views/hooks/useChangeView';
 import { useCreateViewFromCurrentView } from '@/views/hooks/useCreateViewFromCurrentView';
+import { ViewType } from '@/views/types/ViewType';
 import { useCloseAndResetViewPicker } from '@/views/view-picker/hooks/useCloseAndResetViewPicker';
+import { viewPickerCalendarFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerCalendarFieldMetadataIdComponentState';
 import { viewPickerInputNameComponentState } from '@/views/view-picker/states/viewPickerInputNameComponentState';
 import { viewPickerIsDirtyComponentState } from '@/views/view-picker/states/viewPickerIsDirtyComponentState';
 import { viewPickerIsPersistingComponentState } from '@/views/view-picker/states/viewPickerIsPersistingComponentState';
-import { viewPickerKanbanFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerKanbanFieldMetadataIdComponentState';
+import { viewPickerMainGroupByFieldMetadataIdComponentState } from '@/views/view-picker/states/viewPickerMainGroupByFieldMetadataIdComponentState';
 import { viewPickerModeComponentState } from '@/views/view-picker/states/viewPickerModeComponentState';
 import { viewPickerSelectedIconComponentState } from '@/views/view-picker/states/viewPickerSelectedIconComponentState';
 import { viewPickerTypeComponentState } from '@/views/view-picker/states/viewPickerTypeComponentState';
-import { useRecoilCallback } from 'recoil';
-import { v4 } from 'uuid';
+import { viewPickerIsPrivateComponentState } from '@/views/view-picker/states/viewPickerIsPrivateComponentState';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
+import { isDefined } from 'twenty-shared/utils';
 
 export const useCreateViewFromCurrentState = () => {
   const { closeAndResetViewPicker } = useCloseAndResetViewPicker();
 
-  const viewPickerInputNameCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerInputNameCallbackState = useAtomComponentStateCallbackState(
     viewPickerInputNameComponentState,
   );
 
-  const viewPickerSelectedIconCallbackState = useRecoilComponentCallbackStateV2(
-    viewPickerSelectedIconComponentState,
-  );
+  const viewPickerSelectedIconCallbackState =
+    useAtomComponentStateCallbackState(viewPickerSelectedIconComponentState);
 
-  const viewPickerTypeCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerTypeCallbackState = useAtomComponentStateCallbackState(
     viewPickerTypeComponentState,
   );
 
-  const viewPickerKanbanFieldMetadataIdCallbackState =
-    useRecoilComponentCallbackStateV2(
-      viewPickerKanbanFieldMetadataIdComponentState,
+  const viewPickerMainGroupByFieldMetadataIdCallbackState =
+    useAtomComponentStateCallbackState(
+      viewPickerMainGroupByFieldMetadataIdComponentState,
     );
 
-  const viewPickerIsPersistingCallbackState = useRecoilComponentCallbackStateV2(
-    viewPickerIsPersistingComponentState,
-  );
+  const viewPickerCalendarFieldMetadataIdCallbackState =
+    useAtomComponentStateCallbackState(
+      viewPickerCalendarFieldMetadataIdComponentState,
+    );
 
-  const viewPickerIsDirtyCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerIsPersistingCallbackState =
+    useAtomComponentStateCallbackState(viewPickerIsPersistingComponentState);
+
+  const viewPickerIsDirtyCallbackState = useAtomComponentStateCallbackState(
     viewPickerIsDirtyComponentState,
   );
 
-  const viewPickerModeCallbackState = useRecoilComponentCallbackStateV2(
+  const viewPickerModeCallbackState = useAtomComponentStateCallbackState(
     viewPickerModeComponentState,
+  );
+
+  const viewPickerIsPrivateCallbackState = useAtomComponentStateCallbackState(
+    viewPickerIsPrivateComponentState,
   );
 
   const { createViewFromCurrentView } = useCreateViewFromCurrentView();
   const { changeView } = useChangeView();
 
-  const createViewFromCurrentState = useRecoilCallback(
-    ({ snapshot, set }) =>
-      async () => {
-        const name = getSnapshotValue(
-          snapshot,
-          viewPickerInputNameCallbackState,
-        );
-        const iconKey = getSnapshotValue(
-          snapshot,
-          viewPickerSelectedIconCallbackState,
-        );
-        const type = getSnapshotValue(snapshot, viewPickerTypeCallbackState);
-        const kanbanFieldMetadataId = getSnapshotValue(
-          snapshot,
-          viewPickerKanbanFieldMetadataIdCallbackState,
-        );
+  const store = useStore();
 
-        const viewPickerMode = getSnapshotValue(
-          snapshot,
-          viewPickerModeCallbackState,
-        );
+  const createViewFromCurrentState = useCallback(async () => {
+    const name = store.get(viewPickerInputNameCallbackState);
+    const iconKey = store.get(viewPickerSelectedIconCallbackState);
+    const type = store.get(viewPickerTypeCallbackState);
+    const mainGroupByFieldMetadataId = store.get(
+      viewPickerMainGroupByFieldMetadataIdCallbackState,
+    );
+    const calendarFieldMetadataId = store.get(
+      viewPickerCalendarFieldMetadataIdCallbackState,
+    );
 
-        const shouldCopyFiltersAndSortsAndAggregate =
-          viewPickerMode === 'create-from-current';
+    const viewPickerMode = store.get(viewPickerModeCallbackState);
+    const isPrivate = store.get(viewPickerIsPrivateCallbackState);
 
-        const id = v4();
+    const shouldCopyFiltersAndSortsAndAggregate =
+      viewPickerMode === 'create-from-current';
 
-        set(viewPickerIsPersistingCallbackState, true);
-        set(viewPickerIsDirtyCallbackState, false);
+    store.set(viewPickerIsPersistingCallbackState, true);
+    store.set(viewPickerIsDirtyCallbackState, false);
 
-        await createViewFromCurrentView(
-          {
-            id,
-            name,
-            icon: iconKey,
-            type,
-            kanbanFieldMetadataId,
-          },
-          shouldCopyFiltersAndSortsAndAggregate,
-        );
-
-        closeAndResetViewPicker();
-        changeView(id);
+    const createdViewId = await createViewFromCurrentView(
+      {
+        name,
+        icon: iconKey,
+        type,
+        mainGroupByFieldMetadataId:
+          type === ViewType.KANBAN ? mainGroupByFieldMetadataId : null,
+        calendarFieldMetadataId,
+        calendarEndFieldMetadataId: null,
+        isPrivate,
       },
-    [
-      closeAndResetViewPicker,
-      createViewFromCurrentView,
-      changeView,
-      viewPickerInputNameCallbackState,
-      viewPickerIsDirtyCallbackState,
-      viewPickerIsPersistingCallbackState,
-      viewPickerKanbanFieldMetadataIdCallbackState,
-      viewPickerSelectedIconCallbackState,
-      viewPickerTypeCallbackState,
-      viewPickerModeCallbackState,
-    ],
-  );
+      shouldCopyFiltersAndSortsAndAggregate,
+    );
+
+    if (isDefined(createdViewId)) {
+      closeAndResetViewPicker();
+      changeView(createdViewId);
+    }
+  }, [
+    store,
+    closeAndResetViewPicker,
+    createViewFromCurrentView,
+    changeView,
+    viewPickerInputNameCallbackState,
+    viewPickerIsDirtyCallbackState,
+    viewPickerIsPersistingCallbackState,
+    viewPickerMainGroupByFieldMetadataIdCallbackState,
+    viewPickerCalendarFieldMetadataIdCallbackState,
+    viewPickerSelectedIconCallbackState,
+    viewPickerTypeCallbackState,
+    viewPickerModeCallbackState,
+    viewPickerIsPrivateCallbackState,
+  ]);
 
   return { createViewFromCurrentState };
 };

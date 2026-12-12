@@ -1,43 +1,111 @@
-import { getOperationName } from '@apollo/client/utilities';
-import { graphql, GraphQLQuery, http, HttpResponse } from 'msw';
+import { MOCKED_DATE } from '~/testing/constants/MockedDate';
+import { parse, type FieldNode } from 'graphql';
+import { graphql, http, HttpResponse, type GraphQLQuery } from 'msw';
+import { getOperationName } from '~/utils/getOperationName';
 
 import { TRACK_ANALYTICS } from '@/analytics/graphql/queries/track';
-import { GET_CLIENT_CONFIG } from '@/client-config/graphql/queries/getClientConfig';
 import { FIND_MANY_OBJECT_METADATA_ITEMS } from '@/object-metadata/graphql/queries';
 import { GET_CURRENT_USER } from '@/users/graphql/queries/getCurrentUser';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
-import {
-  getCompaniesMock,
-  getCompanyDuplicateMock,
-} from '~/testing/mock-data/companies';
 import { mockedClientConfig } from '~/testing/mock-data/config';
-import { mockedFavoritesData } from '~/testing/mock-data/favorite';
-import { mockedFavoriteFoldersData } from '~/testing/mock-data/favorite-folders';
-import { mockedNotes } from '~/testing/mock-data/notes';
-import { getPeopleRecordConnectionMock } from '~/testing/mock-data/people';
-import { mockedRemoteTables } from '~/testing/mock-data/remote-tables';
+import { mockedNoteRecords } from '~/testing/mock-data/generated/data/notes/mock-notes-data';
+import { mockedPersonRecords } from '~/testing/mock-data/generated/data/people/mock-people-data';
+import { mockedWorkspaceMemberRecords } from '~/testing/mock-data/generated/data/workspaceMembers/mock-workspaceMembers-data';
+import { mockedViews } from '~/testing/mock-data/generated/metadata/views/mock-views-data';
+import { mockedPublicWorkspaceDataBySubdomain } from '~/testing/mock-data/publicWorkspaceDataBySubdomain';
 import { mockedUserData } from '~/testing/mock-data/users';
-import { mockedViewsData } from '~/testing/mock-data/views';
-import { mockWorkspaceMembers } from '~/testing/mock-data/workspace-members';
 
 import { GET_PUBLIC_WORKSPACE_DATA_BY_DOMAIN } from '@/auth/graphql/queries/getPublicWorkspaceDataByDomain';
+import { BILLING_PARTNER_CODE } from '@/settings/billing/graphql/queries/billingPartnerCode';
+import { BILLING_PORTAL_SESSION } from '@/settings/billing/graphql/queries/billingPortalSession';
+import { GET_RESOURCE_CREDIT_USAGE } from '@/settings/billing/graphql/queries/getResourceCreditUsage';
+import { BILLING_PLANS } from '@/settings/billing/graphql/queries/billingPlans';
+import { GET_ROLE } from '@/settings/roles/graphql/queries/getRoleQuery';
 import { GET_ROLES } from '@/settings/roles/graphql/queries/getRolesQuery';
-import { isDefined } from 'twenty-shared/utils';
-import { mockedStandardObjectMetadataQueryResult } from '~/testing/mock-data/generated/mock-metadata-query-result';
-import { getRolesMock } from '~/testing/mock-data/roles';
-import { mockedTasks } from '~/testing/mock-data/tasks';
+import { mockBillingPlans } from '~/testing/mock-data/billing-plans';
+import { mockedCompanyRecords } from '~/testing/mock-data/generated/data/companies/mock-companies-data';
+import { mockedTaskRecords } from '~/testing/mock-data/generated/data/tasks/mock-tasks-data';
+import { mockedStandardObjectMetadataQueryResult } from '~/testing/mock-data/generated/metadata/objects/mock-objects-metadata';
+import { mockedRoles } from '~/testing/mock-data/generated/metadata/roles/mock-roles-data';
+import { mockedCommandMenuItems } from '~/testing/mock-data/generated/metadata/command-menu-items/mock-command-menu-items-data';
+
+import { type Task } from '@/activities/types/Task';
+import { getJunctionRecordsFromRecord } from '@/object-record/record-field/ui/utils/junction/getJunctionRecordsFromRecord';
+import { FIND_MINIMAL_METADATA } from '@/metadata-store/graphql/queries/findMinimalMetadata';
+import {
+  getConnectionTypename,
+  getEdgeTypename,
+  isDefined,
+} from 'twenty-shared/utils';
+import { getEmptyPageInfo } from '@/object-record/cache/utils/getEmptyPageInfo';
+import { getRecordFromRecordNode } from '@/object-record/cache/utils/getRecordFromRecordNode';
+import { mockedApiKeys } from '~/testing/mock-data/generated/metadata/api-keys/mock-api-keys-data';
+import { mockedMinimalMetadata } from '~/testing/mock-data/generated/metadata/minimal/mock-minimal-metadata';
+import { mockedNavigationMenuItems } from '~/testing/mock-data/generated/metadata/navigation-menu-items/mock-navigation-menu-items-data';
 import {
   getWorkflowMock,
   getWorkflowVersionsMock,
   workflowQueryResult,
 } from '~/testing/mock-data/workflow';
 import { oneSucceededWorkflowRunQueryResult } from '~/testing/mock-data/workflow-run';
-import { mockedRemoteServers } from './mock-data/remote-servers';
-import { mockedViewFieldsData } from './mock-data/view-fields';
 
-const peopleMock = getPeopleRecordConnectionMock();
-const companiesMock = getCompaniesMock();
-const duplicateCompanyMock = getCompanyDuplicateMock();
+const peopleMock = [...mockedPersonRecords];
+const companiesMock = [...mockedCompanyRecords];
+const duplicateCompanyMock = {
+  ...mockedCompanyRecords[0],
+  id: '8b40856a-2ec9-4c03-8bc0-c032c89e1824',
+};
+
+const flatTaskRecords = mockedTaskRecords.map((record) =>
+  getRecordFromRecordNode<Task>({ recordNode: record }),
+);
+
+const wrapRecordsAsConnection = (
+  objectNameSingular: string,
+  records: Record<string, unknown>[],
+) => ({
+  __typename: getConnectionTypename(objectNameSingular),
+  edges: records.map((node) => ({
+    __typename: getEdgeTypename(objectNameSingular),
+    node,
+    cursor: '',
+  })),
+  pageInfo: getEmptyPageInfo(),
+  totalCount: records.length,
+});
+
+const getRootFieldNamesFromQuery = (query: string) => {
+  try {
+    const document = parse(query);
+    const operationDefinition = document.definitions.find(
+      (definition) => definition.kind === 'OperationDefinition',
+    );
+
+    if (
+      !operationDefinition ||
+      operationDefinition.kind !== 'OperationDefinition'
+    ) {
+      return [];
+    }
+
+    return operationDefinition.selectionSet.selections
+      .filter((selection): selection is FieldNode => selection.kind === 'Field')
+      .map((selection) => selection.name.value);
+  } catch {
+    return [];
+  }
+};
+
+const createEmptyRecordConnection = () => ({
+  edges: [],
+  pageInfo: {
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+    endCursor: null,
+  },
+  totalCount: 0,
+});
 
 export const metadataGraphql = graphql.link(
   `${REACT_APP_SERVER_BASE_URL}/metadata`,
@@ -90,22 +158,8 @@ export const graphqlMocks = {
       () => {
         return HttpResponse.json({
           data: {
-            getPublicWorkspaceDataByDomain: {
-              id: 'id',
-              logo: 'logo',
-              displayName: 'displayName',
-              workspaceUrls: {
-                customUrl: undefined,
-                subdomainUrl: 'https://twenty.com',
-              },
-              authProviders: {
-                google: true,
-                microsoft: false,
-                password: true,
-                magicLink: false,
-                sso: [],
-              },
-            },
+            getPublicWorkspaceDataByDomain:
+              mockedPublicWorkspaceDataBySubdomain,
           },
         });
       },
@@ -114,13 +168,6 @@ export const graphqlMocks = {
       return HttpResponse.json({
         data: {
           track: { success: 1, __typename: 'TRACK_ANALYTICS' },
-        },
-      });
-    }),
-    graphql.query(getOperationName(GET_CLIENT_CONFIG) ?? '', () => {
-      return HttpResponse.json({
-        data: {
-          clientConfig: mockedClientConfig,
         },
       });
     }),
@@ -135,6 +182,47 @@ export const graphqlMocks = {
         });
       },
     ),
+    metadataGraphql.query(getOperationName(FIND_MINIMAL_METADATA) ?? '', () => {
+      return HttpResponse.json({
+        data: { minimalMetadata: mockedMinimalMetadata },
+      });
+    }),
+    metadataGraphql.query('FindManyViews', ({ variables }) => {
+      return HttpResponse.json({
+        data: {
+          getViews: mockedViews.filter(
+            (view) =>
+              !isDefined(variables.objectMetadataId) ||
+              view.objectMetadataId === variables.objectMetadataId,
+          ),
+        },
+      });
+    }),
+    metadataGraphql.query('FindAllRecordPageLayouts', () => {
+      return HttpResponse.json({
+        data: { getPageLayouts: [] },
+      });
+    }),
+    metadataGraphql.query('FindAllRecordFormPageLayouts', () => {
+      return HttpResponse.json({
+        data: { getPageLayouts: [] },
+      });
+    }),
+    metadataGraphql.query('FindManyLogicFunctions', () => {
+      return HttpResponse.json({
+        data: { findManyLogicFunctions: [] },
+      });
+    }),
+    metadataGraphql.query('FindManyNavigationMenuItems', () => {
+      return HttpResponse.json({
+        data: { navigationMenuItems: mockedNavigationMenuItems },
+      });
+    }),
+    metadataGraphql.query('FindManyCommandMenuItems', () => {
+      return HttpResponse.json({
+        data: { commandMenuItems: mockedCommandMenuItems },
+      });
+    }),
     graphql.query('SearchPeople', () => {
       return HttpResponse.json({
         data: {
@@ -187,99 +275,91 @@ export const graphqlMocks = {
       });
     }),
     graphql.query('Search', () => {
+      const personSearchEdges = peopleMock
+        .slice(0, 2)
+        .map((person: Record<string, unknown>, index: number) => ({
+          node: {
+            __typename: 'SearchRecordDTO',
+            recordId: person.id,
+            objectNameSingular: 'person',
+            objectLabelSingular: 'Person',
+            label:
+              `${(person.name as Record<string, string>)?.firstName ?? ''} ${(person.name as Record<string, string>)?.lastName ?? ''}`.trim(),
+            imageUrl: '',
+            tsRankCD: 0.2,
+            tsRank: 0.12158542,
+          },
+          cursor: `cursor-${index + 1}`,
+        }));
+
+      const companySearchEdges = companiesMock
+        .slice(0, 2)
+        .map((company: Record<string, unknown>, index: number) => ({
+          node: {
+            __typename: 'SearchRecordDTO',
+            recordId: company.id,
+            objectNameSingular: 'company',
+            objectLabelSingular: 'Company',
+            label: company.name,
+            imageUrl: '',
+            tsRankCD: 0.2,
+            tsRank: 0.12158542,
+          },
+          cursor: `cursor-${personSearchEdges.length + index + 1}`,
+        }));
+
+      const allEdges = [...personSearchEdges, ...companySearchEdges];
+
       return HttpResponse.json({
         data: {
           search: {
-            edges: [
-              {
-                node: {
-                  __typename: 'SearchRecordDTO',
-                  recordId: '20202020-2d40-4e49-8df4-9c6a049191de',
-                  objectNameSingular: 'person',
-                  label: 'Louis Duss',
-                  imageUrl: '',
-                  tsRankCD: 0.2,
-                  tsRank: 0.12158542,
-                },
-                cursor: 'cursor-1',
-              },
-              {
-                node: {
-                  __typename: 'SearchRecordDTO',
-                  recordId: '20202020-3ec3-4fe3-8997-b76aa0bfa408',
-                  objectNameSingular: 'company',
-                  label: 'Linkedin',
-                  imageUrl: 'https://twenty-icons.com/linkedin.com',
-                  tsRankCD: 0.2,
-                  tsRank: 0.12158542,
-                },
-                cursor: 'cursor-2',
-              },
-              {
-                node: {
-                  __typename: 'SearchRecordDTO',
-                  recordId: '20202020-3f74-492d-a101-2a70f50a1645',
-                  objectNameSingular: 'company',
-                  label: 'Libeo',
-                  imageUrl: 'https://twenty-icons.com/libeo.io',
-                  tsRankCD: 0.2,
-                  tsRank: 0.12158542,
-                },
-                cursor: 'cursor-3',
-              },
-              {
-                node: {
-                  __typename: 'SearchRecordDTO',
-                  recordId: '20202020-ac73-4797-824e-87a1f5aea9e0',
-                  objectNameSingular: 'person',
-                  label: 'Sylvie Palmer',
-                  imageUrl: '',
-                  tsRankCD: 0.1,
-                  tsRank: 0.06079271,
-                },
-                cursor: 'cursor-4',
-              },
-            ],
+            edges: allEdges,
             pageInfo: {
               hasNextPage: true,
-              endCursor: 'cursor-4',
+              endCursor: allEdges[allEdges.length - 1]?.cursor ?? null,
             },
           },
         },
       });
     }),
+    graphql.query('CombinedFindManyRecords', ({ query }) => {
+      const rootFieldNames = getRootFieldNamesFromQuery(query ?? '');
+      const data = Object.fromEntries(
+        rootFieldNames.map((fieldName) => [
+          fieldName,
+          createEmptyRecordConnection(),
+        ]),
+      );
+
+      return HttpResponse.json({ data });
+    }),
     graphql.query('FindManyViews', ({ variables }) => {
       const objectMetadataId = variables.filter?.objectMetadataId?.eq;
       const viewType = variables.filter?.type?.eq;
 
+      const filtered = mockedViews.filter(
+        (view) =>
+          (isDefined(objectMetadataId)
+            ? view?.objectMetadataId === objectMetadataId
+            : true) && (isDefined(viewType) ? view?.type === viewType : true),
+      );
+
       return HttpResponse.json({
         data: {
           views: {
-            edges: mockedViewsData
-              .filter(
-                (view) =>
-                  (isDefined(objectMetadataId)
-                    ? view?.objectMetadataId === objectMetadataId
-                    : true) &&
-                  (isDefined(viewType) ? view?.type === viewType : true),
-              )
-              .map((view) => ({
-                node: {
-                  ...view,
-                  viewFields: {
-                    edges: mockedViewFieldsData
-                      .filter((viewField) => viewField.viewId === view.id)
-                      .map((viewField) => ({
-                        node: viewField,
-                        cursor: null,
-                      })),
-                    totalCount: mockedViewFieldsData.filter(
-                      (viewField) => viewField.viewId === view.id,
-                    ).length,
-                  },
+            edges: filtered.map((view) => ({
+              node: {
+                ...view,
+                viewFields: {
+                  edges: view.viewFields.map((viewField) => ({
+                    node: viewField,
+                    cursor: null,
+                  })),
+                  totalCount: view.viewFields.length,
                 },
-                cursor: null,
-              })),
+              },
+              cursor: null,
+            })),
             pageInfo: {
               hasNextPage: false,
               hasPreviousPage: false,
@@ -293,61 +373,26 @@ export const graphqlMocks = {
     graphql.query('SearchWorkspaceMembers', () => {
       return HttpResponse.json({
         data: {
-          searchWorkspaceMembers: {
-            edges: mockWorkspaceMembers.map((member) => ({
-              node: {
-                ...member,
-                messageParticipants: {
-                  edges: [],
-                  __typename: 'MessageParticipantConnection',
-                },
-                authoredAttachments: {
-                  edges: [],
-                  __typename: 'AttachmentConnection',
-                },
-                authoredComments: {
-                  edges: [],
-                  __typename: 'CommentConnection',
-                },
-                accountOwnerForCompanies: {
-                  edges: [],
-                  __typename: 'CompanyConnection',
-                },
-                authoredActivities: {
-                  edges: [],
-                  __typename: 'ActivityConnection',
-                },
-                favorites: {
-                  edges: [],
-                  __typename: 'FavoriteConnection',
-                },
-                connectedAccounts: {
-                  edges: [],
-                  __typename: 'ConnectedAccountConnection',
-                },
-                assignedActivities: {
-                  edges: [],
-                  __typename: 'ActivityConnection',
-                },
-              },
-              cursor: null,
-            })),
-          },
+          searchWorkspaceMembers: wrapRecordsAsConnection(
+            'workspaceMember',
+            mockedWorkspaceMemberRecords as Record<string, unknown>[],
+          ),
         },
       });
     }),
     graphql.query('FindManyViewFields', ({ variables }) => {
       const viewId = variables.filter.view.eq;
 
+      const matchingView = mockedViews.find((view) => view.id === viewId);
+      const viewFields = matchingView?.viewFields ?? [];
+
       return HttpResponse.json({
         data: {
           viewFields: {
-            edges: mockedViewFieldsData
-              .filter((viewField) => viewField.viewId === viewId)
-              .map((viewField) => ({
-                node: viewField,
-                cursor: null,
-              })),
+            edges: viewFields.map((viewField) => ({
+              node: viewField,
+              cursor: null,
+            })),
             pageInfo: {
               hasNextPage: false,
               hasPreviousPage: false,
@@ -365,44 +410,7 @@ export const graphqlMocks = {
 
       return HttpResponse.json({
         data: {
-          companies: {
-            edges: mockedData.map((company) => ({
-              node: {
-                ...company,
-                favorites: {
-                  edges: [],
-                  __typename: 'FavoriteConnection',
-                },
-                attachments: {
-                  edges: [],
-                  __typename: 'AttachmentConnection',
-                },
-                people: {
-                  edges: [],
-                  __typename: 'PersonConnection',
-                },
-                opportunities: {
-                  edges: [],
-                  __typename: 'OpportunityConnection',
-                },
-                taskTargets: {
-                  edges: [],
-                  __typename: 'TaskTargetConnection',
-                },
-                noteTargets: {
-                  edges: [],
-                  __typename: 'NoteTargetConnection',
-                },
-              },
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
+          companies: wrapRecordsAsConnection('company', mockedData),
         },
       });
     }),
@@ -410,46 +418,7 @@ export const graphqlMocks = {
       return HttpResponse.json({
         data: {
           companyDuplicates: [
-            {
-              edges: [
-                {
-                  node: {
-                    ...duplicateCompanyMock,
-                    favorites: {
-                      edges: [],
-                      __typename: 'FavoriteConnection',
-                    },
-                    attachments: {
-                      edges: [],
-                      __typename: 'AttachmentConnection',
-                    },
-                    people: {
-                      edges: [],
-                      __typename: 'PersonConnection',
-                    },
-                    opportunities: {
-                      edges: [],
-                      __typename: 'OpportunityConnection',
-                    },
-                    taskTargets: {
-                      edges: [],
-                      __typename: 'TaskTargetConnection',
-                    },
-                    noteTargets: {
-                      edges: [],
-                      __typename: 'NoteTargetConnection',
-                    },
-                  },
-                  cursor: null,
-                },
-              ],
-              pageInfo: {
-                hasNextPage: false,
-                hasPreviousPage: false,
-                startCursor: null,
-                endCursor: null,
-              },
-            },
+            wrapRecordsAsConnection('company', [duplicateCompanyMock]),
           ],
         },
       });
@@ -457,126 +426,35 @@ export const graphqlMocks = {
     graphql.query('FindManyPeople', () => {
       return HttpResponse.json({
         data: {
-          people: {
-            edges: peopleMock.map((person) => ({
-              node: person,
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
+          people: wrapRecordsAsConnection('person', peopleMock),
         },
       });
     }),
     graphql.query('FindManyNotes', () => {
       return HttpResponse.json({
         data: {
-          activities: {
-            edges: mockedNotes.map(({ noteTargets, ...rest }) => ({
-              node: {
-                ...rest,
-                noteTargets: {
-                  edges: noteTargets?.map((t) => ({ node: t })),
-                },
-                attachments: {
-                  edges: [],
-                },
-              },
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
+          notes: wrapRecordsAsConnection('note', [...mockedNoteRecords]),
         },
       });
     }),
     graphql.query('FindManyTasks', () => {
       return HttpResponse.json({
         data: {
-          tasks: {
-            edges: mockedTasks.map(({ taskTargets, ...rest }) => ({
-              node: {
-                ...rest,
-                taskTargets: {
-                  edges: taskTargets?.map((t) => ({ node: t })),
-                },
-                attachments: {
-                  edges: [],
-                },
-              },
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
+          tasks: wrapRecordsAsConnection('task', [...mockedTaskRecords]),
         },
       });
     }),
     graphql.query('FindManyTaskTargets', () => {
+      const taskTargetNodes = flatTaskRecords.flatMap((task) =>
+        getJunctionRecordsFromRecord({
+          record: task,
+          junctionFieldName: 'taskTargets',
+        }),
+      );
+
       return HttpResponse.json({
         data: {
-          taskTargets: {
-            edges: mockedTasks.flatMap((task) =>
-              task.taskTargets.map((target) => ({
-                node: target,
-                cursor: null,
-              })),
-            ),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
-        },
-      });
-    }),
-    graphql.query('FindManyFavoriteFolders', () => {
-      return HttpResponse.json({
-        data: {
-          favoriteFolders: {
-            edges: mockedFavoriteFoldersData.map((favoriteFolder) => ({
-              node: favoriteFolder,
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
-        },
-      });
-    }),
-    graphql.query('FindManyFavorites', () => {
-      return HttpResponse.json({
-        data: {
-          favorites: {
-            edges: mockedFavoritesData.map((favorite) => ({
-              node: favorite,
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
+          taskTargets: wrapRecordsAsConnection('taskTarget', taskTargetNodes),
         },
       });
     }),
@@ -598,66 +476,10 @@ export const graphqlMocks = {
     graphql.query('FindManyWorkspaceMembers', () => {
       return HttpResponse.json({
         data: {
-          workspaceMembers: {
-            edges: mockWorkspaceMembers.map((member) => ({
-              node: {
-                ...member,
-                messageParticipants: {
-                  edges: [],
-                  __typename: 'MessageParticipantConnection',
-                },
-                authoredAttachments: {
-                  edges: [],
-                  __typename: 'AttachmentConnection',
-                },
-                authoredComments: {
-                  edges: [],
-                  __typename: 'CommentConnection',
-                },
-                accountOwnerForCompanies: {
-                  edges: [],
-                  __typename: 'CompanyConnection',
-                },
-                authoredActivities: {
-                  edges: [],
-                  __typename: 'ActivityConnection',
-                },
-                favorites: {
-                  edges: [],
-                  __typename: 'FavoriteConnection',
-                },
-                connectedAccounts: {
-                  edges: [],
-                  __typename: 'ConnectedAccountConnection',
-                },
-                assignedActivities: {
-                  edges: [],
-                  __typename: 'ActivityConnection',
-                },
-              },
-              cursor: null,
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              hasPreviousPage: false,
-              startCursor: null,
-              endCursor: null,
-            },
-          },
-        },
-      });
-    }),
-    graphql.query('GetOneDatabaseConnection', () => {
-      return HttpResponse.json({
-        data: {
-          findOneRemoteServerById: mockedRemoteServers[0],
-        },
-      });
-    }),
-    graphql.query('GetManyRemoteTables', () => {
-      return HttpResponse.json({
-        data: {
-          findDistantTablesWithStatus: mockedRemoteTables,
+          workspaceMembers: wrapRecordsAsConnection(
+            'workspaceMember',
+            mockedWorkspaceMemberRecords as Record<string, unknown>[],
+          ),
         },
       });
     }),
@@ -667,26 +489,6 @@ export const graphqlMocks = {
         return HttpResponse.json({
           data: {
             person: peopleMock.find((person) => person.id === objectRecordId),
-          },
-        });
-      },
-    ),
-    graphql.query<GraphQLQuery, { objectRecordId: string }>(
-      'FindOneWebhook',
-      ({ variables: { objectRecordId } }) => {
-        return HttpResponse.json({
-          data: {
-            webhook: {
-              __typename: 'Webhook',
-              id: objectRecordId,
-              createdAt: '2021-08-27T12:00:00Z',
-              updatedAt: '2021-08-27T12:00:00Z',
-              deletedAt: null,
-              targetUrl: 'https://example.com/webhook',
-              description: 'A Sample Description',
-              operations: ['*.created', '*.updated'],
-              secret: 'sample-secret',
-            },
           },
         });
       },
@@ -718,7 +520,62 @@ export const graphqlMocks = {
     graphql.query(getOperationName(GET_ROLES) ?? '', () => {
       return HttpResponse.json({
         data: {
-          getRoles: getRolesMock(),
+          getRoles: mockedRoles,
+          getPermissionFlags: [],
+        },
+      });
+    }),
+    graphql.query(getOperationName(GET_ROLE) ?? '', ({ variables }) => {
+      const role = mockedRoles.find((role) => role.id === variables.id);
+
+      return HttpResponse.json({
+        data: {
+          getRole: role ?? null,
+        },
+      });
+    }),
+    graphql.query(getOperationName(BILLING_PLANS) ?? '', () => {
+      return HttpResponse.json({
+        data: mockBillingPlans,
+      });
+    }),
+    graphql.query(getOperationName(GET_RESOURCE_CREDIT_USAGE) ?? '', () => {
+      return HttpResponse.json({
+        data: {
+          getResourceCreditUsage: [
+            {
+              __typename: 'BillingResourceCreditUsage',
+              productKey: 'RESOURCE_CREDIT',
+              workspaceCreditsUsed: 1000,
+              workspaceCreditsGranted: 500000,
+              workspaceCreditsGrantedForSeats: 0,
+              workspaceCreditsSeats: 0,
+              workspaceCreditsExtraGranted: 0,
+              workspaceCreditsTotalGranted: 500000,
+              unitPriceCents: 1,
+            },
+          ],
+        },
+      });
+    }),
+    graphql.query(getOperationName(BILLING_PARTNER_CODE) ?? '', () => {
+      return HttpResponse.json({
+        data: {
+          billingPartnerCode: {
+            __typename: 'BillingPartnerCode',
+            partnerCode: null,
+            isEditable: true,
+          },
+        },
+      });
+    }),
+    graphql.query(getOperationName(BILLING_PORTAL_SESSION) ?? '', () => {
+      return HttpResponse.json({
+        data: {
+          billingPortalSession: {
+            __typename: 'BillingSession',
+            url: 'https://billing.stripe.com/p/mock-portal-session',
+          },
         },
       });
     }),
@@ -731,6 +588,155 @@ export const graphqlMocks = {
         `,
         { status: 200 },
       );
+    }),
+    metadataGraphql.query('GetApiKeys', () => {
+      return HttpResponse.json({
+        data: {
+          apiKeys: mockedApiKeys,
+        },
+      });
+    }),
+    metadataGraphql.query('GetApiKey', ({ variables }) => {
+      const apiKeyId = variables.input?.id;
+      const apiKey = mockedApiKeys.find((key) => key.id === apiKeyId);
+
+      return HttpResponse.json({
+        data: {
+          apiKey: apiKey ?? null,
+        },
+      });
+    }),
+    metadataGraphql.mutation('CreateApiKey', ({ variables }) => {
+      const input = variables.input;
+      const newApiKey = {
+        __typename: 'ApiKey',
+        id: '20202020-1234-1234-1234-123456789012',
+        name: input.name,
+        expiresAt: input.expiresAt,
+        revokedAt: null,
+        role: {
+          __typename: 'Role',
+          id: input.roleId,
+          label: input.roleId === '2' ? 'Guest' : 'Admin',
+          icon: input.roleId === '2' ? 'IconUser' : 'IconSettings',
+        },
+      };
+
+      return HttpResponse.json({
+        data: {
+          createApiKey: newApiKey,
+        },
+      });
+    }),
+    metadataGraphql.mutation('AssignRoleToApiKey', () => {
+      return HttpResponse.json({
+        data: {
+          assignRoleToApiKey: true,
+        },
+      });
+    }),
+    metadataGraphql.mutation('GenerateApiKeyToken', () => {
+      return HttpResponse.json({
+        data: {
+          generateApiKeyToken: {
+            __typename: 'ApiKeyToken',
+            token: 'test-api-key-token-12345',
+          },
+        },
+      });
+    }),
+    metadataGraphql.mutation('RevokeApiKey', ({ variables }) => {
+      return HttpResponse.json({
+        data: {
+          revokeApiKey: {
+            __typename: 'ApiKey',
+            id: variables.input?.id,
+            name: 'Zapier Integration',
+            expiresAt: '2100-11-06T23:59:59.825Z',
+            revokedAt: MOCKED_DATE,
+            role: {
+              __typename: 'Role',
+              id: '1',
+              label: 'Admin',
+              icon: 'IconSettings',
+            },
+          },
+        },
+      });
+    }),
+    metadataGraphql.mutation('UpdateApiKey', ({ variables }) => {
+      return HttpResponse.json({
+        data: {
+          updateApiKey: {
+            __typename: 'ApiKey',
+            id: variables.input.id,
+            name: variables.input.name || 'Updated API Key',
+            expiresAt: '2100-11-06T23:59:59.825Z',
+            revokedAt: null,
+            role: {
+              __typename: 'Role',
+              id: '1',
+              label: 'Admin',
+              icon: 'IconSettings',
+            },
+          },
+        },
+      });
+    }),
+    metadataGraphql.query('GetWebhooks', () => {
+      return HttpResponse.json({
+        data: {
+          webhooks: [
+            {
+              __typename: 'Webhook',
+              id: '1234',
+              targetUrl: 'https://api.slackbot.io/webhooks/twenty',
+              operations: ['*.created', '*.updated'],
+              description: 'Slack notifications for lead updates',
+              secret: 'sample-secret',
+              role: {
+                __typename: 'Role',
+                id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+              },
+            },
+          ],
+        },
+      });
+    }),
+    metadataGraphql.query('GetApiKeyRoles', () => {
+      return HttpResponse.json({
+        data: {
+          getApiKeyRoles: [
+            {
+              __typename: 'Role',
+              id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+              label: 'Admin',
+              icon: 'IconUserCog',
+              canBeAssignedToApiKeys: true,
+            },
+          ],
+        },
+      });
+    }),
+    metadataGraphql.query('GetWebhook', ({ variables }) => {
+      const webhookId = variables.input?.id;
+
+      return HttpResponse.json({
+        data: {
+          webhook: {
+            __typename: 'Webhook',
+            id: webhookId || '1234',
+            targetUrl: 'https://api.slackbot.io/webhooks/twenty',
+            operations: ['*.created', '*.updated'],
+            description: 'Slack notifications for lead updates',
+            secret: 'sample-secret',
+            role: {
+              __typename: 'Role',
+              id: '20202020-1c25-4d02-bf25-6aeccf7ea419',
+            },
+          },
+        },
+      });
     }),
   ],
 };

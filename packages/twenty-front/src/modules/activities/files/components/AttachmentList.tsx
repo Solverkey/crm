@@ -1,180 +1,145 @@
-import styled from '@emotion/styled';
-import { lazy, ReactElement, Suspense, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { FilePreviewDialog } from '@/ui/field/display/components/FilePreviewDialog';
+import { styled } from '@linaria/react';
+import { useState } from 'react';
 
 import { DropZone } from '@/activities/files/components/DropZone';
 import { useUploadAttachmentFile } from '@/activities/files/hooks/useUploadAttachmentFile';
-import { Attachment } from '@/activities/files/types/Attachment';
+import { type Attachment } from '@/activities/files/types/Attachment';
 import { downloadFile } from '@/activities/files/utils/downloadFile';
-import { ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
+import { type ActivityTargetableObject } from '@/activities/types/ActivityTargetableEntity';
 import { isAttachmentPreviewEnabledState } from '@/client-config/states/isAttachmentPreviewEnabledState';
-import { Modal } from '@/ui/layout/modal/components/Modal';
-import { useRecoilValue } from 'recoil';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
 import { ActivityList } from '@/activities/components/ActivityList';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
-import { IconDownload, IconX } from 'twenty-ui/display';
-import { IconButton } from 'twenty-ui/input';
+import {
+  type AttachmentWithFile,
+  filterAttachmentsWithFile,
+} from '@/activities/files/utils/filterAttachmentsWithFile';
+import { getAttachmentUrl } from '@/activities/utils/getAttachmentUrl';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 import { AttachmentRow } from './AttachmentRow';
-
-const DocumentViewer = lazy(() =>
-  import('@/activities/files/components/DocumentViewer').then((module) => ({
-    default: module.DocumentViewer,
-  })),
-);
+import { useLingui } from '@lingui/react/macro';
 
 type AttachmentListProps = {
   targetableObject: ActivityTargetableObject;
-  title: string;
   attachments: Attachment[];
-  button?: ReactElement | false;
 };
 
 const StyledContainer = styled.div`
   align-items: flex-start;
   align-self: stretch;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  justify-content: center;
-  padding: ${({ theme }) => theme.spacing(2, 6, 6)};
-  width: calc(100% - ${({ theme }) => theme.spacing(12)});
   height: 100%;
-`;
-
-const StyledTitleBar = styled.h3`
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: ${({ theme }) => theme.spacing(4)};
-  margin-top: ${({ theme }) => theme.spacing(4)};
-  place-items: center;
+  min-height: 0;
   width: 100%;
-`;
-
-const StyledTitle = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-weight: ${({ theme }) => theme.font.weight.semiBold};
-`;
-
-const StyledCount = styled.span`
-  color: ${({ theme }) => theme.font.color.light};
-  margin-left: ${({ theme }) => theme.spacing(2)};
 `;
 
 const StyledDropZoneContainer = styled.div`
+  flex: 1;
   height: 100%;
+  min-height: 0;
   width: 100%;
-  overflow: auto;
 `;
 
 const StyledLoadingContainer = styled.div`
   align-items: center;
-  background: ${({ theme }) => theme.background.primary};
+  background: ${themeCssVariables.background.primary};
   display: flex;
-  height: 80vh;
+  height: calc(80vh / var(--t-zoom, 1));
   justify-content: center;
   width: 100%;
 `;
 
 const StyledLoadingText = styled.div`
-  color: ${({ theme }) => theme.font.color.secondary};
-  font-size: ${({ theme }) => theme.font.size.lg};
-  font-weight: ${({ theme }) => theme.font.weight.medium};
+  color: ${themeCssVariables.font.color.secondary};
+  font-size: ${themeCssVariables.font.size.lg};
+  font-weight: ${themeCssVariables.font.weight.medium};
 `;
 
-const StyledHeader = styled.div`
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 40px;
-`;
-
-const StyledModalTitle = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-`;
-
-const StyledModalHeader = styled(Modal.Header)`
-  height: auto;
-  padding: 0;
-`;
-
-const StyledModalContent = styled(Modal.Content)`
-  padding: 0;
-`;
-
-const StyledModal = styled(Modal)`
-  gap: ${({ theme }) => theme.spacing(2)};
-  padding: ${({ theme }) => theme.spacing(3)};
-`;
-
-const StyledButtonContainer = styled.div`
-  display: flex;
-  flex-direction: row;
-  gap: ${({ theme }) => theme.spacing(1)};
-`;
-
-export const PREVIEW_MODAL_ID = 'preview-modal';
+const PREVIEW_MODAL_ID = 'preview-modal';
 
 export const AttachmentList = ({
   targetableObject,
-  title,
   attachments,
-  button,
 }: AttachmentListProps) => {
+  const { t } = useLingui();
   const { uploadAttachmentFile } = useUploadAttachmentFile();
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [previewedAttachment, setPreviewedAttachment] =
-    useState<Attachment | null>(null);
+    useState<AttachmentWithFile | null>(null);
 
-  const isAttachmentPreviewEnabled = useRecoilValue(
+  const isAttachmentPreviewEnabled = useAtomStateValue(
     isAttachmentPreviewEnabledState,
   );
 
-  const { openModal, closeModal } = useModal();
+  const hasDownloadPermission = useHasPermissionFlag(
+    PermissionFlagType.DOWNLOAD_FILE,
+  );
+
+  const hasUploadPermission = useHasPermissionFlag(
+    PermissionFlagType.UPLOAD_FILE,
+  );
+
+  const { openDialog, closeDialog } = useDialog();
+
+  const attachmentsWithFile = filterAttachmentsWithFile(attachments);
 
   const onUploadFile = async (file: File) => {
     await uploadAttachmentFile(file, targetableObject);
   };
 
-  const handlePreview = (attachment: Attachment) => {
-    if (!isAttachmentPreviewEnabled) return;
+  const onUploadFiles = async (files: File[]) => {
+    for (const file of files) {
+      await onUploadFile(file);
+    }
+  };
+
+  const handlePreview = (attachment: AttachmentWithFile) => {
+    if (!isAttachmentPreviewEnabled) {
+      return;
+    }
     setPreviewedAttachment(attachment);
-    openModal(PREVIEW_MODAL_ID);
+    openDialog(PREVIEW_MODAL_ID);
   };
 
   const handleClosePreview = () => {
-    closeModal(PREVIEW_MODAL_ID);
+    closeDialog(PREVIEW_MODAL_ID);
     setPreviewedAttachment(null);
   };
 
   const handleDownload = () => {
-    if (!previewedAttachment) return;
-    downloadFile(previewedAttachment.fullPath, previewedAttachment.name);
+    if (!isDefined(previewedAttachment)) {
+      return;
+    }
+    const attachmentUrl = getAttachmentUrl({ attachment: previewedAttachment });
+    downloadFile(attachmentUrl, previewedAttachment.name);
   };
 
   return (
     <>
-      {attachments && attachments.length > 0 && (
+      {attachmentsWithFile.length > 0 && (
         <StyledContainer>
-          <StyledTitleBar>
-            <StyledTitle>
-              {title} <StyledCount>{attachments.length}</StyledCount>
-            </StyledTitle>
-            {button}
-          </StyledTitleBar>
-          <StyledDropZoneContainer onDragEnter={() => setIsDraggingFile(true)}>
-            {isDraggingFile ? (
+          <StyledDropZoneContainer
+            onDragEnter={() => hasUploadPermission && setIsDraggingFile(true)}
+          >
+            {isDraggingFile && hasUploadPermission ? (
               <DropZone
                 setIsDraggingFile={setIsDraggingFile}
-                onUploadFile={onUploadFile}
+                onUploadFiles={onUploadFiles}
               />
             ) : (
               <ActivityList>
-                {attachments.map((attachment) => (
+                {attachmentsWithFile.map((attachment, index) => (
                   <AttachmentRow
                     key={attachment.id}
                     attachment={attachment}
+                    divider={index < attachmentsWithFile.length - 1}
                     onPreview={
                       isAttachmentPreviewEnabled ? handlePreview : undefined
                     }
@@ -185,55 +150,23 @@ export const AttachmentList = ({
           </StyledDropZoneContainer>
         </StyledContainer>
       )}
-      {previewedAttachment &&
-        isAttachmentPreviewEnabled &&
-        createPortal(
-          <StyledModal
-            modalId={PREVIEW_MODAL_ID}
-            size="large"
-            isClosable
-            onClose={handleClosePreview}
-          >
-            <StyledModalHeader>
-              <StyledHeader>
-                <StyledModalTitle>{previewedAttachment.name}</StyledModalTitle>
-                <StyledButtonContainer>
-                  <IconButton
-                    Icon={IconDownload}
-                    onClick={handleDownload}
-                    size="small"
-                  />
-                  <IconButton
-                    Icon={IconX}
-                    onClick={handleClosePreview}
-                    size="small"
-                  />
-                </StyledButtonContainer>
-              </StyledHeader>
-            </StyledModalHeader>
-            <ScrollWrapper
-              componentInstanceId={`preview-modal-${previewedAttachment.id}`}
-            >
-              <StyledModalContent>
-                <Suspense
-                  fallback={
-                    <StyledLoadingContainer>
-                      <StyledLoadingText>
-                        Loading document viewer...
-                      </StyledLoadingText>
-                    </StyledLoadingContainer>
-                  }
-                >
-                  <DocumentViewer
-                    documentName={previewedAttachment.name}
-                    documentUrl={previewedAttachment.fullPath}
-                  />
-                </Suspense>
-              </StyledModalContent>
-            </ScrollWrapper>
-          </StyledModal>,
-          document.body,
-        )}
+      {previewedAttachment && isAttachmentPreviewEnabled && (
+        <FilePreviewDialog
+          dialogId={PREVIEW_MODAL_ID}
+          scrollWrapperId={`preview-modal-${previewedAttachment.id}`}
+          title={previewedAttachment.name}
+          documentName={previewedAttachment.name}
+          documentUrl={getAttachmentUrl({ attachment: previewedAttachment })}
+          onClose={handleClosePreview}
+          onDownload={hasDownloadPermission ? handleDownload : undefined}
+          downloadLabel={t`Download attachment`}
+          loadingFallback={
+            <StyledLoadingContainer>
+              <StyledLoadingText>{t`Loading document viewer...`}</StyledLoadingText>
+            </StyledLoadingContainer>
+          }
+        />
+      )}
     </>
   );
 };

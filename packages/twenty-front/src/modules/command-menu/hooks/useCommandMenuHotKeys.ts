@@ -1,107 +1,75 @@
-import { COMMAND_MENU_COMPONENT_INSTANCE_ID } from '@/command-menu/constants/CommandMenuComponentInstanceId';
-import { useCommandMenu } from '@/command-menu/hooks/useCommandMenu';
-import { useCommandMenuHistory } from '@/command-menu/hooks/useCommandMenuHistory';
-import { useOpenRecordsSearchPageInCommandMenu } from '@/command-menu/hooks/useOpenRecordsSearchPageInCommandMenu';
-import { useSetGlobalCommandMenuContext } from '@/command-menu/hooks/useSetGlobalCommandMenuContext';
-import { commandMenuPageState } from '@/command-menu/states/commandMenuPageState';
-import { commandMenuSearchState } from '@/command-menu/states/commandMenuSearchState';
-import { CommandMenuHotkeyScope } from '@/command-menu/types/CommandMenuHotkeyScope';
-import { CommandMenuPages } from '@/command-menu/types/CommandMenuPages';
-import { contextStoreTargetedRecordsRuleComponentState } from '@/context-store/states/contextStoreTargetedRecordsRuleComponentState';
 import { useKeyboardShortcutMenu } from '@/keyboard-shortcut-menu/hooks/useKeyboardShortcutMenu';
+import { useIsSettingsPage } from '@/navigation/hooks/useIsSettingsPage';
+import { SIDE_PANEL_FOCUS_ID } from '@/side-panel/constants/SidePanelFocusId';
+import { useHandleSidePanelEscape } from '@/side-panel/hooks/useHandleSidePanelEscape';
+import { useOpenAskAiPageInSidePanel } from '@/side-panel/hooks/useOpenAskAiPageInSidePanel';
+import { useOpenRecordsSearchPageInSidePanel } from '@/side-panel/hooks/useOpenRecordsSearchPageInSidePanel';
+import { useSidePanelMenu } from '@/side-panel/hooks/useSidePanelMenu';
 import { useGlobalHotkeys } from '@/ui/utilities/hotkey/hooks/useGlobalHotkeys';
-import { AppHotkeyScope } from '@/ui/utilities/hotkey/types/AppHotkeyScope';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { isNonEmptyString } from '@sniptt/guards';
-import { useRecoilValue } from 'recoil';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
 import { Key } from 'ts-key-enum';
 
 export const useCommandMenuHotKeys = () => {
-  const { toggleCommandMenu } = useCommandMenu();
+  const { toggleSidePanelMenu } = useSidePanelMenu();
 
-  const { openRecordsSearchPage } = useOpenRecordsSearchPageInCommandMenu();
+  const { openRecordsSearchPage } = useOpenRecordsSearchPageInSidePanel();
 
-  const { goBackFromCommandMenu } = useCommandMenuHistory();
+  const { openAskAiPage } = useOpenAskAiPageInSidePanel();
 
-  const { setGlobalCommandMenuContext } = useSetGlobalCommandMenuContext();
-
-  const commandMenuSearch = useRecoilValue(commandMenuSearchState);
+  const handleSidePanelEscape = useHandleSidePanelEscape();
 
   const { closeKeyboardShortcutMenu } = useKeyboardShortcutMenu();
 
-  const commandMenuPage = useRecoilValue(commandMenuPageState);
+  const isSettingsPage = useIsSettingsPage();
 
-  const contextStoreTargetedRecordsRuleComponent = useRecoilComponentValueV2(
-    contextStoreTargetedRecordsRuleComponentState,
-    COMMAND_MENU_COMPONENT_INSTANCE_ID,
-  );
+  const searchAndAskAiHotkeysOptions = {
+    ignoreModifiers: true,
+    enableOnFormTags: !isSettingsPage,
+    enableOnContentEditable: !isSettingsPage,
+  };
 
-  useGlobalHotkeys(
-    'ctrl+k,meta+k',
-    () => {
+  useGlobalHotkeys({
+    keys: ['ctrl+k', 'meta+k'],
+    callback: () => {
       closeKeyboardShortcutMenu();
-      toggleCommandMenu();
+      toggleSidePanelMenu();
     },
-    true,
-    AppHotkeyScope.CommandMenu,
-    [closeKeyboardShortcutMenu, toggleCommandMenu],
-  );
+    containsModifier: true,
+    enableOnSettingsPage: true,
+    dependencies: [closeKeyboardShortcutMenu, toggleSidePanelMenu],
+  });
 
-  useGlobalHotkeys(
-    ['/'],
-    () => {
+  useGlobalHotkeys({
+    keys: ['/'],
+    callback: () => {
       openRecordsSearchPage();
     },
-    false,
-    AppHotkeyScope.KeyboardShortcutMenu,
-    [openRecordsSearchPage],
-    {
-      ignoreModifiers: true,
-    },
-  );
+    containsModifier: false,
+    enableOnSettingsPage: true,
+    dependencies: [openRecordsSearchPage],
+    options: searchAndAskAiHotkeysOptions,
+  });
 
-  useGlobalHotkeys(
-    [Key.Escape],
-    () => {
-      goBackFromCommandMenu();
+  useGlobalHotkeys({
+    keys: ['@'],
+    callback: () => {
+      openAskAiPage({ resetNavigationStack: true });
     },
-    true,
-    CommandMenuHotkeyScope.CommandMenuFocused,
-    [goBackFromCommandMenu],
-  );
+    containsModifier: false,
+    enableOnSettingsPage: true,
+    dependencies: [openAskAiPage],
+    options: searchAndAskAiHotkeysOptions,
+  });
 
-  useGlobalHotkeys(
-    [Key.Backspace, Key.Delete],
-    () => {
-      if (isNonEmptyString(commandMenuSearch)) {
-        return;
-      }
-
-      if (
-        commandMenuPage === CommandMenuPages.Root &&
-        !(
-          contextStoreTargetedRecordsRuleComponent.mode === 'selection' &&
-          contextStoreTargetedRecordsRuleComponent.selectedRecordIds.length ===
-            0
-        )
-      ) {
-        setGlobalCommandMenuContext();
-      }
-      if (commandMenuPage !== CommandMenuPages.Root) {
-        goBackFromCommandMenu();
-      }
+  useHotkeysOnFocusedElement({
+    keys: [Key.Escape],
+    callback: () => {
+      handleSidePanelEscape();
     },
-    true,
-    CommandMenuHotkeyScope.CommandMenuFocused,
-    [
-      commandMenuPage,
-      commandMenuSearch,
-      contextStoreTargetedRecordsRuleComponent,
-      goBackFromCommandMenu,
-      setGlobalCommandMenuContext,
-    ],
-    {
-      preventDefault: false,
+    focusId: SIDE_PANEL_FOCUS_ID,
+    dependencies: [handleSidePanelEscape],
+    options: {
+      enableOnFormTags: false,
     },
-  );
+  });
 };

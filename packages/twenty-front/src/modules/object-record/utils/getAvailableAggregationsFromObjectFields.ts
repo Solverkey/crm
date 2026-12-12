@@ -1,7 +1,8 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { isHiddenSystemField } from '@/object-metadata/utils/isHiddenSystemField';
 import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
 import { DateAggregateOperations } from '@/object-record/record-table/constants/DateAggregateOperations';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
 import { FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION } from 'twenty-shared/constants';
 import { capitalize, isFieldMetadataDateKind } from 'twenty-shared/utils';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
@@ -19,11 +20,14 @@ export const getAvailableAggregationsFromObjectFields = (
 ): Aggregations => {
   return fields.reduce<Record<string, NameForAggregation>>(
     (acc, field) => {
-      if (field.isSystem === true) {
+      if (isHiddenSystemField(field)) {
         return acc;
       }
 
-      if (field.type === FieldMetadataType.RELATION) {
+      if (
+        field.type === FieldMetadataType.RELATION ||
+        field.type === FieldMetadataType.MORPH_RELATION
+      ) {
         acc[field.name] = {
           [AggregateOperations.COUNT]: 'totalCount',
         };
@@ -49,6 +53,15 @@ export const getAvailableAggregationsFromObjectFields = (
         };
       }
 
+      if (field.type === FieldMetadataType.RATING) {
+        acc[field.name] = {
+          ...acc[field.name],
+          [AggregateOperations.MIN]: `min${capitalize(field.name)}`,
+          [AggregateOperations.MAX]: `max${capitalize(field.name)}`,
+          [AggregateOperations.AVG]: `avg${capitalize(field.name)}`,
+        };
+      }
+
       if (field.type === FieldMetadataType.CURRENCY) {
         acc[field.name] = {
           ...acc[field.name],
@@ -67,7 +80,7 @@ export const getAvailableAggregationsFromObjectFields = (
         };
       }
 
-      if (isFieldMetadataDateKind(field.type) === true) {
+      if (isFieldMetadataDateKind(field.type)) {
         acc[field.name] = {
           ...acc[field.name],
           [DateAggregateOperations.EARLIEST]: `min${capitalize(field.name)}`,

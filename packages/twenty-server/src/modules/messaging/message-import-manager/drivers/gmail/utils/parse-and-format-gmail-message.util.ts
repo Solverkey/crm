@@ -1,20 +1,19 @@
-import { gmail_v1 as gmailV1 } from 'googleapis';
-// @ts-expect-error legacy noImplicitAny
-import planer from 'planer';
+import { type gmail_v1 as gmailV1 } from 'googleapis';
+import { MessageParticipantRole } from 'twenty-shared/types';
+import { isNonEmptyString } from '@sniptt/guards';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { computeMessageDirection } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-message-direction.util';
 import { parseGmailMessage } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/parse-gmail-message.util';
-import { sanitizeString } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/sanitize-string.util';
-import { MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message';
+import { type MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message.type';
+import { buildReplyToParticipants } from 'src/modules/messaging/message-import-manager/utils/build-reply-to-participants.util';
+import { extractMessageTextWithoutQuotedHistory } from 'src/modules/messaging/message-import-manager/utils/extract-message-text-without-quoted-history.util';
 import { formatAddressObjectAsParticipants } from 'src/modules/messaging/message-import-manager/utils/format-address-object-as-participants.util';
 
 export const parseAndFormatGmailMessage = (
   message: gmailV1.Schema$Message,
-  connectedAccount: Pick<
-    ConnectedAccountWorkspaceEntity,
-    'handle' | 'handleAliases'
-  >,
+  connectedAccount: Pick<ConnectedAccountEntity, 'handle' | 'handleAliases'>,
 ): MessageWithParticipants | null => {
   const {
     id,
@@ -22,55 +21,74 @@ export const parseAndFormatGmailMessage = (
     internalDate,
     subject,
     from,
+    replyTo,
     to,
     cc,
     bcc,
     headerMessageId,
-    text,
+    body,
+    isHtml,
     attachments,
     deliveredTo,
+    labelIds,
+    messageHeaders,
   } = parseGmailMessage(message);
 
+  const isDraft = (labelIds ?? []).includes('DRAFT');
+
+  // Gmail may omit the Message-ID header on drafts; synthesize a stable id from
+  // the message id so drafts aren't dropped.
+  const resolvedHeaderMessageId =
+    headerMessageId ?? (isDraft ? `draft-${id}` : undefined);
+
   if (
-    !from ||
-    (!to && !deliveredTo && !bcc && !cc) ||
-    !headerMessageId ||
-    !threadId
+    !isDefined(from) ||
+    !isDefined(resolvedHeaderMessageId) ||
+    !isDefined(threadId)
   ) {
     return null;
   }
 
-  const toParticipants = to ?? deliveredTo;
+  const toParticipants = isNonEmptyArray(to)
+    ? to
+    : isNonEmptyString(deliveredTo)
+      ? [{ address: deliveredTo }]
+      : [];
 
   const participants = [
-    ...(from
-      ? formatAddressObjectAsParticipants([{ address: from }], 'from')
-      : []),
-    ...(toParticipants
-      ? formatAddressObjectAsParticipants(
-          [{ address: toParticipants, name: '' }],
-          'to',
-        )
-      : []),
-    ...(cc ? formatAddressObjectAsParticipants([{ address: cc }], 'cc') : []),
-    ...(bcc
-      ? formatAddressObjectAsParticipants([{ address: bcc }], 'bcc')
-      : []),
+    ...formatAddressObjectAsParticipants([from], MessageParticipantRole.FROM),
+    ...buildReplyToParticipants(replyTo, from),
+    ...formatAddressObjectAsParticipants(
+      toParticipants,
+      MessageParticipantRole.TO,
+    ),
+    ...formatAddressObjectAsParticipants(cc, MessageParticipantRole.CC),
+    ...formatAddressObjectAsParticipants(bcc, MessageParticipantRole.BCC),
   ];
 
-  const textWithoutReplyQuotations = text
-    ? planer.extractFrom(text, 'text/plain')
-    : '';
+  const hasRecipientParticipant = participants.some(
+    (participant) => participant.role !== MessageParticipantRole.FROM,
+  );
+
+  if (!hasRecipientParticipant && !isDraft) {
+    return null;
+  }
 
   return {
     externalId: id,
-    headerMessageId,
+    headerMessageId: resolvedHeaderMessageId,
     subject: subject || '',
     messageThreadExternalId: threadId,
     receivedAt: new Date(parseInt(internalDate)),
-    direction: computeMessageDirection(from || '', connectedAccount),
+    direction: computeMessageDirection(from.address || '', connectedAccount),
     participants,
-    text: sanitizeString(textWithoutReplyQuotations),
+    text: extractMessageTextWithoutQuotedHistory(
+      isHtml ? { html: body } : { text: body },
+    ),
     attachments,
+    messageFolderExternalIds: labelIds,
+    labelIds,
+    isDraft,
+    messageHeaders,
   };
 };

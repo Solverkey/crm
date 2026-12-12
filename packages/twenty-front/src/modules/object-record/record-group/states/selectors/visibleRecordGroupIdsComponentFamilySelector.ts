@@ -1,84 +1,56 @@
-import { recordGroupDefinitionFamilyState } from '@/object-record/record-group/states/recordGroupDefinitionFamilyState';
-import { recordGroupIdsComponentState } from '@/object-record/record-group/states/recordGroupIdsComponentState';
-import { RecordGroupDefinition } from '@/object-record/record-group/types/RecordGroupDefinition';
-import { RecordGroupSort } from '@/object-record/record-group/types/RecordGroupSort';
-import { recordGroupSortedInsert } from '@/object-record/record-group/utils/recordGroupSortedInsert';
-import { recordIndexRecordGroupHideComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordGroupHideComponentFamilyState';
-import { recordIndexRecordGroupSortComponentState } from '@/object-record/record-index/states/recordIndexRecordGroupSortComponentState';
+import { recordGroupTabRecordCountByGroupIdComponentState } from '@/object-record/record-group/states/recordGroupTabRecordCountByGroupIdComponentState';
+import { isRecordGroupTabsDisplayedComponentSelector } from '@/object-record/record-group/states/selectors/isRecordGroupTabsDisplayedComponentSelector';
+import { visibleRecordGroupIdsIncludingEmptyComponentSelector } from '@/object-record/record-group/states/selectors/visibleRecordGroupIdsIncludingEmptyComponentSelector';
+import { type RecordGroupDefinition } from '@/object-record/record-group/types/RecordGroupDefinition';
 import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
-import { createComponentFamilySelectorV2 } from '@/ui/utilities/state/component-state/utils/createComponentFamilySelectorV2';
-
+import { recordIndexShouldHideEmptyRecordGroupsComponentState } from '@/object-record/record-index/states/recordIndexShouldHideEmptyRecordGroupsComponentState';
+import { createAtomComponentFamilySelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentFamilySelector';
 import { ViewComponentInstanceContext } from '@/views/states/contexts/ViewComponentInstanceContext';
-import { ViewType } from '@/views/types/ViewType';
+import { type ViewType } from '@/views/types/ViewType';
 import { isDefined } from 'twenty-shared/utils';
 
 export const visibleRecordGroupIdsComponentFamilySelector =
-  createComponentFamilySelectorV2<RecordGroupDefinition['id'][], ViewType>({
+  createAtomComponentFamilySelector<RecordGroupDefinition['id'][], ViewType>({
     key: 'visibleRecordGroupIdsComponentFamilySelector',
     componentInstanceContext: ViewComponentInstanceContext,
     get:
-      ({ instanceId, familyKey }) =>
+      ({ instanceId, familyKey: _viewType }) =>
       ({ get }) => {
-        const recordGroupSort = get(
-          recordIndexRecordGroupSortComponentState.atomFamily({
-            instanceId,
-          }),
-        );
-        const recordGroupIds = get(
-          recordGroupIdsComponentState.atomFamily({
-            instanceId,
-          }),
-        );
-        const hideEmptyRecordGroup = get(
-          recordIndexRecordGroupHideComponentFamilyState.atomFamily({
-            instanceId,
-            familyKey,
-          }),
+        const visibleRecordGroupIds = get(
+          visibleRecordGroupIdsIncludingEmptyComponentSelector,
+          { instanceId },
         );
 
-        const result: RecordGroupDefinition[] = [];
+        const shouldHideEmptyRecordGroups = get(
+          recordIndexShouldHideEmptyRecordGroupsComponentState,
+          { instanceId },
+        );
 
-        const comparator = (
-          a: RecordGroupDefinition,
-          b: RecordGroupDefinition,
-        ) => {
-          switch (recordGroupSort) {
-            case RecordGroupSort.Alphabetical:
-              return a.title.localeCompare(b.title);
-            case RecordGroupSort.ReverseAlphabetical:
-              return b.title.localeCompare(a.title);
-            case RecordGroupSort.Manual:
-            default:
-              return a.position - b.position;
-          }
-        };
-
-        for (const recordGroupId of recordGroupIds) {
-          const recordGroupDefinition = get(
-            recordGroupDefinitionFamilyState(recordGroupId),
-          );
-          const recordIds = get(
-            recordIndexRecordIdsByGroupComponentFamilyState.atomFamily({
-              instanceId,
-              familyKey: recordGroupId,
-            }),
-          );
-
-          if (!isDefined(recordGroupDefinition)) {
-            continue;
-          }
-
-          if (hideEmptyRecordGroup && recordIds.length === 0) {
-            continue;
-          }
-
-          if (!recordGroupDefinition.isVisible) {
-            continue;
-          }
-
-          recordGroupSortedInsert(result, recordGroupDefinition, comparator);
+        if (!shouldHideEmptyRecordGroups) {
+          return visibleRecordGroupIds;
         }
 
-        return result.map(({ id }) => id);
+        if (get(isRecordGroupTabsDisplayedComponentSelector, { instanceId })) {
+          const recordCountByGroupId = get(
+            recordGroupTabRecordCountByGroupIdComponentState,
+            { instanceId },
+          );
+
+          if (!isDefined(recordCountByGroupId)) {
+            return visibleRecordGroupIds;
+          }
+
+          return visibleRecordGroupIds.filter(
+            (recordGroupId) => (recordCountByGroupId[recordGroupId] ?? 0) > 0,
+          );
+        }
+
+        return visibleRecordGroupIds.filter(
+          (recordGroupId) =>
+            get(recordIndexRecordIdsByGroupComponentFamilyState, {
+              instanceId,
+              familyKey: recordGroupId,
+            }).length > 0,
+        );
       },
   });

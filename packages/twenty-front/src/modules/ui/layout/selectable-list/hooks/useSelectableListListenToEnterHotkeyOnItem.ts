@@ -1,43 +1,47 @@
 import { SelectableListComponentInstanceContext } from '@/ui/layout/selectable-list/states/contexts/SelectableListComponentInstanceContext';
 import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
+import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
+import { isKeyboardEventTargetActivatedByEnter } from '@/ui/utilities/hotkey/utils/isKeyboardEventTargetActivatedByEnter';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
 import { isNonEmptyString } from '@sniptt/guards';
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
 import { Key } from 'ts-key-enum';
 
 export const useSelectableListListenToEnterHotkeyOnItem = ({
-  hotkeyScope,
+  focusId,
   itemId,
   onEnter,
 }: {
-  hotkeyScope: string;
+  focusId: string;
   itemId: string;
   onEnter: () => void;
 }) => {
   const instanceId = useAvailableComponentInstanceIdOrThrow(
     SelectableListComponentInstanceContext,
   );
-  useScopedHotkeys(
-    Key.Enter,
-    useRecoilCallback(
-      ({ snapshot }) =>
-        () => {
-          const selectedItemId = getSnapshotValue(
-            snapshot,
-            selectedItemIdComponentState.atomFamily({
-              instanceId,
-            }),
-          );
 
-          if (isNonEmptyString(selectedItemId) && selectedItemId === itemId) {
-            onEnter?.();
-          }
-        },
-      [instanceId, itemId, onEnter],
-    ),
-    hotkeyScope,
-    [itemId, onEnter],
-  );
+  const store = useStore();
+
+  const handleEnterKey = useCallback(() => {
+    const selectedItemId = store.get(
+      selectedItemIdComponentState.atomFamily({
+        instanceId,
+      }),
+    );
+
+    if (isNonEmptyString(selectedItemId) && selectedItemId === itemId) {
+      onEnter?.();
+    }
+  }, [store, instanceId, itemId, onEnter]);
+
+  useHotkeysOnFocusedElement({
+    keys: Key.Enter,
+    callback: handleEnterKey,
+    focusId,
+    dependencies: [handleEnterKey],
+    options: {
+      ignoreEventWhen: isKeyboardEventTargetActivatedByEnter,
+    },
+  });
 };

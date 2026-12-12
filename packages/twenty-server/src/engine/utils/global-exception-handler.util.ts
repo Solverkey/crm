@@ -1,12 +1,14 @@
 import { HttpException } from '@nestjs/common';
 
 import { GraphQLError } from 'graphql';
+import { RetryableLogicFunctionError } from 'twenty-shared/logic-function';
+import { isDefined } from 'twenty-shared/utils';
 
-import { ExceptionHandlerUser } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-user.interface';
-import { ExceptionHandlerWorkspace } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-workspace.interface';
+import { type ExceptionHandlerUser } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-user.interface';
+import { type ExceptionHandlerWorkspace } from 'src/engine/core-modules/exception-handler/interfaces/exception-handler-workspace.interface';
 import { NodeEnvironment } from 'src/engine/core-modules/twenty-config/interfaces/node-environment.interface';
 
-import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
+import { type ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import {
   AuthenticationError,
   BaseGraphQLError,
@@ -39,6 +41,9 @@ export const graphQLErrorCodesToFilter = [
   ErrorCode.TIMEOUT,
   ErrorCode.CONFLICT,
   ErrorCode.BAD_USER_INPUT,
+  ErrorCode.METADATA_VALIDATION_FAILED,
+  ErrorCode.RATE_LIMITED,
+  ErrorCode.QUOTA_EXHAUSTED,
 ];
 
 export const handleExceptionAndConvertToGraphQLError = (
@@ -61,6 +66,18 @@ export const shouldCaptureException = (
   exception: Error,
   statusCode?: number,
 ): boolean => {
+  if (exception instanceof RetryableLogicFunctionError) {
+    return false;
+  }
+
+  if (
+    exception instanceof CustomException &&
+    isDefined(exception.statusCode) &&
+    exception.statusCode < 500
+  ) {
+    return false;
+  }
+
   if (
     exception instanceof GraphQLError &&
     (exception?.extensions?.http?.status ?? 500) < 500
@@ -86,20 +103,27 @@ export const shouldCaptureException = (
   return true;
 };
 
-export const handleException = <T extends Error | CustomException>({
+export const handleException = <
+  T extends Error | CustomException | HttpException,
+>({
   exception,
   exceptionHandlerService,
   user,
   workspace,
   statusCode,
+  shouldBeCapturedBySentry = true,
 }: {
   exception: T;
-  exceptionHandlerService: ExceptionHandlerService;
+  exceptionHandlerService: Pick<ExceptionHandlerService, 'captureExceptions'>;
   user?: ExceptionHandlerUser;
   workspace?: ExceptionHandlerWorkspace;
   statusCode?: number;
+  shouldBeCapturedBySentry?: boolean;
 }): T => {
-  if (shouldCaptureException(exception, statusCode)) {
+  if (
+    shouldBeCapturedBySentry &&
+    shouldCaptureException(exception, statusCode)
+  ) {
     exceptionHandlerService.captureExceptions([exception], { user, workspace });
   }
 
@@ -136,7 +160,6 @@ const convertHttpExceptionToGraphql = (exception: HttpException) => {
     );
   }
 
-  // Only show the stack trace in development mode
   if (process.env.NODE_ENV === NodeEnvironment.DEVELOPMENT) {
     error.stack = exception.stack;
     error.extensions['response'] = exception.getResponse();
@@ -147,12 +170,14 @@ const convertHttpExceptionToGraphql = (exception: HttpException) => {
 
 export const convertExceptionToGraphql = (exception: Error) => {
   const error = new BaseGraphQLError(
-    exception.name,
+    'Internal Server Error',
     ErrorCode.INTERNAL_SERVER_ERROR,
   );
 
-  error.stack = exception.stack;
-  error.extensions['response'] = exception.message;
+  if (process.env.NODE_ENV === NodeEnvironment.DEVELOPMENT) {
+    error.stack = exception.stack;
+    error.extensions['response'] = exception.message;
+  }
 
   return error;
 };

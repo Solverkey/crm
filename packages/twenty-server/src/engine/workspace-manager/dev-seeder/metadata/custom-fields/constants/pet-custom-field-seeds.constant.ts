@@ -1,6 +1,6 @@
 import { FieldMetadataType } from 'twenty-shared/types';
 
-import { FieldMetadataSeed } from 'src/engine/workspace-manager/dev-seeder/metadata/types/field-metadata-seed.type';
+import { type FieldMetadataSeed } from 'src/engine/workspace-manager/dev-seeder/metadata/types/field-metadata-seed.type';
 
 export const PET_CUSTOM_FIELD_SEEDS: FieldMetadataSeed[] = [
   {
@@ -90,7 +90,7 @@ export const PET_CUSTOM_FIELD_SEEDS: FieldMetadataSeed[] = [
     name: 'soundSwag',
   },
   {
-    type: FieldMetadataType.RICH_TEXT,
+    type: FieldMetadataType.TEXT,
     label: 'Bio',
     name: 'bio',
   },

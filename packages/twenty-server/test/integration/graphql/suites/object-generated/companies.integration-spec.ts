@@ -11,8 +11,6 @@ describe('companiesResolver (e2e)', () => {
             edges {
               node {
                 name
-                employees
-                idealCustomerProfile
                 position
                 searchVector
                 id
@@ -32,7 +30,7 @@ describe('companiesResolver (e2e)', () => {
 
     return client
       .post('/graphql')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .send(queryData)
       .expect(200)
       .expect((res) => {
@@ -51,8 +49,6 @@ describe('companiesResolver (e2e)', () => {
           const companies = edges[0].node;
 
           expect(companies).toHaveProperty('name');
-          expect(companies).toHaveProperty('employees');
-          expect(companies).toHaveProperty('idealCustomerProfile');
           expect(companies).toHaveProperty('position');
           expect(companies).toHaveProperty('searchVector');
           expect(companies).toHaveProperty('id');

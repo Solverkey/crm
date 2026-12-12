@@ -7,40 +7,46 @@ import {
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 
 import { Request } from 'express';
+import { ApiPath, FieldActorSource } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
+import { Repository } from 'typeorm';
 
 import { WorkflowTriggerRestApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-trigger-rest-api-exception.filter';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { NoPermissionGuard } from 'src/engine/guards/no-permission.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
-import { FieldActorSource } from 'src/engine/metadata-modules/field-metadata/composite-types/actor.composite-type';
-import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/metadata-modules/permissions/utils/permissions-graphql-api-exception.filter';
-import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
+import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/permissions/utils/permissions-graphql-api-exception.filter';
 import {
-  WorkflowVersionStatus,
-  WorkflowVersionWorkspaceEntity,
-} from 'src/modules/workflow/common/standard-objects/workflow-version.workspace-entity';
-import { WorkflowWorkspaceEntity } from 'src/modules/workflow/common/standard-objects/workflow.workspace-entity';
+  TwentyOrmException,
+  TwentyOrmExceptionCode,
+} from 'src/engine/twenty-orm/exceptions/twenty-orm.exception';
+import { WorkflowVersionStatus } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
+import { CoreWorkflowTriggerService } from 'src/engine/core-modules/workflow/services/core-workflow-trigger.service';
+import { CoreWorkflowRunnerService } from 'src/modules/workflow/workflow-runner/services/core-workflow-runner.service';
 import {
   WorkflowTriggerException,
   WorkflowTriggerExceptionCode,
 } from 'src/modules/workflow/workflow-trigger/exceptions/workflow-trigger.exception';
 import { WorkflowTriggerType } from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
-import { WorkflowTriggerWorkspaceService } from 'src/modules/workflow/workflow-trigger/workspace-services/workflow-trigger.workspace-service';
 
-@Controller('webhooks')
+@Controller(ApiPath.Webhooks)
 @UseFilters(
   WorkflowTriggerRestApiExceptionFilter,
   PermissionsGraphqlApiExceptionFilter,
 )
 export class WorkflowTriggerController {
   constructor(
-    private readonly twentyORMGlobalManager: TwentyORMGlobalManager,
-    private readonly workflowTriggerWorkspaceService: WorkflowTriggerWorkspaceService,
+    private readonly coreWorkflowTriggerService: CoreWorkflowTriggerService,
+    private readonly coreWorkflowRunnerService: CoreWorkflowRunnerService,
+    @InjectRepository(WorkspaceEntity)
+    protected readonly workspaceRepository: Repository<WorkspaceEntity>,
   ) {}
 
   @Post('workflows/:workspaceId/:workflowId')
-  @UseGuards(PublicEndpointGuard)
+  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
   async runWorkflowByPostRequest(
     @Param('workspaceId') workspaceId: string,
     @Param('workflowId') workflowId: string,
@@ -54,7 +60,7 @@ export class WorkflowTriggerController {
   }
 
   @Get('workflows/:workspaceId/:workflowId')
-  @UseGuards(PublicEndpointGuard)
+  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
   async runWorkflowByGetRequest(
     @Param('workspaceId') workspaceId: string,
     @Param('workflowId') workflowId: string,
@@ -71,81 +77,106 @@ export class WorkflowTriggerController {
     payload?: object;
     workspaceId: string;
   }) {
-    const workflowRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkflowWorkspaceEntity>(
-        workspaceId,
-        'workflow',
-        { shouldBypassPermissionChecks: true },
-      );
-
-    const workflow = await workflowRepository.findOne({
-      where: { id: workflowId },
+    const workspaceExists = await this.workspaceRepository.existsBy({
+      id: workspaceId,
     });
 
-    if (!isDefined(workflow)) {
+    if (!workspaceExists) {
       throw new WorkflowTriggerException(
-        `[Webhook trigger] Workflow ${workflowId} not found in workspace ${workspaceId}`,
+        `[Webhook trigger] Workspace ${workspaceId} not found`,
         WorkflowTriggerExceptionCode.NOT_FOUND,
       );
     }
 
-    if (
-      !isDefined(workflow.lastPublishedVersionId) ||
-      workflow.lastPublishedVersionId === ''
-    ) {
-      throw new WorkflowTriggerException(
-        `[Webhook trigger] Workflow ${workflowId} has not been activated in workspace ${workspaceId}`,
-        WorkflowTriggerExceptionCode.INVALID_WORKFLOW_STATUS,
-      );
-    }
+    try {
+      const workflow =
+        await this.coreWorkflowTriggerService.findCoreWorkflowByIdOrWorkspaceWorkflowId(
+          { workspaceId, workflowId },
+        );
 
-    const workflowVersionRepository =
-      await this.twentyORMGlobalManager.getRepositoryForWorkspace<WorkflowVersionWorkspaceEntity>(
-        workspaceId,
-        'workflowVersion',
-        { shouldBypassPermissionChecks: true },
-      );
-    const workflowVersion = await workflowVersionRepository.findOne({
-      where: { id: workflow.lastPublishedVersionId },
-    });
+      if (!isDefined(workflow)) {
+        throw new WorkflowTriggerException(
+          `[Webhook trigger] Workflow ${workflowId} not found in workspace ${workspaceId}`,
+          WorkflowTriggerExceptionCode.NOT_FOUND,
+        );
+      }
 
-    if (!isDefined(workflowVersion)) {
-      throw new WorkflowTriggerException(
-        `[Webhook trigger] No workflow version activated for workflow ${workflowId} in workspace ${workspaceId}`,
-        WorkflowTriggerExceptionCode.INVALID_WORKFLOW_VERSION,
-      );
-    }
+      if (!isDefined(workflow.lastPublishedCoreWorkflowVersionId)) {
+        throw new WorkflowTriggerException(
+          `[Webhook trigger] Workflow ${workflowId} has not been activated in workspace ${workspaceId}`,
+          WorkflowTriggerExceptionCode.INVALID_WORKFLOW_STATUS,
+        );
+      }
 
-    if (workflowVersion.trigger?.type !== WorkflowTriggerType.WEBHOOK) {
-      throw new WorkflowTriggerException(
-        `[Webhook trigger] Workflow ${workflowId} does not have a Webhook trigger in workspace ${workspaceId}`,
-        WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
-      );
-    }
+      const workflowVersion =
+        await this.coreWorkflowTriggerService.findCoreVersionById(
+          workspaceId,
+          workflow.lastPublishedCoreWorkflowVersionId,
+        );
 
-    if (workflowVersion.status !== WorkflowVersionStatus.ACTIVE) {
-      throw new WorkflowTriggerException(
-        `[Webhook trigger] Workflow version ${workflowVersion.id} is not active in workspace ${workspaceId}`,
-        WorkflowTriggerExceptionCode.INVALID_WORKFLOW_STATUS,
-      );
-    }
+      if (
+        !isDefined(workflowVersion) ||
+        workflowVersion.coreWorkflowId !== workflow.id
+      ) {
+        throw new WorkflowTriggerException(
+          `[Webhook trigger] No workflow version activated for workflow ${workflowId} in workspace ${workspaceId}`,
+          WorkflowTriggerExceptionCode.INVALID_WORKFLOW_VERSION,
+        );
+      }
 
-    const { workflowRunId } =
-      await this.workflowTriggerWorkspaceService.runWorkflowVersion({
-        workflowVersionId: workflow.lastPublishedVersionId,
+      if (workflowVersion.triggers?.[0]?.type !== WorkflowTriggerType.WEBHOOK) {
+        throw new WorkflowTriggerException(
+          `[Webhook trigger] Workflow ${workflowId} does not have a Webhook trigger in workspace ${workspaceId}`,
+          WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+        );
+      }
+
+      if (workflowVersion.status !== WorkflowVersionStatus.ACTIVE) {
+        throw new WorkflowTriggerException(
+          `[Webhook trigger] Workflow version ${workflowVersion.id} is not active in workspace ${workspaceId}`,
+          WorkflowTriggerExceptionCode.INVALID_WORKFLOW_STATUS,
+        );
+      }
+
+      const { workflowRunId } = await this.coreWorkflowRunnerService.run({
+        coreWorkflowVersionId: workflowVersion.id,
         payload: payload || {},
-        createdBy: {
+        source: {
           source: FieldActorSource.WEBHOOK,
           workspaceMemberId: null,
           name: 'Webhook',
           context: {},
         },
+        workspaceId,
       });
 
-    return {
-      workflowName: workflow.name,
-      success: true,
-      workflowRunId,
-    };
+      return {
+        workflowName: workflow.name,
+        success: true,
+        workflowRunId,
+      };
+    } catch (error) {
+      this.rethrowWorkspaceNotFoundAsTriggerException(error, workspaceId);
+    }
+  }
+
+  private rethrowWorkspaceNotFoundAsTriggerException(
+    error: unknown,
+    workspaceId: string,
+  ): never {
+    if (
+      error instanceof TwentyOrmException &&
+      [
+        TwentyOrmExceptionCode.WORKSPACE_NOT_FOUND,
+        TwentyOrmExceptionCode.WORKSPACE_SCHEMA_NOT_FOUND,
+      ].includes(error.code)
+    ) {
+      throw new WorkflowTriggerException(
+        `[Webhook trigger] Workspace ${workspaceId} not found`,
+        WorkflowTriggerExceptionCode.NOT_FOUND,
+      );
+    }
+
+    throw error;
   }
 }

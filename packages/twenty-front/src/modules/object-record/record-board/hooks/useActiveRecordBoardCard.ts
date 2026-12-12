@@ -1,60 +1,56 @@
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
+
 import { activeRecordBoardCardIndexesComponentState } from '@/object-record/record-board/states/activeRecordBoardCardIndexesComponentState';
 import { isRecordBoardCardActiveComponentFamilyState } from '@/object-record/record-board/states/isRecordBoardCardActiveComponentFamilyState';
-import { BoardCardIndexes } from '@/object-record/record-board/types/BoardCardIndexes';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useRecoilCallback } from 'recoil';
+import { type BoardCardIndexes } from '@/object-record/record-board/types/BoardCardIndexes';
+import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useActiveRecordBoardCard = (recordBoardId?: string) => {
-  const isCardActiveState = useRecoilComponentCallbackStateV2(
+  const isCardActiveState = useAtomComponentFamilyStateCallbackState(
     isRecordBoardCardActiveComponentFamilyState,
     recordBoardId,
   );
 
-  const activeBoardCardIndexesState = useRecoilComponentCallbackStateV2(
+  const activeBoardCardIndexesState = useAtomComponentStateCallbackState(
     activeRecordBoardCardIndexesComponentState,
     recordBoardId,
   );
 
-  const deactivateBoardCard = useRecoilCallback(
-    ({ set, snapshot }) =>
-      () => {
-        const activeBoardCardIndexes = snapshot
-          .getLoadable(activeBoardCardIndexesState)
-          .getValue();
+  const store = useStore();
 
-        if (!isDefined(activeBoardCardIndexes)) {
-          return;
-        }
+  const deactivateBoardCard = useCallback(() => {
+    const activeBoardCardIndexes = store.get(activeBoardCardIndexesState);
 
-        set(activeBoardCardIndexesState, null);
-        set(isCardActiveState(activeBoardCardIndexes), false);
-      },
-    [activeBoardCardIndexesState, isCardActiveState],
-  );
+    if (!isDefined(activeBoardCardIndexes)) {
+      return;
+    }
 
-  const activateBoardCard = useRecoilCallback(
-    ({ set, snapshot }) =>
-      (boardCardIndexes: BoardCardIndexes) => {
-        const activeBoardCardIndexes = snapshot
-          .getLoadable(activeBoardCardIndexesState)
-          .getValue();
+    store.set(activeBoardCardIndexesState, null);
+    store.set(isCardActiveState(activeBoardCardIndexes), false);
+  }, [activeBoardCardIndexesState, isCardActiveState, store]);
 
-        if (
-          activeBoardCardIndexes?.rowIndex === boardCardIndexes.rowIndex &&
-          activeBoardCardIndexes?.columnIndex === boardCardIndexes.columnIndex
-        ) {
-          return;
-        }
+  const activateBoardCard = useCallback(
+    (boardCardIndexes: BoardCardIndexes) => {
+      const activeBoardCardIndexes = store.get(activeBoardCardIndexesState);
 
-        if (isDefined(activeBoardCardIndexes)) {
-          set(isCardActiveState(activeBoardCardIndexes), false);
-        }
+      if (
+        activeBoardCardIndexes?.rowIndex === boardCardIndexes.rowIndex &&
+        activeBoardCardIndexes?.columnIndex === boardCardIndexes.columnIndex
+      ) {
+        return;
+      }
 
-        set(activeBoardCardIndexesState, boardCardIndexes);
-        set(isCardActiveState(boardCardIndexes), true);
-      },
-    [activeBoardCardIndexesState, isCardActiveState],
+      if (isDefined(activeBoardCardIndexes)) {
+        store.set(isCardActiveState(activeBoardCardIndexes), false);
+      }
+
+      store.set(activeBoardCardIndexesState, boardCardIndexes);
+      store.set(isCardActiveState(boardCardIndexes), true);
+    },
+    [activeBoardCardIndexesState, isCardActiveState, store],
   );
 
   return {

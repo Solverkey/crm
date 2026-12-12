@@ -1,22 +1,25 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
 import { useCallback, useEffect, useState } from 'react';
-import { useRecoilValue, useSetRecoilState } from 'recoil';
 import { useDebouncedCallback } from 'use-debounce';
 
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
-import { TextInput } from '@/ui/input/components/TextInput';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
 import { useLingui } from '@lingui/react/macro';
 import isEmpty from 'lodash.isempty';
-import { useUpdateWorkspaceMutation } from '~/generated/graphql';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
-import { logError } from '~/utils/logError';
+import { WORKSPACE_DISPLAY_NAME_MAX_LENGTH } from 'twenty-shared/constants';
 import { isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useMutation } from '@apollo/client/react';
+import { UpdateWorkspaceDocument } from '~/generated-metadata/graphql';
+import { logError } from '~/utils/logError';
 
 const StyledComboInputContainer = styled.div`
   display: flex;
   flex-direction: row;
   > * + * {
-    margin-left: ${({ theme }) => theme.spacing(4)};
+    margin-left: ${themeCssVariables.spacing[4]};
   }
 `;
 
@@ -30,21 +33,22 @@ export const NameField = ({
   onNameUpdate,
 }: NameFieldProps) => {
   const { t } = useLingui();
-  const currentWorkspace = useRecoilValue(currentWorkspaceState);
-  const setCurrentWorkspace = useSetRecoilState(currentWorkspaceState);
+  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
+  const setCurrentWorkspace = useSetAtomState(currentWorkspaceState);
 
   const [displayName, setDisplayName] = useState(
     currentWorkspace?.displayName ?? '',
   );
 
-  const [updateWorkspace] = useUpdateWorkspaceMutation();
+  const [updateWorkspace] = useMutation(UpdateWorkspaceDocument);
 
   // TODO: Enhance this with react-web-hook-form (https://www.react-hook-form.com)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   const debouncedUpdate = useCallback(
     useDebouncedCallback(async (name: string) => {
-      if (isEmpty(name)) return;
-      // update local recoil state when workspace name is updated
+      if (isEmpty(name)) {
+        return;
+      }
       setCurrentWorkspace((currentValue) => {
         if (currentValue === null) {
           return null;
@@ -62,7 +66,7 @@ export const NameField = ({
         return;
       }
       try {
-        const { data, errors } = await updateWorkspace({
+        const result = await updateWorkspace({
           variables: {
             input: {
               displayName: name,
@@ -70,8 +74,11 @@ export const NameField = ({
           },
         });
 
-        if (isDefined(errors) || isUndefinedOrNull(data?.updateWorkspace)) {
-          throw errors;
+        if (
+          isDefined(result.error) ||
+          !isDefined(result.data?.updateWorkspace)
+        ) {
+          throw result.error;
         }
       } catch (error) {
         logError(error);
@@ -87,11 +94,13 @@ export const NameField = ({
 
   return (
     <StyledComboInputContainer>
-      <TextInput
+      <SettingsTextInput
+        instanceId="workspace-name"
         label={t`Name`}
         value={displayName}
         onChange={setDisplayName}
-        placeholder="Apple"
+        placeholder={t`Apple`}
+        maxLength={WORKSPACE_DISPLAY_NAME_MAX_LENGTH}
         fullWidth
       />
     </StyledComboInputContainer>

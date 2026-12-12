@@ -1,7 +1,7 @@
+import { WorkflowActionType } from 'twenty-shared/workflow';
 import {
-  WorkflowAction,
-  WorkflowActionType,
-  WorkflowSendEmailAction,
+  type WorkflowAction,
+  type WorkflowSendEmailAction,
 } from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
 
 export const isWorkflowSendEmailAction = (

@@ -1,52 +1,46 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-import { useRegisterInputEvents } from '@/object-record/record-field/meta-types/input/hooks/useRegisterInputEvents';
-import { TableHotkeyScope } from '@/object-record/record-table/types/TableHotkeyScope';
-import {
-  DateTimePicker,
-  MONTH_AND_YEAR_DROPDOWN_MONTH_SELECT_ID,
-  MONTH_AND_YEAR_DROPDOWN_YEAR_SELECT_ID,
-} from '@/ui/input/components/internal/date/components/InternalDatePicker';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { currentHotkeyScopeState } from '@/ui/utilities/hotkey/states/internal/currentHotkeyScopeState';
-import { useRecoilCallback } from 'recoil';
-import { Nullable } from 'twenty-ui/utilities';
+import { useRegisterInputEvents } from '@/ui/input/hooks/useRegisterInputEvents';
+import { DatePicker } from '@/ui/input/components/internal/date/components/DatePicker';
+import { currentFocusIdSelector } from '@/ui/utilities/focus/states/currentFocusIdSelector';
+import { useStore } from 'jotai';
+import { type Nullable } from 'twenty-shared/types';
 
 export type DateInputProps = {
-  value: Nullable<Date>;
-  onEnter: (newDate: Nullable<Date>) => void;
-  onEscape: (newDate: Nullable<Date>) => void;
+  instanceId: string;
+  value: Nullable<string>;
+  onEnter: (newDate: Nullable<string>) => void;
+  onEscape: (newDate: Nullable<string>) => void;
   onClickOutside: (
     event: MouseEvent | TouchEvent,
-    newDate: Nullable<Date>,
+    newDate: Nullable<string>,
   ) => void;
   clearable?: boolean;
-  onChange?: (newDate: Nullable<Date>) => void;
-  isDateTimeInput?: boolean;
+  onChange?: (newDate: Nullable<string>) => void;
   onClear?: () => void;
-  onSubmit?: (newDate: Nullable<Date>) => void;
+  onSubmit?: (newDate: Nullable<string>) => void;
   hideHeaderInput?: boolean;
-  hotkeyScope: string;
 };
 
 export const DateInput = ({
+  instanceId,
   value,
   onEnter,
   onEscape,
   onClickOutside,
   clearable,
   onChange,
-  isDateTimeInput,
   onClear,
   onSubmit,
   hideHeaderInput,
-  hotkeyScope,
 }: DateInputProps) => {
+  const store = useStore();
+
   const [internalValue, setInternalValue] = useState(value);
 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const handleChange = (newDate: Date | null) => {
+  const handleChange = (newDate: string | null) => {
     setInternalValue(newDate);
     onChange?.(newDate);
   };
@@ -56,68 +50,44 @@ export const DateInput = ({
     onClear?.();
   };
 
-  const handleClose = (newDate: Date | null) => {
+  const handleClose = (newDate: string | null) => {
     setInternalValue(newDate);
     onSubmit?.(newDate);
   };
 
-  const { closeDropdown: closeDropdownMonthSelect } = useDropdown(
-    MONTH_AND_YEAR_DROPDOWN_MONTH_SELECT_ID,
-  );
-  const { closeDropdown: closeDropdownYearSelect } = useDropdown(
-    MONTH_AND_YEAR_DROPDOWN_YEAR_SELECT_ID,
-  );
-
   const handleEnter = () => {
-    closeDropdownYearSelect();
-    closeDropdownMonthSelect();
-
     onEnter(internalValue);
   };
 
   const handleEscape = () => {
-    closeDropdownYearSelect();
-    closeDropdownMonthSelect();
-
     onEscape(internalValue);
   };
 
-  const handleClickOutside = useRecoilCallback(
-    ({ snapshot }) =>
-      (event: MouseEvent | TouchEvent) => {
-        const hotkeyScope = snapshot
-          .getLoadable(currentHotkeyScopeState)
-          .getValue();
+  const handleClickOutside = useCallback(
+    (event: MouseEvent | TouchEvent) => {
+      const currentFocusId = store.get(currentFocusIdSelector.atom);
 
-        if (hotkeyScope?.scope === TableHotkeyScope.CellEditMode) {
-          closeDropdownYearSelect();
-          closeDropdownMonthSelect();
-          onEscape(internalValue);
-          onClickOutside(event, internalValue);
-        }
-      },
-    [
-      closeDropdownYearSelect,
-      closeDropdownMonthSelect,
-      onEscape,
-      onClickOutside,
-      internalValue,
-    ],
+      if (currentFocusId === instanceId) {
+        onClickOutside(event, internalValue);
+      }
+    },
+    [instanceId, onClickOutside, internalValue, store],
   );
 
   useRegisterInputEvents({
+    focusId: instanceId,
     inputRef: wrapperRef,
     inputValue: internalValue,
     onEnter: handleEnter,
     onEscape: handleEscape,
     onClickOutside: handleClickOutside,
-    hotkeyScope: hotkeyScope,
   });
 
   return (
     <div ref={wrapperRef}>
-      <DateTimePicker
-        date={internalValue ?? null}
+      <DatePicker
+        instanceId={instanceId}
+        plainDateString={internalValue ?? null}
         onChange={handleChange}
         onClose={handleClose}
         clearable={clearable ?? false}
@@ -125,7 +95,6 @@ export const DateInput = ({
         onEscape={onEscape}
         onClear={handleClear}
         hideHeaderInput={hideHeaderInput}
-        isDateTimeInput={isDateTimeInput}
       />
     </div>
   );

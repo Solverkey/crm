@@ -1,78 +1,67 @@
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { useLingui } from '@lingui/react/macro';
 import {
   IconDotsVertical,
   IconDownload,
   IconPencil,
   IconTrash,
-} from 'twenty-ui/display';
-import { LightIconButton } from 'twenty-ui/input';
-import { MenuItem } from 'twenty-ui/navigation';
+} from 'twenty-ui/icon';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { LightIconButton } from 'twenty-ui/components/input';
+import { Dropdown } from 'twenty-ui/components/navigation';
 
 type AttachmentDropdownProps = {
+  attachmentId: string;
   onDownload: () => void;
   onDelete: () => void;
   onRename: () => void;
-  scopeKey: string;
+  hasDownloadPermission: boolean;
 };
 
 export const AttachmentDropdown = ({
+  attachmentId,
   onDownload,
   onDelete,
   onRename,
-  scopeKey,
+  hasDownloadPermission,
 }: AttachmentDropdownProps) => {
-  const dropdownId = `${scopeKey}-settings-field-active-action-dropdown`;
-
-  const { closeDropdown } = useDropdown(dropdownId);
-
-  const handleDownload = () => {
-    onDownload();
-    closeDropdown();
-  };
-
-  const handleDelete = () => {
-    onDelete();
-    closeDropdown();
-  };
-
-  const handleRename = () => {
-    onRename();
-    closeDropdown();
-  };
+  const { t } = useLingui();
 
   return (
-    <Dropdown
-      dropdownId={dropdownId}
-      clickableComponent={
-        <LightIconButton Icon={IconDotsVertical} accent="tertiary" />
-      }
-      dropdownComponents={
-        <DropdownContent widthInPixels={GenericDropdownContentWidth.Narrow}>
-          <DropdownMenuItemsContainer>
-            <MenuItem
-              text="Download"
-              LeftIcon={IconDownload}
-              onClick={handleDownload}
-            />
-            <MenuItem
-              text="Rename"
-              LeftIcon={IconPencil}
-              onClick={handleRename}
-            />
-            <MenuItem
-              text="Delete"
-              accent="danger"
-              LeftIcon={IconTrash}
-              onClick={handleDelete}
-            />
-          </DropdownMenuItemsContainer>
-        </DropdownContent>
-      }
-      dropdownHotkeyScope={{ scope: dropdownId }}
-    />
+    <DropdownRoot
+      dropdownId={`${attachmentId}-attachment-dropdown`}
+      type="menu"
+    >
+      <Dropdown.Trigger
+        render={
+          <LightIconButton emphasis="subtle" aria-label={t`More options`}>
+            <IconDotsVertical />
+          </LightIconButton>
+        }
+      />
+      <DropdownContent align="end" width={GenericDropdownContentWidth.Narrow}>
+        <Dropdown.Section>
+          {hasDownloadPermission && (
+            <Dropdown.ActionItem
+              startIcon={<IconDownload />}
+              onClick={onDownload}
+            >
+              {t`Download`}
+            </Dropdown.ActionItem>
+          )}
+          <Dropdown.ActionItem startIcon={<IconPencil />} onClick={onRename}>
+            {t`Rename`}
+          </Dropdown.ActionItem>
+          <Dropdown.ActionItem
+            color="danger"
+            startIcon={<IconTrash />}
+            onClick={onDelete}
+          >
+            {t`Delete`}
+          </Dropdown.ActionItem>
+        </Dropdown.Section>
+      </DropdownContent>
+    </DropdownRoot>
   );
 };

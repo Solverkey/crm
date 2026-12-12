@@ -1,29 +1,32 @@
-import styled from '@emotion/styled';
-
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { getAvatarShape } from '@/object-metadata/utils/getAvatarShape';
+import { searchRecordStoreFamilyState } from '@/object-record/record-picker/multiple-record-picker/states/searchRecordStoreComponentFamilyState';
 import { SingleRecordPickerComponentInstanceContext } from '@/object-record/record-picker/single-record-picker/states/contexts/SingleRecordPickerComponentInstanceContext';
-import { SingleRecordPickerRecord } from '@/object-record/record-picker/single-record-picker/types/SingleRecordPickerRecord';
+import { singleRecordPickerSearchableObjectMetadataItemsComponentState } from '@/object-record/record-picker/single-record-picker/states/singleRecordPickerSearchableObjectMetadataItemsComponentState';
 import { getSingleRecordPickerSelectableListId } from '@/object-record/record-picker/single-record-picker/utils/getSingleRecordPickerSelectableListId';
+import { type RecordPickerPickableMorphItem } from '@/object-record/record-picker/types/RecordPickerPickableMorphItem';
 import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
-import { isSelectedItemIdComponentFamilySelector } from '@/ui/layout/selectable-list/states/selectors/isSelectedItemIdComponentFamilySelector';
+import { isSelectedItemIdComponentFamilyState } from '@/ui/layout/selectable-list/states/isSelectedItemIdComponentFamilyState';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
-import { useRecoilComponentFamilyValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyValueV2';
-import { Avatar } from 'twenty-ui/display';
-import { MenuItemSelectAvatar } from 'twenty-ui/navigation';
+import { useAtomComponentFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useMemo } from 'react';
+import { capitalize, isDefined } from 'twenty-shared/utils';
+import { Avatar } from 'twenty-ui/primitives/data-display';
+import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 
 type SingleRecordPickerMenuItemProps = {
-  record: SingleRecordPickerRecord;
-  onRecordSelected: (recordSelected?: SingleRecordPickerRecord) => void;
-  selectedRecord?: SingleRecordPickerRecord;
+  morphItem: RecordPickerPickableMorphItem;
+  onMorphItemSelected: (morphItem?: RecordPickerPickableMorphItem) => void;
+  isRecordSelected: boolean;
 };
 
-const StyledSelectableItem = styled(SelectableListItem)`
-  width: 100%;
-`;
-
 export const SingleRecordPickerMenuItem = ({
-  record,
-  onRecordSelected,
-  selectedRecord,
+  morphItem,
+  onMorphItemSelected,
+  isRecordSelected,
 }: SingleRecordPickerMenuItemProps) => {
   const recordPickerComponentInstanceId =
     useAvailableComponentInstanceIdOrThrow(
@@ -33,36 +36,75 @@ export const SingleRecordPickerMenuItem = ({
   const selectableListComponentInstanceId =
     getSingleRecordPickerSelectableListId(recordPickerComponentInstanceId);
 
-  const isSelectedItemId = useRecoilComponentFamilyValueV2(
-    isSelectedItemIdComponentFamilySelector,
-    record.id,
+  const isSelectedItemId = useAtomComponentFamilyStateValue(
+    isSelectedItemIdComponentFamilyState,
+    morphItem.recordId,
     selectableListComponentInstanceId,
   );
 
+  const searchRecordStore = useAtomFamilyStateValue(
+    searchRecordStoreFamilyState,
+    morphItem.recordId,
+  );
+
+  const singleRecordPickerSearchableObjectMetadataItems =
+    useAtomComponentStateValue(
+      singleRecordPickerSearchableObjectMetadataItemsComponentState,
+      recordPickerComponentInstanceId,
+    );
+
+  const objectMetadataItem = useMemo(
+    () =>
+      singleRecordPickerSearchableObjectMetadataItems.find(
+        (searchableObjectMetadataItem: EnrichedObjectMetadataItem) =>
+          searchableObjectMetadataItem.id === morphItem.objectMetadataId,
+      ),
+    [
+      singleRecordPickerSearchableObjectMetadataItems,
+      morphItem.objectMetadataId,
+    ],
+  );
+
+  if (!isDefined(searchRecordStore)) {
+    return null;
+  }
+
+  const showObjectName =
+    singleRecordPickerSearchableObjectMetadataItems.length > 1;
+
   return (
-    <StyledSelectableItem
-      itemId={record.id}
-      key={record.id}
+    <SelectableListItem
+      itemId={morphItem.recordId}
+      key={morphItem.recordId}
       onEnter={() => {
-        onRecordSelected(record);
+        onMorphItemSelected(morphItem);
       }}
     >
-      <MenuItemSelectAvatar
-        testId="menu-item"
-        onClick={() => onRecordSelected(record)}
-        text={record.name}
-        selected={selectedRecord?.id === record.id}
+      <ListItemButton
+        onClick={() => onMorphItemSelected(morphItem)}
         focused={isSelectedItemId}
-        avatar={
+        role="option"
+        aria-selected={isRecordSelected}
+        selected={isRecordSelected}
+        indicator="check"
+        data-testid={'menu-item'}
+        description={
+          showObjectName
+            ? capitalize(searchRecordStore.objectLabelSingular)
+            : undefined
+        }
+        startIcon={
           <Avatar
-            avatarUrl={record.avatarUrl}
-            placeholderColorSeed={record.id}
-            placeholder={record.name}
+            src={getAbsoluteImageUrl(searchRecordStore.imageUrl)}
+            colorSeed={morphItem.recordId}
+            name={searchRecordStore.label}
             size="md"
-            type={record.avatarType ?? 'rounded'}
+            shape={getAvatarShape(objectMetadataItem)}
           />
         }
-      />
-    </StyledSelectableItem>
+      >
+        {searchRecordStore.label}
+      </ListItemButton>
+    </SelectableListItem>
   );
 };

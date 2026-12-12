@@ -1,164 +1,158 @@
-import { useRecoilCallback } from 'recoil';
+import { useCallback } from 'react';
 
-import { MoveFocusDirection } from '@/object-record/record-table/types/MoveFocusDirection';
-import { getSnapshotValue } from '@/ui/utilities/recoil-scope/utils/getSnapshotValue';
+import { type MoveFocusDirection } from '@/object-record/record-table/types/MoveFocusDirection';
 
+import { currentRecordFieldsComponentState } from '@/object-record/record-field/states/currentRecordFieldsComponentState';
 import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
-import { useSetRecordTableFocusPosition } from '@/object-record/record-table/hooks/internal/useSetRecordTableFocusPosition';
+import { useFocusRecordTableCell } from '@/object-record/record-table/record-table-cell/hooks/useFocusRecordTableCell';
 import { recordTableFocusPositionComponentState } from '@/object-record/record-table/states/recordTableFocusPositionComponentState';
-import { numberOfTableColumnsComponentSelector } from '@/object-record/record-table/states/selectors/numberOfTableColumnsComponentSelector';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
+import { useAtomComponentSelectorCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorCallbackState';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { useStore } from 'jotai';
+import { isDefined } from 'twenty-shared/utils';
 
 export const useRecordTableMoveFocusedCell = (recordTableId?: string) => {
-  const setFocusPosition = useSetRecordTableFocusPosition(recordTableId);
+  const { focusRecordTableCell } = useFocusRecordTableCell(recordTableId);
 
-  const focusPositionState = useRecoilComponentCallbackStateV2(
+  const focusPosition = useAtomComponentStateCallbackState(
     recordTableFocusPositionComponentState,
     recordTableId,
   );
 
-  const recordIndexAllRecordIdsSelector = useRecoilComponentCallbackStateV2(
+  const recordIndexAllRecordIds = useAtomComponentSelectorCallbackState(
     recordIndexAllRecordIdsComponentSelector,
     recordTableId,
   );
 
-  const moveUp = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const focusPosition = getSnapshotValue(snapshot, focusPositionState);
+  const store = useStore();
 
-        let newRowIndex = focusPosition.row - 1;
+  const moveUp = useCallback(() => {
+    const currentFocusPosition = store.get(focusPosition);
 
-        if (newRowIndex < 0) {
-          newRowIndex = 0;
-        }
+    if (!isDefined(currentFocusPosition)) {
+      return;
+    }
 
-        setFocusPosition({
-          ...focusPosition,
-          row: newRowIndex,
-        });
-      },
-    [focusPositionState, setFocusPosition],
-  );
+    let newRowIndex = currentFocusPosition.row - 1;
 
-  const moveDown = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const allRecordIds = getSnapshotValue(
-          snapshot,
-          recordIndexAllRecordIdsSelector,
-        );
-        const focusPosition = getSnapshotValue(snapshot, focusPositionState);
+    if (newRowIndex < 0) {
+      newRowIndex = 0;
+    }
 
-        let newRowIndex = focusPosition.row + 1;
+    focusRecordTableCell({
+      ...currentFocusPosition,
+      row: newRowIndex,
+    });
+  }, [store, focusPosition, focusRecordTableCell]);
 
-        if (newRowIndex >= allRecordIds.length) {
-          newRowIndex = allRecordIds.length - 1;
-        }
+  const moveDown = useCallback(() => {
+    const allRecordIds = store.get(recordIndexAllRecordIds);
+    const currentFocusPosition = store.get(focusPosition);
 
-        setFocusPosition({
-          ...focusPosition,
-          row: newRowIndex,
-        });
-      },
-    [recordIndexAllRecordIdsSelector, setFocusPosition, focusPositionState],
-  );
+    if (!isDefined(currentFocusPosition)) {
+      return;
+    }
 
-  const numberOfTableColumnsSelector = useRecoilComponentCallbackStateV2(
-    numberOfTableColumnsComponentSelector,
+    let newRowIndex = currentFocusPosition.row + 1;
+
+    if (newRowIndex >= allRecordIds.length) {
+      newRowIndex = allRecordIds.length - 1;
+    }
+
+    focusRecordTableCell({
+      ...currentFocusPosition,
+      row: newRowIndex,
+    });
+  }, [recordIndexAllRecordIds, focusRecordTableCell, focusPosition, store]);
+
+  const currentRecordFields = useAtomComponentStateCallbackState(
+    currentRecordFieldsComponentState,
     recordTableId,
   );
 
-  const moveRight = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const allRecordIds = getSnapshotValue(
-          snapshot,
-          recordIndexAllRecordIdsSelector,
-        );
-        const focusPosition = getSnapshotValue(snapshot, focusPositionState);
+  const moveRight = useCallback(() => {
+    const allRecordIds = store.get(recordIndexAllRecordIds);
 
-        const numberOfTableColumns = getSnapshotValue(
-          snapshot,
-          numberOfTableColumnsSelector,
-        );
+    const currentFocusPosition = store.get(focusPosition);
 
-        const currentColumnIndex = focusPosition.column;
-        const currentRowIndex = focusPosition.row;
+    if (!isDefined(currentFocusPosition)) {
+      return;
+    }
 
-        const isLastRowAndLastColumn =
-          currentColumnIndex === numberOfTableColumns - 1 &&
-          currentRowIndex === allRecordIds.length - 1;
+    const numberOfRecordFields = store.get(currentRecordFields).length;
 
-        const isLastColumnButNotLastRow =
-          currentColumnIndex === numberOfTableColumns - 1 &&
-          currentRowIndex !== allRecordIds.length - 1;
+    const currentColumnIndex = currentFocusPosition.column;
+    const currentRowIndex = currentFocusPosition.row;
 
-        const isNotLastColumn = currentColumnIndex !== numberOfTableColumns - 1;
+    const isLastRowAndLastColumn =
+      currentColumnIndex === numberOfRecordFields - 1 &&
+      currentRowIndex === allRecordIds.length - 1;
 
-        if (isLastRowAndLastColumn) {
-          return;
-        }
+    const isLastColumnButNotLastRow =
+      currentColumnIndex === numberOfRecordFields - 1 &&
+      currentRowIndex !== allRecordIds.length - 1;
 
-        if (isNotLastColumn) {
-          setFocusPosition({
-            row: currentRowIndex,
-            column: currentColumnIndex + 1,
-          });
-        } else if (isLastColumnButNotLastRow) {
-          setFocusPosition({
-            row: currentRowIndex + 1,
-            column: 0,
-          });
-        }
-      },
-    [
-      recordIndexAllRecordIdsSelector,
-      focusPositionState,
-      numberOfTableColumnsSelector,
-      setFocusPosition,
-    ],
-  );
+    const isNotLastColumn = currentColumnIndex !== numberOfRecordFields - 1;
 
-  const moveLeft = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const focusPosition = getSnapshotValue(snapshot, focusPositionState);
+    if (isLastRowAndLastColumn) {
+      return;
+    }
 
-        const numberOfTableColumns = getSnapshotValue(
-          snapshot,
-          numberOfTableColumnsSelector,
-        );
+    if (isNotLastColumn) {
+      focusRecordTableCell({
+        row: currentRowIndex,
+        column: currentColumnIndex + 1,
+      });
+    } else if (isLastColumnButNotLastRow) {
+      focusRecordTableCell({
+        row: currentRowIndex + 1,
+        column: 0,
+      });
+    }
+  }, [
+    recordIndexAllRecordIds,
+    store,
+    focusPosition,
+    currentRecordFields,
+    focusRecordTableCell,
+  ]);
 
-        const currentColumnIndex = focusPosition.column;
-        const currentRowIndex = focusPosition.row;
+  const moveLeft = useCallback(() => {
+    const currentFocusPosition = store.get(focusPosition);
 
-        const isFirstRowAndFirstColumn =
-          currentColumnIndex === 0 && currentRowIndex === 0;
+    if (!isDefined(currentFocusPosition)) {
+      return;
+    }
 
-        const isFirstColumnButNotFirstRow =
-          currentColumnIndex === 0 && currentRowIndex > 0;
+    const numberOfRecordFields = store.get(currentRecordFields).length;
 
-        const isNotFirstColumn = currentColumnIndex > 0;
+    const currentColumnIndex = currentFocusPosition.column;
+    const currentRowIndex = currentFocusPosition.row;
 
-        if (isFirstRowAndFirstColumn) {
-          return;
-        }
+    const isFirstRowAndFirstColumn =
+      currentColumnIndex === 0 && currentRowIndex === 0;
 
-        if (isNotFirstColumn) {
-          setFocusPosition({
-            row: currentRowIndex,
-            column: currentColumnIndex - 1,
-          });
-        } else if (isFirstColumnButNotFirstRow) {
-          setFocusPosition({
-            row: currentRowIndex - 1,
-            column: numberOfTableColumns - 1,
-          });
-        }
-      },
-    [numberOfTableColumnsSelector, focusPositionState, setFocusPosition],
-  );
+    const isFirstColumnButNotFirstRow =
+      currentColumnIndex === 0 && currentRowIndex > 0;
+
+    const isNotFirstColumn = currentColumnIndex > 0;
+
+    if (isFirstRowAndFirstColumn) {
+      return;
+    }
+
+    if (isNotFirstColumn) {
+      focusRecordTableCell({
+        row: currentRowIndex,
+        column: currentColumnIndex - 1,
+      });
+    } else if (isFirstColumnButNotFirstRow) {
+      focusRecordTableCell({
+        row: currentRowIndex - 1,
+        column: numberOfRecordFields - 1,
+      });
+    }
+  }, [currentRecordFields, focusPosition, focusRecordTableCell, store]);
 
   const moveFocus = (direction: MoveFocusDirection) => {
     switch (direction) {
@@ -182,7 +176,6 @@ export const useRecordTableMoveFocusedCell = (recordTableId?: string) => {
     moveLeft,
     moveRight,
     moveUp,
-    setFocusPosition,
     moveFocus,
   };
 };

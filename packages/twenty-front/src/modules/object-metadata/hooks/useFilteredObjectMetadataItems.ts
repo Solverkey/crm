@@ -1,55 +1,40 @@
-import { useRecoilValue } from 'recoil';
-
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { isWorkflowRelatedObjectMetadata } from '@/object-metadata/utils/isWorkflowRelatedObjectMetadata';
-import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
-import { useCallback, useMemo } from 'react';
-import { FeatureFlagKey } from '~/generated-metadata/graphql';
+import { objectMetadataItemsWithFieldsSelector } from '@/object-metadata/states/objectMetadataItemsWithFieldsSelector';
+import { useMemo } from 'react';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
 export const useFilteredObjectMetadataItems = () => {
-  const objectMetadataItems = useRecoilValue(objectMetadataItemsState);
-
-  const isWorkflowEnabled = useIsFeatureEnabled(
-    FeatureFlagKey.IS_WORKFLOW_ENABLED,
+  const objectMetadataItemsWithFields = useAtomStateValue(
+    objectMetadataItemsWithFieldsSelector,
   );
-
-  const isWorkflowToBeFiltered = useCallback(
-    (nameSingular: string) => {
-      return (
-        !isWorkflowEnabled && isWorkflowRelatedObjectMetadata(nameSingular)
-      );
-    },
-    [isWorkflowEnabled],
-  );
+  const objectMetadataItems = objectMetadataItemsWithFields;
 
   const activeNonSystemObjectMetadataItems = useMemo(
     () =>
       objectMetadataItems.filter(
-        ({ isActive, isSystem, nameSingular }) =>
-          isActive && !isSystem && !isWorkflowToBeFiltered(nameSingular),
+        ({ isActive, isSystem }) => isActive && !isSystem,
       ),
-    [isWorkflowToBeFiltered, objectMetadataItems],
+    [objectMetadataItems],
   );
 
   const activeObjectMetadataItems = useMemo(
     () =>
-      objectMetadataItems.filter(
-        ({ isActive, nameSingular }) =>
-          isActive && !isWorkflowToBeFiltered(nameSingular),
-      ),
-    [isWorkflowToBeFiltered, objectMetadataItems],
+      objectMetadataItems
+        .filter(({ isActive }) => isActive)
+        .sort((a, b) => a.labelSingular.localeCompare(b.labelSingular)),
+    [objectMetadataItems],
   );
 
-  const alphaSortedActiveNonSystemObjectMetadataItems =
-    activeNonSystemObjectMetadataItems.sort((a, b) => {
-      if (a.nameSingular < b.nameSingular) {
-        return -1;
-      }
-      if (a.nameSingular > b.nameSingular) {
-        return 1;
-      }
-      return 0;
-    });
+  const alphaSortedActiveNonSystemObjectMetadataItems = [
+    ...activeNonSystemObjectMetadataItems,
+  ].sort((a, b) => {
+    if (a.nameSingular < b.nameSingular) {
+      return -1;
+    }
+    if (a.nameSingular > b.nameSingular) {
+      return 1;
+    }
+    return 0;
+  });
 
   const inactiveNonSystemObjectMetadataItems = objectMetadataItems.filter(
     ({ isActive, isSystem }) => !isActive && !isSystem,

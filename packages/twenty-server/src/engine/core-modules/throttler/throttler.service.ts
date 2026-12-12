@@ -7,6 +7,20 @@ import {
   ThrottlerException,
   ThrottlerExceptionCode,
 } from 'src/engine/core-modules/throttler/throttler.exception';
+import { REFUND_TOKEN_BUCKET_SCRIPT } from 'src/engine/core-modules/throttler/constants/refund-token-bucket-script.constant';
+import { TOKEN_BUCKET_THROTTLE_KEY_PREFIX } from 'src/engine/core-modules/throttler/constants/token-bucket-throttle-key-prefix.constant';
+import {
+  TOKEN_BUCKETS_ALLOW_PARTIAL_ARG,
+  TOKEN_BUCKETS_DENY_PARTIAL_ARG,
+  TRY_CONSUME_TOKEN_BUCKETS_SCRIPT,
+} from 'src/engine/core-modules/throttler/constants/try-consume-token-buckets-script.constant';
+
+type TokenBucket = {
+  key: string;
+  burst: number;
+  refillPerWindow: number;
+  windowMs: number;
+};
 
 @Injectable()
 export class ThrottlerService {
@@ -15,16 +29,104 @@ export class ThrottlerService {
     private readonly cacheStorage: CacheStorageService,
   ) {}
 
-  async throttle(key: string, limit: number, ttl: number): Promise<void> {
-    const currentCount = (await this.cacheStorage.get<number>(key)) ?? 0;
+  async tryConsumeTokenBuckets({
+    buckets,
+    tokensToConsume,
+    allowPartial,
+  }: {
+    buckets: TokenBucket[];
+    tokensToConsume: number;
+    allowPartial: boolean;
+  }): Promise<
+    [
+      admittedCount: number,
+      exhaustedBucketPosition: number,
+      retryAfterMs: number,
+    ]
+  > {
+    return this.cacheStorage.runScript({
+      script: TRY_CONSUME_TOKEN_BUCKETS_SCRIPT,
+      keys: buckets.map(
+        (bucket) => `${TOKEN_BUCKET_THROTTLE_KEY_PREFIX}:${bucket.key}`,
+      ),
+      args: [
+        String(tokensToConsume),
+        JSON.stringify(
+          buckets.map((bucket) => ({
+            burst: bucket.burst,
+            refill: bucket.refillPerWindow,
+            windowMs: bucket.windowMs,
+          })),
+        ),
+        allowPartial
+          ? TOKEN_BUCKETS_ALLOW_PARTIAL_ARG
+          : TOKEN_BUCKETS_DENY_PARTIAL_ARG,
+      ],
+    });
+  }
 
-    if (currentCount >= limit) {
+  async tokenBucketThrottleOrThrow(
+    key: string,
+    tokensToConsume: number,
+    maxTokens: number,
+    timeWindow: number,
+  ): Promise<void> {
+    const [admittedCount] = await this.tryConsumeTokenBuckets({
+      buckets: [
+        {
+          key,
+          burst: maxTokens,
+          refillPerWindow: maxTokens,
+          windowMs: timeWindow,
+        },
+      ],
+      tokensToConsume,
+      allowPartial: false,
+    });
+
+    if (admittedCount !== tokensToConsume) {
       throw new ThrottlerException(
-        'Too many requests',
-        ThrottlerExceptionCode.TOO_MANY_REQUESTS,
+        `Limit reached (${maxTokens} tokens per ${timeWindow} ms)`,
+        ThrottlerExceptionCode.LIMIT_REACHED,
       );
     }
+  }
 
-    await this.cacheStorage.set(key, currentCount + 1, ttl);
+  async tokenBucketConsumeUpTo(
+    key: string,
+    tokensToConsume: number,
+    maxTokens: number,
+    timeWindow: number,
+  ): Promise<number> {
+    const [admittedCount] = await this.tryConsumeTokenBuckets({
+      buckets: [
+        {
+          key,
+          burst: maxTokens,
+          refillPerWindow: maxTokens,
+          windowMs: timeWindow,
+        },
+      ],
+      tokensToConsume,
+      allowPartial: true,
+    });
+
+    return admittedCount;
+  }
+
+  async tokenBucketRefund({
+    key,
+    tokensToRefund,
+    maxTokens,
+  }: {
+    key: string;
+    tokensToRefund: number;
+    maxTokens: number;
+  }): Promise<void> {
+    await this.cacheStorage.runScript({
+      script: REFUND_TOKEN_BUCKET_SCRIPT,
+      keys: [`${TOKEN_BUCKET_THROTTLE_KEY_PREFIX}:${key}`],
+      args: [String(tokensToRefund), String(maxTokens)],
+    });
   }
 }

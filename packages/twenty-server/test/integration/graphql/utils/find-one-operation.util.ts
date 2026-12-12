@@ -1,18 +1,19 @@
 import { findOneOperationFactory } from 'test/integration/graphql/utils/find-one-operation-factory.util';
-import { makeGraphqlAPIRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
-import { CommonResponseBody } from 'test/integration/metadata/types/common-response-body.type';
+import { makeGraphqlApiRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
+import { type CommonResponseBody } from 'test/integration/metadata/types/common-response-body.type';
 import { warnIfNoErrorButExpectedToFail } from 'test/integration/metadata/utils/warn-if-no-error-but-expected-to-fail.util';
-
-import { ObjectRecord } from 'src/engine/api/graphql/workspace-query-builder/interfaces/object-record.interface';
+import { type ObjectRecord } from 'twenty-shared/types';
 
 type FindOneOperationArgs = Parameters<typeof findOneOperationFactory>[0] & {
   expectToFail?: boolean;
+  token?: string;
 };
 export const findOneOperation = async ({
   gqlFields = 'id',
   objectMetadataSingularName,
   expectToFail = false,
   filter,
+  token,
 }: FindOneOperationArgs): CommonResponseBody<{
   findResponse: ObjectRecord;
 }> => {
@@ -22,7 +23,7 @@ export const findOneOperation = async ({
     filter,
   });
 
-  const response = await makeGraphqlAPIRequest(graphqlOperation);
+  const response = await makeGraphqlApiRequest(graphqlOperation, token);
 
   if (expectToFail) {
     warnIfNoErrorButExpectedToFail({
@@ -33,7 +34,7 @@ export const findOneOperation = async ({
 
   return {
     data: {
-      findResponse: response.body.data[objectMetadataSingularName],
+      findResponse: response.body.data?.[objectMetadataSingularName],
     },
     errors: response.body.errors,
   };

@@ -1,23 +1,22 @@
-import { useMemo } from 'react';
+import { useLingui } from '@lingui/react/macro';
+import React, { useMemo } from 'react';
 
-import { FieldEmailsValue } from '@/object-record/record-field/types/FieldMetadata';
-import { ExpandableList } from '@/ui/layout/expandable-list/components/ExpandableList';
+import { type FieldEmailsValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { OverflowingList } from 'twenty-ui/components/layout';
 import { styled } from '@linaria/react';
 import { isDefined } from 'twenty-shared/utils';
-import { RoundedLink } from 'twenty-ui/navigation';
-import { THEME_COMMON } from 'twenty-ui/theme';
+import { ChipLink } from 'twenty-ui/components/data-display';
 
 type EmailsDisplayProps = {
   value?: FieldEmailsValue;
   isFocused?: boolean;
+  onEmailClick?: (email: string, event: React.MouseEvent<HTMLElement>) => void;
 };
-
-const themeSpacing = THEME_COMMON.spacingMultiplicator;
 
 const StyledContainer = styled.div`
   align-items: center;
   display: flex;
-  gap: ${themeSpacing * 1}px;
+  gap: 4px;
   justify-content: flex-start;
 
   max-width: 100%;
@@ -27,7 +26,13 @@ const StyledContainer = styled.div`
   width: 100%;
 `;
 
-export const EmailsDisplay = ({ value, isFocused }: EmailsDisplayProps) => {
+export const EmailsDisplay = ({
+  value,
+  isFocused,
+  onEmailClick,
+}: EmailsDisplayProps) => {
+  const { t } = useLingui();
+
   const emails = useMemo(
     () =>
       [
@@ -38,15 +43,27 @@ export const EmailsDisplay = ({ value, isFocused }: EmailsDisplayProps) => {
   );
 
   return isFocused ? (
-    <ExpandableList isChipCountDisplayed>
+    <OverflowingList overflowLabel={t`Show all items`} showOverflowCount>
       {emails.map((email, index) => (
-        <RoundedLink key={index} label={email} href={`mailto:${email}`} />
+        <ChipLink
+          key={index}
+          href={`mailto:${email}`}
+          onClick={(event) => onEmailClick?.(email, event)}
+        >
+          {email}
+        </ChipLink>
       ))}
-    </ExpandableList>
+    </OverflowingList>
   ) : (
     <StyledContainer>
       {emails.map((email, index) => (
-        <RoundedLink key={index} label={email} href={`mailto:${email}`} />
+        <ChipLink
+          key={index}
+          href={`mailto:${email}`}
+          onClick={(event) => onEmailClick?.(email, event)}
+        >
+          {email}
+        </ChipLink>
       ))}
     </StyledContainer>
   );

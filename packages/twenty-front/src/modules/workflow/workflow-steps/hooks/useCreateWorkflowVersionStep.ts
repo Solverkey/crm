@@ -1,93 +1,54 @@
-import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
-import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
-import { useGetRecordFromCache } from '@/object-record/cache/hooks/useGetRecordFromCache';
-import { updateRecordFromCache } from '@/object-record/cache/utils/updateRecordFromCache';
-import { useObjectPermissions } from '@/object-record/hooks/useObjectPermissions';
-import { CREATE_WORKFLOW_VERSION_STEP } from '@/workflow/graphql/mutations/createWorkflowVersionStep';
-import { WorkflowVersion } from '@/workflow/types/Workflow';
-import { useApolloClient, useMutation } from '@apollo/client';
-import { isDefined } from 'twenty-shared/utils';
+import { useWorkflowEditorMutationErrorHandler } from '@/workflow/hooks/useWorkflowEditorMutationErrorHandler';
+import { useSavePendingWorkflowFlow } from '@/workflow/hooks/useSavePendingWorkflowFlow';
+import { invalidateCoreWorkflowVersions } from '@/object-core/workflows/versions/utils/invalidateCoreWorkflowVersions';
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
+import { useApplyWorkflowVersionStepChanges } from '@/workflow/workflow-steps/hooks/useApplyWorkflowVersionStepChanges';
+import { useMutation } from '@apollo/client/react';
 import {
-  CreateWorkflowVersionStepInput,
-  CreateWorkflowVersionStepMutation,
-  CreateWorkflowVersionStepMutationVariables,
+  CreateCoreWorkflowVersionStepDocument,
+  type CreateCoreWorkflowVersionStepInput,
 } from '~/generated/graphql';
 
+export type CreateWorkflowVersionStepInput = Omit<
+  CreateCoreWorkflowVersionStepInput,
+  'coreWorkflowVersionId'
+> & {
+  workflowVersionId: string;
+};
+
 export const useCreateWorkflowVersionStep = () => {
-  const apolloClient = useApolloClient();
-  const { objectMetadataItems } = useObjectMetadataItems();
-  const { objectPermissionsByObjectMetadataId } = useObjectPermissions();
-  const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular: CoreObjectNameSingular.WorkflowVersion,
+  const { savePendingWorkflowFlow } = useSavePendingWorkflowFlow();
+  const apolloCoreClient = useApolloCoreClient();
+  const handleCoreMutationError = useWorkflowEditorMutationErrorHandler();
+  const [mutateCore] = useMutation(CreateCoreWorkflowVersionStepDocument, {
+    client: apolloCoreClient,
+    onError: handleCoreMutationError,
   });
-  const getRecordFromCache = useGetRecordFromCache({
-    objectNameSingular: CoreObjectNameSingular.WorkflowVersion,
-  });
-  const [mutate] = useMutation<
-    CreateWorkflowVersionStepMutation,
-    CreateWorkflowVersionStepMutationVariables
-  >(CREATE_WORKFLOW_VERSION_STEP, {
-    client: apolloClient,
-  });
+
+  const { applyWorkflowVersionStepChanges } =
+    useApplyWorkflowVersionStepChanges();
+
   const createWorkflowVersionStep = async (
     input: CreateWorkflowVersionStepInput,
   ) => {
-    const result = await mutate({
-      variables: { input },
+    const { workflowVersionId, ...stepInput } = input;
+    await savePendingWorkflowFlow();
+
+    const result = await mutateCore({
+      variables: {
+        input: { ...stepInput, coreWorkflowVersionId: workflowVersionId },
+      },
     });
 
-    const insertedStep = result?.data?.createWorkflowVersionStep;
+    const workflowVersionStepChanges = result?.data?.createWorkflowVersionStep;
 
-    if (!isDefined(insertedStep)) {
-      return;
-    }
-
-    const cachedRecord = getRecordFromCache<WorkflowVersion>(
-      input.workflowVersionId,
-    );
-
-    if (!isDefined(cachedRecord)) {
-      return;
-    }
-
-    const { parentStepId, nextStepId } = input;
-
-    const updatedExistingSteps =
-      cachedRecord.steps?.map((existingStep) => {
-        if (existingStep.id === parentStepId) {
-          return {
-            ...existingStep,
-            nextStepIds: [
-              ...new Set([
-                ...(existingStep.nextStepIds?.filter(
-                  (id) => id !== nextStepId,
-                ) || []),
-                insertedStep.id,
-              ]),
-            ],
-          };
-        }
-        return existingStep;
-      }) ?? [];
-
-    const newCachedRecord = {
-      ...cachedRecord,
-      steps: [...updatedExistingSteps, insertedStep],
-    };
-
-    const recordGqlFields = {
-      steps: true,
-    };
-
-    updateRecordFromCache({
-      objectMetadataItems,
-      objectMetadataItem,
-      cache: apolloClient.cache,
-      record: newCachedRecord,
-      recordGqlFields,
-      objectPermissionsByObjectMetadataId,
+    applyWorkflowVersionStepChanges({
+      workflowVersionStepChanges,
+      workflowVersionId,
     });
+
+    await invalidateCoreWorkflowVersions(apolloCoreClient);
+
     return result;
   };
 

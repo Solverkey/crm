@@ -1,15 +1,12 @@
-import React, { useMemo } from 'react';
-
-import { FieldPhonesValue } from '@/object-record/record-field/types/FieldMetadata';
-import { ExpandableList } from '@/ui/layout/expandable-list/components/ExpandableList';
-
-import { DEFAULT_PHONE_CALLING_CODE } from '@/object-record/record-field/meta-types/input/components/PhonesFieldInput';
+import { useLingui } from '@lingui/react/macro';
+import { createPhonesFromFieldValue } from '@/object-record/record-field/ui/meta-types/input/utils/phonesUtils';
+import { type FieldPhonesValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { OverflowingList } from 'twenty-ui/components/layout';
 import { styled } from '@linaria/react';
 import { parsePhoneNumber } from 'libphonenumber-js';
+import React, { useMemo } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { RoundedLink } from 'twenty-ui/navigation';
-import { THEME_COMMON } from 'twenty-ui/theme';
-import { logError } from '~/utils/logError';
+import { ChipLink } from 'twenty-ui/components/data-display';
 
 type PhonesDisplayProps = {
   value?: FieldPhonesValue;
@@ -20,12 +17,10 @@ type PhonesDisplayProps = {
   ) => void;
 };
 
-const themeSpacing = THEME_COMMON.spacingMultiplicator;
-
 const StyledContainer = styled.div`
   align-items: center;
   display: flex;
-  gap: ${themeSpacing * 1}px;
+  gap: 4px;
   justify-content: flex-start;
 
   max-width: 100%;
@@ -40,67 +35,43 @@ export const PhonesDisplay = ({
   isFocused,
   onPhoneNumberClick,
 }: PhonesDisplayProps) => {
-  const phones = useMemo(
-    () =>
-      [
-        value?.primaryPhoneNumber
-          ? {
-              number: value.primaryPhoneNumber,
-              callingCode:
-                value.primaryPhoneCallingCode ||
-                value.primaryPhoneCountryCode ||
-                `+${DEFAULT_PHONE_CALLING_CODE}`,
-            }
-          : null,
-        ...parseAdditionalPhones(value?.additionalPhones),
-      ]
-        .filter(isDefined)
-        .map(({ number, callingCode }) => {
-          return {
-            number,
-            callingCode,
-          };
-        }),
-    [
-      value?.primaryPhoneNumber,
-      value?.primaryPhoneCallingCode,
-      value?.primaryPhoneCountryCode,
-      value?.additionalPhones,
-    ],
-  );
+  const { t } = useLingui();
+
+  const phones = useMemo(() => {
+    if (!isDefined(value)) {
+      return [];
+    }
+
+    return createPhonesFromFieldValue(value);
+  }, [value]);
   const parsePhoneNumberOrReturnInvalidValue = (number: string) => {
     try {
       return { parsedPhone: parsePhoneNumber(number) };
-    } catch (e) {
+    } catch {
       return { invalidPhone: number };
     }
   };
 
-  const handleClick = (
-    number: string,
-    event: React.MouseEvent<HTMLElement>,
-  ) => {
-    onPhoneNumberClick?.(number, event);
-  };
-
   return isFocused ? (
-    <ExpandableList isChipCountDisplayed>
+    <OverflowingList overflowLabel={t`Show all items`} showOverflowCount>
       {phones.map(({ number, callingCode }, index) => {
         const { parsedPhone, invalidPhone } =
           parsePhoneNumberOrReturnInvalidValue(callingCode + number);
         const URI = parsedPhone?.getURI();
         return (
-          <RoundedLink
+          <ChipLink
             key={index}
             href={URI || ''}
-            label={
-              parsedPhone ? parsedPhone.formatInternational() : invalidPhone
+            dir="ltr"
+            onClick={(event) =>
+              onPhoneNumberClick?.(callingCode + number, event)
             }
-            onClick={(event) => handleClick(callingCode + number, event)}
-          />
+          >
+            {parsedPhone ? parsedPhone.formatInternational() : invalidPhone}
+          </ChipLink>
         );
       })}
-    </ExpandableList>
+    </OverflowingList>
   ) : (
     <StyledContainer>
       {phones.map(({ number, callingCode }, index) => {
@@ -108,36 +79,18 @@ export const PhonesDisplay = ({
           parsePhoneNumberOrReturnInvalidValue(callingCode + number);
         const URI = parsedPhone?.getURI();
         return (
-          <RoundedLink
+          <ChipLink
             key={index}
             href={URI || ''}
-            label={
-              parsedPhone ? parsedPhone.formatInternational() : invalidPhone
+            dir="ltr"
+            onClick={(event) =>
+              onPhoneNumberClick?.(callingCode + number, event)
             }
-            onClick={(event) => handleClick(callingCode + number, event)}
-          />
+          >
+            {parsedPhone ? parsedPhone.formatInternational() : invalidPhone}
+          </ChipLink>
         );
       })}
     </StyledContainer>
   );
-};
-
-const parseAdditionalPhones = (additionalPhones?: any) => {
-  if (!additionalPhones) {
-    return [];
-  }
-
-  if (typeof additionalPhones === 'object') {
-    return additionalPhones;
-  }
-
-  if (typeof additionalPhones === 'string') {
-    try {
-      return JSON.parse(additionalPhones);
-    } catch (error) {
-      logError(`Error parsing additional phones' : ` + error);
-    }
-  }
-
-  return [];
 };

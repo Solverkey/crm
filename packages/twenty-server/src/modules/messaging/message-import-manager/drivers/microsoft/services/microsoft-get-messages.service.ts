@@ -1,23 +1,28 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { EmailAddress } from 'addressparser';
+import { type EmailAddress } from 'addressparser';
+import { MessageParticipantRole } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
-import { ConnectedAccountWorkspaceEntity } from 'src/modules/connected-account/standard-objects/connected-account.workspace-entity';
+import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { MessageDirection } from 'src/modules/messaging/common/enums/message-direction.enum';
 import { computeMessageDirection } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-message-direction.util';
 import { MicrosoftImportDriverException } from 'src/modules/messaging/message-import-manager/drivers/microsoft/exceptions/microsoft-import-driver.exception';
-import { MicrosoftGraphBatchResponse } from 'src/modules/messaging/message-import-manager/drivers/microsoft/services/microsoft-get-messages.interface';
-import { MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message';
+import { type MicrosoftGraphBatchResponse } from 'src/modules/messaging/message-import-manager/drivers/microsoft/services/microsoft-get-messages.interface';
+import { extractMicrosoftFileAttachments } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/extract-microsoft-file-attachments.util';
+import { getLongestMicrosoftBatchRetryAfter } from 'src/modules/messaging/message-import-manager/drivers/microsoft/utils/get-longest-microsoft-batch-retry-after.util';
+import { type MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message.type';
+import { buildReplyToParticipants } from 'src/modules/messaging/message-import-manager/utils/build-reply-to-participants.util';
+import { extractMessageTextWithoutQuotedHistory } from 'src/modules/messaging/message-import-manager/utils/extract-message-text-without-quoted-history.util';
 import { formatAddressObjectAsParticipants } from 'src/modules/messaging/message-import-manager/utils/format-address-object-as-participants.util';
-import { safeParseEmailAddress } from 'src/modules/messaging/message-import-manager/utils/safe-parse.util';
+import { safeParseEmailAddress } from 'src/modules/messaging/message-import-manager/utils/safe-parse-email-address.util';
 
 import { MicrosoftFetchByBatchService } from './microsoft-fetch-by-batch.service';
-import { MicrosoftHandleErrorService } from './microsoft-handle-error.service';
+import { MicrosoftMessagesImportErrorHandler } from './microsoft-messages-import-error-handler.service';
 
 type ConnectedAccountType = Pick<
-  ConnectedAccountWorkspaceEntity,
-  'refreshToken' | 'id' | 'provider' | 'handle' | 'handleAliases'
+  ConnectedAccountEntity,
+  'id' | 'provider' | 'handle' | 'handleAliases'
 >;
 
 @Injectable()
@@ -26,7 +31,7 @@ export class MicrosoftGetMessagesService {
 
   constructor(
     private readonly microsoftFetchByBatchService: MicrosoftFetchByBatchService,
-    private readonly microsoftHandleErrorService: MicrosoftHandleErrorService,
+    private readonly microsoftMessagesImportErrorHandler: MicrosoftMessagesImportErrorHandler,
   ) {}
 
   async getMessages(
@@ -47,7 +52,7 @@ export class MicrosoftGetMessagesService {
 
       return messages;
     } catch (error) {
-      this.microsoftHandleErrorService.handleMicrosoftGetMessagesError(error);
+      this.microsoftMessagesImportErrorHandler.handleError(error);
 
       return [];
     }
@@ -57,10 +62,15 @@ export class MicrosoftGetMessagesService {
     batchResponses: MicrosoftGraphBatchResponse[],
     connectedAccount: ConnectedAccountType,
   ): MessageWithParticipants[] {
+    const retryAfter = getLongestMicrosoftBatchRetryAfter(
+      batchResponses.flatMap((batchResponse) => batchResponse?.responses ?? []),
+    );
+
     return batchResponses.flatMap((batchResponse) => {
       return this.formatBatchResponseAsMessages(
         batchResponse,
         connectedAccount,
+        retryAfter,
       );
     });
   }
@@ -68,21 +78,33 @@ export class MicrosoftGetMessagesService {
   private formatBatchResponseAsMessages(
     batchResponse: MicrosoftGraphBatchResponse,
     connectedAccount: ConnectedAccountType,
+    retryAfter: string | undefined,
   ): MessageWithParticipants[] {
     const parsedResponses = this.parseBatchResponse(batchResponse);
 
     const messages = parsedResponses.map((response) => {
       if ('error' in response) {
+        if (response.error.statusCode === 404) {
+          return undefined;
+        }
+
         throw new MicrosoftImportDriverException(
           response.error.message,
           response.error.code,
           response.error.statusCode,
+          { retryAfter },
         );
       }
 
       const safeParseFrom = response?.from?.emailAddress
         ? [safeParseEmailAddress(response.from.emailAddress)]
         : [];
+
+      const safeParseReplyTo = response?.replyTo
+        ?.filter(isDefined)
+        .map((recipient: { emailAddress: EmailAddress }) =>
+          safeParseEmailAddress(recipient.emailAddress),
+        );
 
       const safeParseTo = response?.toRecipients
         ?.filter(isDefined)
@@ -104,25 +126,43 @@ export class MicrosoftGetMessagesService {
 
       const participants = [
         ...(safeParseFrom
-          ? formatAddressObjectAsParticipants(safeParseFrom, 'from')
+          ? formatAddressObjectAsParticipants(
+              safeParseFrom,
+              MessageParticipantRole.FROM,
+            )
           : []),
+        ...buildReplyToParticipants(safeParseReplyTo, safeParseFrom[0]),
         ...(safeParseTo
-          ? formatAddressObjectAsParticipants(safeParseTo, 'to')
+          ? formatAddressObjectAsParticipants(
+              safeParseTo,
+              MessageParticipantRole.TO,
+            )
           : []),
         ...(safeParseCc
-          ? formatAddressObjectAsParticipants(safeParseCc, 'cc')
+          ? formatAddressObjectAsParticipants(
+              safeParseCc,
+              MessageParticipantRole.CC,
+            )
           : []),
         ...(safeParseBcc
-          ? formatAddressObjectAsParticipants(safeParseBcc, 'bcc')
+          ? formatAddressObjectAsParticipants(
+              safeParseBcc,
+              MessageParticipantRole.BCC,
+            )
           : []),
       ];
+
+      const text = extractMessageTextWithoutQuotedHistory(
+        response.body?.contentType === 'text'
+          ? { text: response.body?.content }
+          : { html: response.body?.content },
+      );
 
       return {
         externalId: response.id,
         subject: response.subject || '',
         receivedAt: new Date(response.receivedDateTime),
-        text:
-          response.body?.contentType === 'text' ? response.body?.content : '',
+        text,
         headerMessageId: response.internetMessageId,
         messageThreadExternalId: response.conversationId,
         direction: response.from
@@ -132,7 +172,12 @@ export class MicrosoftGetMessagesService {
             )
           : MessageDirection.INCOMING,
         participants,
-        attachments: [],
+        attachments: extractMicrosoftFileAttachments(response.attachments),
+        messageFolderExternalIds: response.parentFolderId
+          ? [response.parentFolderId]
+          : [],
+        isDraft: response.isDraft ?? false,
+        messageHeaders: response.internetMessageHeaders ?? [],
       };
     });
 
@@ -144,7 +189,7 @@ export class MicrosoftGetMessagesService {
       return [];
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return batchResponse.responses.map((response: any) => {
       if (response.status === 200) {
         return response.body;

@@ -1,106 +1,168 @@
+import { useCallback } from 'react';
+import { useStore } from 'jotai';
+
+import { useUnfocusRecordTableCell } from '@/object-record/record-table/record-table-cell/hooks/useUnfocusRecordTableCell';
+import { getRecordTableRowFocusId } from '@/object-record/record-table/record-table-row/utils/getRecordTableRowFocusId';
+import { RecordTableComponentInstanceContext } from '@/object-record/record-table/states/context/RecordTableComponentInstanceContext';
 import { focusedRecordTableRowIndexComponentState } from '@/object-record/record-table/states/focusedRecordTableRowIndexComponentState';
 import { isRecordTableCellFocusActiveComponentState } from '@/object-record/record-table/states/isRecordTableCellFocusActiveComponentState';
 import { isRecordTableRowFocusActiveComponentState } from '@/object-record/record-table/states/isRecordTableRowFocusActiveComponentState';
 import { isRecordTableRowFocusedComponentFamilyState } from '@/object-record/record-table/states/isRecordTableRowFocusedComponentFamilyState';
 import { recordTableFocusPositionComponentState } from '@/object-record/record-table/states/recordTableFocusPositionComponentState';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { useRecoilCallback } from 'recoil';
+import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
+import { useRemoveFocusItemFromFocusStackById } from '@/ui/utilities/focus/hooks/useRemoveFocusItemFromFocusStackById';
+import { FocusComponentType } from '@/ui/utilities/focus/types/FocusComponentType';
+import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
+import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 import { isDefined } from 'twenty-shared/utils';
 
 export const useFocusedRecordTableRow = (recordTableId?: string) => {
-  const isRowFocusedState = useRecoilComponentCallbackStateV2(
+  const recordTableIdFromContext = useAvailableComponentInstanceIdOrThrow(
+    RecordTableComponentInstanceContext,
+    recordTableId,
+  );
+
+  const isRowFocusedState = useAtomComponentFamilyStateCallbackState(
     isRecordTableRowFocusedComponentFamilyState,
-    recordTableId,
+    recordTableIdFromContext,
   );
 
-  const focusedRowIndexState = useRecoilComponentCallbackStateV2(
+  const store = useStore();
+  const focusedRowIndex = useAtomComponentStateCallbackState(
     focusedRecordTableRowIndexComponentState,
-    recordTableId,
+    recordTableIdFromContext,
   );
 
-  const isRowFocusActiveState = useRecoilComponentCallbackStateV2(
+  const isRowFocusActive = useAtomComponentStateCallbackState(
     isRecordTableRowFocusActiveComponentState,
-    recordTableId,
+    recordTableIdFromContext,
   );
 
-  const focusedCellPositionState = useRecoilComponentCallbackStateV2(
+  const focusedCellPosition = useAtomComponentStateCallbackState(
     recordTableFocusPositionComponentState,
-    recordTableId,
+    recordTableIdFromContext,
   );
 
-  const isRecordTableCellFocusActiveState = useRecoilComponentCallbackStateV2(
+  const isRecordTableCellFocusActive = useAtomComponentStateCallbackState(
     isRecordTableCellFocusActiveComponentState,
-    recordTableId,
+    recordTableIdFromContext,
   );
 
-  const unfocusRecordTableRow = useRecoilCallback(
-    ({ set, snapshot }) =>
-      () => {
-        const focusedRowIndex = snapshot
-          .getLoadable(focusedRowIndexState)
-          .getValue();
+  const { pushFocusItemToFocusStack } = usePushFocusItemToFocusStack();
 
-        if (!isDefined(focusedRowIndex)) {
-          return;
-        }
+  const { removeFocusItemFromFocusStackById } =
+    useRemoveFocusItemFromFocusStackById();
 
-        set(focusedRowIndexState, null);
-        set(isRowFocusedState(focusedRowIndex), false);
-        set(isRowFocusActiveState, false);
-      },
-    [focusedRowIndexState, isRowFocusedState, isRowFocusActiveState],
+  const { unfocusRecordTableCell } = useUnfocusRecordTableCell(
+    recordTableIdFromContext,
   );
 
-  const focusRecordTableRow = useRecoilCallback(
-    ({ set, snapshot }) =>
-      (rowIndex: number) => {
-        const focusedRowIndex = snapshot
-          .getLoadable(focusedRowIndexState)
-          .getValue();
+  const unfocusRecordTableRow = useCallback(() => {
+    const currentFocusedRowIndex = store.get(focusedRowIndex);
 
-        if (isDefined(focusedRowIndex) && focusedRowIndex !== rowIndex) {
-          set(isRowFocusedState(focusedRowIndex), false);
-        }
+    if (!isDefined(currentFocusedRowIndex)) {
+      return;
+    }
 
-        set(focusedRowIndexState, rowIndex);
-        set(isRowFocusedState(rowIndex), true);
-        set(isRowFocusActiveState, true);
-      },
-    [focusedRowIndexState, isRowFocusedState, isRowFocusActiveState],
-  );
+    const focusId = getRecordTableRowFocusId({
+      recordTableId: recordTableIdFromContext,
+      rowIndex: currentFocusedRowIndex,
+    });
 
-  const restoreRecordTableRowFocusFromCellPosition = useRecoilCallback(
-    ({ snapshot }) =>
-      () => {
-        const focusedRowIndex = snapshot
-          .getLoadable(focusedRowIndexState)
-          .getValue();
+    removeFocusItemFromFocusStackById({
+      focusId,
+    });
 
-        const focusedCellPosition = snapshot
-          .getLoadable(focusedCellPositionState)
-          .getValue();
+    store.set(focusedRowIndex, null);
+    store.set(isRowFocusedState(currentFocusedRowIndex), false);
+    store.set(isRowFocusActive, false);
+  }, [
+    store,
+    focusedRowIndex,
+    isRowFocusedState,
+    isRowFocusActive,
+    recordTableIdFromContext,
+    removeFocusItemFromFocusStackById,
+  ]);
 
-        const isRecordTableCellFocusActive = snapshot
-          .getLoadable(isRecordTableCellFocusActiveState)
-          .getValue();
+  const focusRecordTableRow = useCallback(
+    (rowIndex: number) => {
+      const currentFocusedRowIndex = store.get(focusedRowIndex);
 
-        if (
-          !isDefined(focusedRowIndex) ||
-          !isDefined(focusedCellPosition) ||
-          !isRecordTableCellFocusActive
-        ) {
-          return;
-        }
+      if (
+        isDefined(currentFocusedRowIndex) &&
+        currentFocusedRowIndex !== rowIndex
+      ) {
+        store.set(isRowFocusedState(currentFocusedRowIndex), false);
 
-        focusRecordTableRow(focusedCellPosition.row);
-      },
+        const focusId = getRecordTableRowFocusId({
+          recordTableId: recordTableIdFromContext,
+          rowIndex: currentFocusedRowIndex,
+        });
+
+        removeFocusItemFromFocusStackById({
+          focusId,
+        });
+      }
+
+      const focusId = getRecordTableRowFocusId({
+        recordTableId: recordTableIdFromContext,
+        rowIndex,
+      });
+
+      pushFocusItemToFocusStack({
+        focusId,
+        component: {
+          type: FocusComponentType.RECORD_TABLE_ROW,
+          instanceId: focusId,
+        },
+      });
+
+      store.set(focusedRowIndex, rowIndex);
+      store.set(isRowFocusedState(rowIndex), true);
+      store.set(isRowFocusActive, true);
+    },
     [
-      focusedRowIndexState,
-      focusedCellPositionState,
-      isRecordTableCellFocusActiveState,
-      focusRecordTableRow,
+      store,
+      focusedRowIndex,
+      recordTableIdFromContext,
+      pushFocusItemToFocusStack,
+      isRowFocusedState,
+      isRowFocusActive,
+      removeFocusItemFromFocusStackById,
     ],
   );
+
+  const restoreRecordTableRowFocusFromCellPosition = useCallback(() => {
+    const currentFocusedRowIndex = store.get(focusedRowIndex);
+
+    const currentFocusedCellPosition = store.get(focusedCellPosition);
+
+    const currentIsRecordTableCellFocusActive = store.get(
+      isRecordTableCellFocusActive,
+    );
+
+    if (
+      !isDefined(currentFocusedCellPosition) ||
+      !currentIsRecordTableCellFocusActive
+    ) {
+      return;
+    }
+
+    unfocusRecordTableCell();
+
+    if (isDefined(currentFocusedRowIndex)) {
+      focusRecordTableRow(currentFocusedCellPosition.row);
+    }
+  }, [
+    store,
+    focusedRowIndex,
+    focusedCellPosition,
+    isRecordTableCellFocusActive,
+    unfocusRecordTableCell,
+    focusRecordTableRow,
+  ]);
 
   return {
     focusRecordTableRow,

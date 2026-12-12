@@ -1,20 +1,27 @@
+import { BASIC_FAILING_STRING_EDGE_CASE_INPUTS } from 'test/constants/basic-failing-string-edge-case-inputs.constant';
+import { type FieldMetadataEnumSuccessfulAndFailingTestCases } from 'test/integration/metadata/suites/field-metadata/enum/types/field-metadata-enum-successful-and-failing-test-cases.type';
+import { type UpdateCreateFieldMetadataSelectTestCase } from 'test/integration/metadata/suites/field-metadata/enum/types/update-create-field-metadata-enum-test-case.type';
+import { type MalformedFieldOptionInput } from 'test/integration/metadata/suites/field-metadata/utils/create-one-field-metadata-query-factory.util';
+import {
+  type FieldMetadataComplexOption,
+  type TagColor,
+} from 'twenty-shared/types';
+import { OPTION_DESCRIPTION_MAX_CHAR_LENGTH } from 'twenty-shared/metadata';
 import { v4 } from 'uuid';
-import { FieldMetadataEnumSuccessfulAndFailingTestCases } from 'test/integration/metadata/suites/field-metadata/enum/types/fieldMetadataEnumSuccessfulAndFailingTestCases';
-import { UpdateCreateFieldMetadataSelectTestCase } from 'test/integration/metadata/suites/field-metadata/enum/types/update-create-field-metadata-enum-test-case';
-import { isDefined } from 'twenty-shared/utils';
 
-import { FieldMetadataComplexOption } from 'src/engine/metadata-modules/field-metadata/dtos/options.input';
+const OPTION_WITHOUT_LABEL: MalformedFieldOptionInput = {
+  label: undefined,
+  value: 'OPTION_1',
+  color: 'green',
+  position: 1,
+};
 
-const basicFailingStringEdgeCaseInputs: {
-  label: string;
-  input: string | undefined | number | null;
-}[] = [
-  { input: '          ', label: 'only white spaces' },
-  { input: '', label: 'empty string' },
-  { input: null, label: 'null' },
-  { input: 22222, label: 'not a string' },
-  { input: 'a'.repeat(64), label: 'too long' },
-];
+const OPTION_WITHOUT_VALUE: MalformedFieldOptionInput = {
+  label: 'Option 1',
+  value: undefined,
+  color: 'green',
+  position: 1,
+};
 
 const stringFields: (keyof FieldMetadataComplexOption)[] = [
   'id',
@@ -23,7 +30,7 @@ const stringFields: (keyof FieldMetadataComplexOption)[] = [
 ];
 const fuzzedOptionsStringFieldFailingTestCases: UpdateCreateFieldMetadataSelectTestCase[] =
   stringFields.flatMap((field) => {
-    return basicFailingStringEdgeCaseInputs.map<UpdateCreateFieldMetadataSelectTestCase>(
+    return BASIC_FAILING_STRING_EDGE_CASE_INPUTS.map<UpdateCreateFieldMetadataSelectTestCase>(
       ({ input, label }) => ({
         title: `should fail with ${label} ${field}`,
         context: {
@@ -43,31 +50,26 @@ const fuzzedOptionsStringFieldFailingTestCases: UpdateCreateFieldMetadataSelectT
     );
   });
 
-const fuzzedDefaultValueFailingTestCases: UpdateCreateFieldMetadataSelectTestCase[] =
-  basicFailingStringEdgeCaseInputs
-    .filter((el) => isDefined(el.input))
-    .map(({ input, label }) => ({
-      title: `should fail with ${label} defaultValue`,
-      context: {
-        input: {
-          defaultValue: input,
-          options: [
-            {
-              label: 'Option 1',
-              value: 'OPTION_1',
-              color: 'green',
-              position: 1,
-            },
-          ],
-        },
-      },
-    }));
-
 export const SELECT_AND_MULTI_SELECT_OPERATION_AGNOSTIC_SUCCESSFUL_AND_FAILING_TEST_CASES: FieldMetadataEnumSuccessfulAndFailingTestCases =
   {
     failing: [
-      ...fuzzedDefaultValueFailingTestCases,
       ...fuzzedOptionsStringFieldFailingTestCases,
+      {
+        title: 'should fail with a too long option description',
+        context: {
+          input: {
+            options: [
+              {
+                label: 'Option 1',
+                value: 'OPTION_1',
+                color: 'green',
+                position: 1,
+                description: 'a'.repeat(OPTION_DESCRIPTION_MAX_CHAR_LENGTH + 1),
+              },
+            ],
+          },
+        },
+      },
       {
         title: 'should fail with invalid option id',
         context: {
@@ -212,14 +214,7 @@ export const SELECT_AND_MULTI_SELECT_OPERATION_AGNOSTIC_SUCCESSFUL_AND_FAILING_T
         title: 'should fail with undefined option label',
         context: {
           input: {
-            options: [
-              {
-                label: undefined as unknown as string,
-                value: 'OPTION_1',
-                color: 'green',
-                position: 1,
-              },
-            ],
+            options: [OPTION_WITHOUT_LABEL],
           },
         },
       },
@@ -259,14 +254,7 @@ export const SELECT_AND_MULTI_SELECT_OPERATION_AGNOSTIC_SUCCESSFUL_AND_FAILING_T
         title: 'should fail with undefined option value',
         context: {
           input: {
-            options: [
-              {
-                label: 'Option 1',
-                value: undefined as unknown as string,
-                color: 'green',
-                position: 1,
-              },
-            ],
+            options: [OPTION_WITHOUT_VALUE],
           },
         },
       },
@@ -345,6 +333,76 @@ export const SELECT_AND_MULTI_SELECT_OPERATION_AGNOSTIC_SUCCESSFUL_AND_FAILING_T
               label: 'Option 1',
               value: 'OPTION_1',
               color: 'green',
+              position: 1,
+            },
+          ],
+        },
+      },
+      {
+        title: 'should default a missing option color to gray',
+        context: {
+          input: {
+            options: [
+              {
+                label: 'Option 1',
+                value: 'OPTION_1',
+                position: 1,
+              },
+            ],
+          },
+          expectedOptions: [
+            {
+              label: 'Option 1',
+              value: 'OPTION_1',
+              color: 'gray',
+              position: 1,
+            },
+          ],
+        },
+      },
+      {
+        title: 'should store a trimmed option description',
+        context: {
+          input: {
+            options: [
+              {
+                label: 'Option 1',
+                value: 'OPTION_1',
+                color: 'green',
+                position: 1,
+                description: '  Pricing sent, waiting for a signature  ',
+              },
+            ],
+          },
+          expectedOptions: [
+            {
+              label: 'Option 1',
+              value: 'OPTION_1',
+              color: 'green',
+              position: 1,
+              description: 'Pricing sent, waiting for a signature',
+            },
+          ],
+        },
+      },
+      {
+        title: 'should trim option color',
+        context: {
+          input: {
+            options: [
+              {
+                label: 'Option 1',
+                value: 'OPTION_1',
+                color: '  blue  ' as TagColor,
+                position: 1,
+              },
+            ],
+          },
+          expectedOptions: [
+            {
+              label: 'Option 1',
+              value: 'OPTION_1',
+              color: 'blue',
               position: 1,
             },
           ],

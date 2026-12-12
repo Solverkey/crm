@@ -1,16 +1,21 @@
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { isDefined } from 'twenty-shared/utils';
+import { isActiveFieldMetadataItem } from '@/object-metadata/utils/isActiveFieldMetadataItem';
 import { useMemo } from 'react';
 
 export const useActiveFieldMetadataItems = ({
   objectMetadataItem,
 }: {
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
 }) => {
   const activeFieldMetadataItems = useMemo(
     () =>
-      objectMetadataItem
-        ? objectMetadataItem.fields.filter(
-            ({ isActive, isSystem }) => isActive && !isSystem,
+      isDefined(objectMetadataItem)
+        ? objectMetadataItem.readableFields.filter(
+            (fieldMetadata) =>
+              isActiveFieldMetadataItem({ fieldMetadata }) ||
+              fieldMetadata.id ===
+                objectMetadataItem.labelIdentifierFieldMetadataId,
           )
         : [],
     [objectMetadataItem],

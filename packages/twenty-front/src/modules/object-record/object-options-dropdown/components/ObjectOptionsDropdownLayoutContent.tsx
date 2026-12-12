@@ -1,99 +1,154 @@
-import { OBJECT_OPTIONS_DROPDOWN_ID } from '@/object-record/object-options-dropdown/constants/ObjectOptionsDropdownId';
-import { useObjectOptionsForBoard } from '@/object-record/object-options-dropdown/hooks/useObjectOptionsForBoard';
-import { useOptionsDropdown } from '@/object-record/object-options-dropdown/hooks/useOptionsDropdown';
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { useObjectOptionsDropdown } from '@/object-record/object-options-dropdown/hooks/useObjectOptionsDropdown';
 import { useSetViewTypeFromLayoutOptionsMenu } from '@/object-record/object-options-dropdown/hooks/useSetViewTypeFromLayoutOptionsMenu';
-import { recordGroupFieldMetadataComponentState } from '@/object-record/record-group/states/recordGroupFieldMetadataComponentState';
-import { recordIndexOpenRecordInState } from '@/object-record/record-index/states/recordIndexOpenRecordInState';
-import { TableOptionsHotkeyScope } from '@/object-record/record-table/types/TableOptionsHotkeyScope';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { recordIndexCalendarLayoutComponentState } from '@/object-record/record-index/states/recordIndexCalendarLayoutComponentState';
+import { recordIndexListPinnedFieldMetadataIdComponentState } from '@/object-record/record-index/states/recordIndexListPinnedFieldMetadataIdComponentState';
+import { recordIndexGroupFieldMetadataItemComponentState } from '@/object-record/record-index/states/recordIndexGroupFieldMetadataComponentState';
+import { SelectOptionIcon } from '@/ui/input/components/SelectOptionIcon';
+import { LegacyDropdownContent } from '@/ui/layout/dropdown/components/LegacyDropdownContent';
 import { DropdownMenuHeader } from '@/ui/layout/dropdown/components/DropdownMenuHeader/DropdownMenuHeader';
 import { DropdownMenuHeaderLeftComponent } from '@/ui/layout/dropdown/components/DropdownMenuHeader/internal/DropdownMenuHeaderLeftComponent';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
 import { SelectableList } from '@/ui/layout/selectable-list/components/SelectableList';
 import { SelectableListItem } from '@/ui/layout/selectable-list/components/SelectableListItem';
 import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
-import { ViewOpenRecordInType } from '@/views/types/ViewOpenRecordInType';
-import { ViewType, viewTypeIconMapping } from '@/views/types/ViewType';
-import { useGetAvailableFieldsForKanban } from '@/views/view-picker/hooks/useGetAvailableFieldsForKanban';
+import { useUpdateCurrentView } from '@/views/hooks/useUpdateCurrentView';
+import { type GraphQLView } from '@/views/types/GraphQLView';
+import {
+  getViewTypeLabel,
+  ViewType,
+  viewTypeIconMapping,
+} from '@/views/types/ViewType';
+import { useGetAvailableFieldsForCalendar } from '@/views/view-picker/hooks/useGetAvailableFieldsForCalendar';
+import { useGetAvailableFieldsToGroupRecordsBy } from '@/views/view-picker/hooks/useGetAvailableFieldsToGroupRecordsBy';
 import { useLingui } from '@lingui/react/macro';
-import { useRecoilValue } from 'recoil';
+import { useCallback } from 'react';
 import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { SettingsRow } from 'twenty-ui/components/settings';
+import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import {
   IconBaselineDensitySmall,
+  IconCalendar,
+  IconCalendarWeek,
   IconChevronLeft,
   IconLayoutList,
-  IconLayoutNavbar,
-  IconLayoutSidebarRight,
+  IconPin,
   IconTable,
-  OverflowingTextWithTooltip,
-} from 'twenty-ui/display';
-import { MenuItem, MenuItemSelect, MenuItemToggle } from 'twenty-ui/navigation';
+} from 'twenty-ui/icon';
+import { ViewCalendarLayout } from '~/generated-metadata/graphql';
 
 export const ObjectOptionsDropdownLayoutContent = () => {
   const { t } = useLingui();
+
+  const { objectMetadataItem, resetContent, onContentChange, dropdownId } =
+    useObjectOptionsDropdown();
+
   const { currentView } = useGetCurrentViewOnly();
+  const { updateCurrentView } = useUpdateCurrentView();
 
-  const {
-    recordIndexId,
-    objectMetadataItem,
-    resetContent,
-    onContentChange,
-    dropdownId,
-  } = useOptionsDropdown();
+  const isCompactModeActive = currentView?.isCompact ?? false;
 
-  const { isCompactModeActive, setAndPersistIsCompactModeActive } =
-    useObjectOptionsForBoard({
-      objectNameSingular: objectMetadataItem.nameSingular,
-      recordBoardId: recordIndexId,
-      viewBarId: recordIndexId,
-    });
-
-  const recordIndexOpenRecordIn = useRecoilValue(recordIndexOpenRecordInState);
-
-  const recordGroupFieldMetadata = useRecoilComponentValueV2(
-    recordGroupFieldMetadataComponentState,
+  const setAndPersistIsCompactModeActive = useCallback(
+    (isCompactModeActive: boolean, view: GraphQLView | undefined) => {
+      if (!view) {
+        return;
+      }
+      updateCurrentView({
+        isCompact: isCompactModeActive,
+      });
+    },
+    [updateCurrentView],
   );
 
-  const { setAndPersistViewType } = useSetViewTypeFromLayoutOptionsMenu();
-  const { availableFieldsForKanban, navigateToSelectSettings } =
-    useGetAvailableFieldsForKanban();
+  const recordIndexCalendarLayout = useAtomComponentStateValue(
+    recordIndexCalendarLayoutComponentState,
+  );
+  const recordIndexGroupFieldMetadataItem = useAtomComponentStateValue(
+    recordIndexGroupFieldMetadataItemComponentState,
+  );
 
-  const { closeDropdown } = useDropdown(dropdownId);
+  const recordIndexListPinnedFieldMetadataId = useAtomComponentStateValue(
+    recordIndexListPinnedFieldMetadataIdComponentState,
+  );
+
+  const listPinnedFieldMetadataItem = objectMetadataItem.fields.find(
+    (field) => field.id === recordIndexListPinnedFieldMetadataId,
+  );
+
+  const calendarFieldMetadata = currentView?.calendarFieldMetadataId
+    ? objectMetadataItem.fields.find(
+        (field) => field.id === currentView.calendarFieldMetadataId,
+      )
+    : undefined;
+
+  const { setAndPersistViewType } = useSetViewTypeFromLayoutOptionsMenu();
+  const { availableFieldsForGrouping, navigateToSelectSettings } =
+    useGetAvailableFieldsToGroupRecordsBy();
+  const { availableFieldsForCalendar, navigateToDateFieldSettings } =
+    useGetAvailableFieldsForCalendar();
+  const { closeDropdown } = useCloseDropdown();
 
   const handleSelectKanbanViewType = async () => {
     if (isDefaultView) {
       return;
     }
-    if (availableFieldsForKanban.length === 0) {
+    if (availableFieldsForGrouping.length === 0) {
       navigateToSelectSettings();
-      closeDropdown();
+      closeDropdown(dropdownId);
+      return;
     }
-    if (currentView?.type !== ViewType.Kanban) {
-      await setAndPersistViewType(ViewType.Kanban);
+    if (currentView?.type !== ViewType.KANBAN) {
+      await setAndPersistViewType(ViewType.KANBAN);
+    }
+  };
+
+  const handleSelectCalendarViewType = async () => {
+    if (isDefaultView) {
+      return;
+    }
+    if (availableFieldsForCalendar.length === 0) {
+      navigateToDateFieldSettings();
+      closeDropdown(dropdownId);
+      return;
+    }
+    if (currentView?.type !== ViewType.CALENDAR) {
+      await setAndPersistViewType(ViewType.CALENDAR);
     }
   };
 
   const isDefaultView = currentView?.key === 'INDEX';
+  const isListView = currentView?.type === ViewType.LIST;
+  const hasViewTypeSettings = currentView?.type !== ViewType.TABLE;
   const nbsp = '\u00A0';
 
   const selectableItemIdArray = [
-    ViewType.Table,
-    ...(isDefaultView ? [] : [ViewType.Kanban]),
-    ViewOpenRecordInType.SIDE_PANEL,
-    ...(currentView?.type === ViewType.Kanban ? ['Group', 'Compact view'] : []),
+    ViewType.TABLE,
+    ViewType.LIST,
+    ...(!isDefaultView ? [ViewType.CALENDAR] : []),
+    ...(isDefaultView ? [] : [ViewType.KANBAN]),
+    ...(currentView?.type === ViewType.KANBAN ? [doNotTranslate('Group')] : []),
+    ...(currentView?.type === ViewType.CALENDAR
+      ? ['CalendarView', 'CalendarDateField']
+      : []),
+    ...(isListView ? ['ListPinnedField'] : []),
+    ...(hasViewTypeSettings
+      ? // Selectable list ids must match their stable item ids.
+        [doNotTranslate('Compact view')]
+      : []),
   ];
 
-  const selectedItemId = useRecoilComponentValueV2(
+  const selectedItemId = useAtomComponentStateValue(
     selectedItemIdComponentState,
-    OBJECT_OPTIONS_DROPDOWN_ID,
+    dropdownId,
   );
 
   return (
-    <DropdownContent>
+    <LegacyDropdownContent>
       <DropdownMenuHeader
         StartComponent={
           <DropdownMenuHeaderLeftComponent
@@ -107,41 +162,94 @@ export const ObjectOptionsDropdownLayoutContent = () => {
 
       {!!currentView && (
         <SelectableList
-          selectableListInstanceId={OBJECT_OPTIONS_DROPDOWN_ID}
-          hotkeyScope={TableOptionsHotkeyScope.Dropdown}
+          selectableListInstanceId={dropdownId}
+          focusId={dropdownId}
           selectableItemIdArray={selectableItemIdArray}
         >
           <DropdownMenuItemsContainer scrollable={false}>
             <SelectableListItem
-              itemId={ViewType.Table}
+              itemId={ViewType.TABLE}
               onEnter={() => {
-                setAndPersistViewType(ViewType.Table);
+                setAndPersistViewType(ViewType.TABLE);
               }}
             >
-              <MenuItemSelect
-                LeftIcon={IconTable}
-                text={t`Table`}
-                selected={currentView?.type === ViewType.Table}
-                focused={selectedItemId === ViewType.Table}
+              <ListItemButton
+                focused={selectedItemId === ViewType.TABLE}
                 onClick={async () => {
-                  if (currentView?.type !== ViewType.Table) {
-                    await setAndPersistViewType(ViewType.Table);
+                  if (currentView?.type !== ViewType.TABLE) {
+                    await setAndPersistViewType(ViewType.TABLE);
                   }
                 }}
-              />
+                role="option"
+                aria-selected={currentView?.type === ViewType.TABLE}
+                selected={currentView?.type === ViewType.TABLE}
+                indicator="check"
+                startIcon={<IconTable />}
+              >
+                {t(getViewTypeLabel(ViewType.TABLE))}
+              </ListItemButton>
             </SelectableListItem>
             <SelectableListItem
-              itemId={ViewType.Kanban}
+              itemId={ViewType.LIST}
               onEnter={() => {
-                setAndPersistViewType(ViewType.Kanban);
+                setAndPersistViewType(ViewType.LIST);
               }}
             >
-              <MenuItemSelect
-                LeftIcon={viewTypeIconMapping(ViewType.Kanban)}
-                text={t`Kanban`}
+              <ListItemButton
+                focused={selectedItemId === ViewType.LIST}
+                onClick={async () => {
+                  if (currentView?.type !== ViewType.LIST) {
+                    await setAndPersistViewType(ViewType.LIST);
+                  }
+                }}
+                role="option"
+                aria-selected={currentView?.type === ViewType.LIST}
+                selected={currentView?.type === ViewType.LIST}
+                indicator="check"
+                startIcon={
+                  <SelectOptionIcon Icon={viewTypeIconMapping(ViewType.LIST)} />
+                }
+              >
+                {t(getViewTypeLabel(ViewType.LIST))}
+              </ListItemButton>
+            </SelectableListItem>
+            <SelectableListItem
+              itemId={ViewType.CALENDAR}
+              onEnter={() => {
+                setAndPersistViewType(ViewType.CALENDAR);
+              }}
+            >
+              <ListItemButton
+                focused={selectedItemId === ViewType.CALENDAR}
+                onClick={handleSelectCalendarViewType}
+                role="option"
+                aria-selected={currentView?.type === ViewType.CALENDAR}
+                selected={currentView?.type === ViewType.CALENDAR}
+                indicator="check"
+                startIcon={
+                  <SelectOptionIcon
+                    Icon={viewTypeIconMapping(ViewType.CALENDAR)}
+                  />
+                }
+              >
+                {t(getViewTypeLabel(ViewType.CALENDAR))}
+              </ListItemButton>
+            </SelectableListItem>
+            <SelectableListItem
+              itemId={ViewType.KANBAN}
+              onEnter={() => {
+                setAndPersistViewType(ViewType.KANBAN);
+              }}
+            >
+              <ListItemButton
                 disabled={isDefaultView}
-                focused={selectedItemId === ViewType.Kanban}
-                contextualText={
+                focused={selectedItemId === ViewType.KANBAN}
+                onClick={handleSelectKanbanViewType}
+                role="option"
+                aria-selected={currentView?.type === ViewType.KANBAN}
+                selected={currentView?.type === ViewType.KANBAN}
+                indicator="check"
+                description={
                   isDefaultView ? (
                     <>
                       {nbsp}·{nbsp}
@@ -149,68 +257,104 @@ export const ObjectOptionsDropdownLayoutContent = () => {
                         text={t`Not available for default view`}
                       />
                     </>
-                  ) : availableFieldsForKanban.length === 0 ? (
+                  ) : availableFieldsForGrouping.length === 0 ? (
                     t`Create Select...`
                   ) : undefined
                 }
-                selected={currentView?.type === ViewType.Kanban}
-                onClick={handleSelectKanbanViewType}
-              />
+                descriptionPlacement={'end'}
+                startIcon={
+                  <SelectOptionIcon
+                    Icon={viewTypeIconMapping(ViewType.KANBAN)}
+                  />
+                }
+              >
+                {t(getViewTypeLabel(ViewType.KANBAN))}
+              </ListItemButton>
             </SelectableListItem>
           </DropdownMenuItemsContainer>
-          <DropdownMenuSeparator />
-          <DropdownMenuItemsContainer scrollable={false}>
-            <SelectableListItem
-              itemId={ViewOpenRecordInType.SIDE_PANEL}
-              onEnter={() => {
-                onContentChange('layoutOpenIn');
-              }}
-            >
-              <MenuItem
-                focused={selectedItemId === ViewOpenRecordInType.SIDE_PANEL}
-                LeftIcon={
-                  recordIndexOpenRecordIn === ViewOpenRecordInType.SIDE_PANEL
-                    ? IconLayoutSidebarRight
-                    : IconLayoutNavbar
-                }
-                text={t`Open in`}
-                onClick={() => {
-                  onContentChange('layoutOpenIn');
-                }}
-                contextualText={
-                  recordIndexOpenRecordIn === ViewOpenRecordInType.SIDE_PANEL
-                    ? t`Side Panel`
-                    : t`Record Page`
-                }
-                hasSubMenu
-              />
-            </SelectableListItem>
-            {currentView?.type === ViewType.Kanban && (
-              <>
-                <SelectableListItem
-                  itemId={'Group'}
-                  onEnter={() => {
-                    isDefined(recordGroupFieldMetadata)
-                      ? onContentChange('recordGroups')
-                      : onContentChange('recordGroupFields');
-                  }}
-                >
-                  <MenuItem
-                    focused={selectedItemId === 'Group'}
-                    onClick={() =>
-                      isDefined(recordGroupFieldMetadata)
+          {hasViewTypeSettings && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItemsContainer scrollable={false}>
+                {currentView?.type === ViewType.CALENDAR && (
+                  <>
+                    <SelectableListItem
+                      itemId="CalendarDateField"
+                      onEnter={() => onContentChange('calendarFields')}
+                    >
+                      <ListItemButton
+                        focused={selectedItemId === 'CalendarDateField'}
+                        onClick={() => onContentChange('calendarFields')}
+                        startIcon={<IconCalendar />}
+                        description={calendarFieldMetadata?.label}
+                        descriptionPlacement="end"
+                        hasSubmenu
+                      >{t`Date field`}</ListItemButton>
+                    </SelectableListItem>
+                    <SelectableListItem
+                      itemId="CalendarView"
+                      onEnter={() => onContentChange('calendarView')}
+                    >
+                      <ListItemButton
+                        focused={selectedItemId === 'CalendarView'}
+                        onClick={() => onContentChange('calendarView')}
+                        startIcon={<IconCalendarWeek />}
+                        description={
+                          recordIndexCalendarLayout === ViewCalendarLayout.MONTH
+                            ? t`Month`
+                            : recordIndexCalendarLayout ===
+                                ViewCalendarLayout.WEEK
+                              ? t`Week`
+                              : t`Day`
+                        }
+                        descriptionPlacement="end"
+                        hasSubmenu
+                      >{t`Calendar view`}</ListItemButton>
+                    </SelectableListItem>
+                  </>
+                )}
+                {currentView?.type === ViewType.KANBAN && (
+                  <SelectableListItem
+                    itemId="Group"
+                    onEnter={() => {
+                      isDefined(recordIndexGroupFieldMetadataItem)
                         ? onContentChange('recordGroups')
-                        : onContentChange('recordGroupFields')
-                    }
-                    LeftIcon={IconLayoutList}
-                    text={t`Group`}
-                    contextualText={recordGroupFieldMetadata?.label}
-                    hasSubMenu
-                  />
-                </SelectableListItem>
-
+                        : onContentChange('recordGroupFields');
+                    }}
+                  >
+                    <ListItemButton
+                      focused={selectedItemId === 'Group'}
+                      onClick={() =>
+                        isDefined(recordIndexGroupFieldMetadataItem)
+                          ? onContentChange('recordGroups')
+                          : onContentChange('recordGroupFields')
+                      }
+                      startIcon={<IconLayoutList />}
+                      description={recordIndexGroupFieldMetadataItem?.label}
+                      descriptionPlacement="end"
+                      hasSubmenu
+                    >{t`Group`}</ListItemButton>
+                  </SelectableListItem>
+                )}
+                {isListView && (
+                  <SelectableListItem
+                    itemId="ListPinnedField"
+                    onEnter={() => onContentChange('listPinnedField')}
+                  >
+                    <ListItemButton
+                      focused={selectedItemId === 'ListPinnedField'}
+                      onClick={() => onContentChange('listPinnedField')}
+                      startIcon={<IconPin />}
+                      description={
+                        listPinnedFieldMetadataItem?.label ?? t`None`
+                      }
+                      descriptionPlacement="end"
+                      hasSubmenu
+                    >{t`Pinned field`}</ListItemButton>
+                  </SelectableListItem>
+                )}
                 <SelectableListItem
-                  itemId={'Compact view'}
+                  itemId="Compact view"
                   onEnter={() => {
                     setAndPersistIsCompactModeActive(
                       !isCompactModeActive,
@@ -218,25 +362,23 @@ export const ObjectOptionsDropdownLayoutContent = () => {
                     );
                   }}
                 >
-                  <MenuItemToggle
+                  <SettingsRow
                     focused={selectedItemId === 'Compact view'}
-                    LeftIcon={IconBaselineDensitySmall}
-                    onToggleChange={() =>
+                    startElement={<IconBaselineDensitySmall />}
+                    onCheckedChange={() =>
                       setAndPersistIsCompactModeActive(
                         !isCompactModeActive,
                         currentView,
                       )
                     }
-                    toggled={isCompactModeActive}
-                    text={t`Compact view`}
-                    toggleSize="small"
-                  />
+                    checked={isCompactModeActive}
+                  >{t`Compact view`}</SettingsRow>
                 </SelectableListItem>
-              </>
-            )}
-          </DropdownMenuItemsContainer>
+              </DropdownMenuItemsContainer>
+            </>
+          )}
         </SelectableList>
       )}
-    </DropdownContent>
+    </LegacyDropdownContent>
   );
 };

@@ -1,105 +1,114 @@
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
-import { GET_ROLES } from '@/settings/roles/graphql/queries/getRolesQuery';
-import { useUpdateWorkspaceMemberRole } from '@/settings/roles/hooks/useUpdateWorkspaceMemberRole';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
+import { SettingsTabBar } from '@/settings/components/layout/SettingsTabBar';
+import { DEFAULT_SETTINGS_DRAFT_ROLE } from '@/settings/roles/constants/DefaultSettingsDraftRole';
 import { SettingsRoleAssignment } from '@/settings/roles/role-assignment/components/SettingsRoleAssignment';
+import { useIsRoleInboxChannelAccessDirty } from '@/settings/roles/role-permissions/inbox-channels/hooks/useIsRoleInboxChannelAccessDirty';
+import { useResetRoleInboxChannelAccess } from '@/settings/roles/role-permissions/inbox-channels/hooks/useResetRoleInboxChannelAccess';
+import { useSaveRoleInboxChannelAccess } from '@/settings/roles/role-permissions/inbox-channels/hooks/useSaveRoleInboxChannelAccess';
 import { SettingsRolePermissions } from '@/settings/roles/role-permissions/components/SettingsRolePermissions';
 import { SettingsRoleSettings } from '@/settings/roles/role-settings/components/SettingsRoleSettings';
 import { SettingsRoleLabelContainer } from '@/settings/roles/role/components/SettingsRoleLabelContainer';
 import { SETTINGS_ROLE_DETAIL_TABS } from '@/settings/roles/role/constants/SettingsRoleDetailTabs';
+import { useSaveDraftRoleToDB } from '@/settings/roles/role/hooks/useSaveDraftRoleToDB';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
+import { settingsInitialDraftRoleFamilyState } from '@/settings/roles/states/settingsInitialDraftRoleFamilyState';
 import { settingsPersistedRoleFamilyState } from '@/settings/roles/states/settingsPersistedRoleFamilyState';
-import { settingsRolesIsLoadingState } from '@/settings/roles/states/settingsRolesIsLoadingState';
-import { SettingsPath } from '@/types/SettingsPath';
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { TabList } from '@/ui/layout/tab-list/components/TabList';
+import { useWorkspaceSurfaceScopedComponentInstanceId } from '@/ui/layout/hooks/useWorkspaceSurfaceScopedComponentInstanceId';
 import { activeTabIdComponentState } from '@/ui/layout/tab-list/states/activeTabIdComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
-import { getOperationName } from '@apollo/client/utilities';
-import { t } from '@lingui/core/macro';
-import { useRecoilValue } from 'recoil';
-import { isDefined } from 'twenty-shared/utils';
-import { IconLockOpen, IconSettings, IconUserPlus } from 'twenty-ui/display';
-import { v4 } from 'uuid';
-import {
-  FeatureFlagKey,
-  Role,
-  useCreateOneRoleMutation,
-  useUpdateOneRoleMutation,
-  useUpsertObjectPermissionsMutation,
-  useUpsertSettingPermissionsMutation,
-} from '~/generated/graphql';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
+import { useSetAtomFamilyState } from '@/ui/utilities/state/jotai/hooks/useSetAtomFamilyState';
+import { useLoadCurrentUser } from '@/users/hooks/useLoadCurrentUser';
+import { useRefreshInboxChannels } from '@/inbox/hooks/useRefreshInboxChannels';
+import { SETTINGS_MEMBERS_PAGE } from '@/settings/members/constants/SettingsMembersPage';
+import { useState } from 'react';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
+import { IconLock, IconSettings, IconUserPlus } from 'twenty-ui/icon';
+
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { getDirtyFields } from '~/utils/getDirtyFields';
 import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+import { getRoleDirtyFields } from '@/settings/roles/role/utils/getRoleDirtyFields';
+import { useLingui } from '@lingui/react/macro';
 
 type SettingsRoleProps = {
   roleId: string;
   isCreateMode: boolean;
 };
 
-const ROLE_BASIC_KEYS: Array<keyof Role> = [
-  'label',
-  'description',
-  'icon',
-  'canUpdateAllSettings',
-  'canReadAllObjectRecords',
-  'canUpdateAllObjectRecords',
-  'canSoftDeleteAllObjectRecords',
-  'canDestroyAllObjectRecords',
-];
-
 export const SettingsRole = ({ roleId, isCreateMode }: SettingsRoleProps) => {
-  const activeTabId = useRecoilComponentValueV2(
-    activeTabIdComponentState,
-    SETTINGS_ROLE_DETAIL_TABS.COMPONENT_INSTANCE_ID,
+  const { t } = useLingui();
+  const tabsComponentInstanceId = useWorkspaceSurfaceScopedComponentInstanceId(
+    SETTINGS_ROLE_DETAIL_TABS.COMPONENT_INSTANCE_ID + '-' + roleId,
   );
 
-  const isPermissionsV2Enabled = useIsFeatureEnabled(
-    FeatureFlagKey.IS_PERMISSIONS_V2_ENABLED,
+  const activeTabId = useAtomComponentStateValue(
+    activeTabIdComponentState,
+    tabsComponentInstanceId,
   );
 
   const navigateSettings = useNavigateSettings();
 
-  const [createRole] = useCreateOneRoleMutation();
-  const [updateRole] = useUpdateOneRoleMutation();
-  const [upsertSettingPermissions] = useUpsertSettingPermissionsMutation();
-  const [upsertObjectPermissions] = useUpsertObjectPermissionsMutation();
+  const [isSaving, setIsSaving] = useState(false);
 
-  const { addWorkspaceMembersToRole } = useUpdateWorkspaceMemberRole(roleId);
-
-  const settingsRolesIsLoading = useRecoilValue(settingsRolesIsLoadingState);
-
-  const settingsDraftRole = useRecoilValue(
-    settingsDraftRoleFamilyState(roleId),
+  const settingsDraftRole = useAtomFamilyStateValue(
+    settingsDraftRoleFamilyState,
+    roleId,
+  );
+  const setSettingsDraftRole = useSetAtomFamilyState(
+    settingsDraftRoleFamilyState,
+    roleId,
+  );
+  const setSettingsInitialDraftRole = useSetAtomFamilyState(
+    settingsInitialDraftRoleFamilyState,
+    roleId,
   );
 
-  const settingsPersistedRole = useRecoilValue(
-    settingsPersistedRoleFamilyState(roleId),
+  const settingsPersistedRole = useAtomFamilyStateValue(
+    settingsPersistedRoleFamilyState,
+    roleId,
   );
 
-  const { enqueueSnackBar } = useSnackBar();
+  const { loadCurrentUser } = useLoadCurrentUser();
+  const { refreshInboxChannels } = useRefreshInboxChannels();
+  const isRoleInboxChannelAccessDirty =
+    useIsRoleInboxChannelAccessDirty(roleId);
+  const { saveRoleInboxChannelAccess } = useSaveRoleInboxChannelAccess(roleId);
+  const { resetRoleInboxChannelAccess } =
+    useResetRoleInboxChannelAccess(roleId);
 
-  if (!isDefined(settingsRolesIsLoading)) {
-    return <></>;
-  }
+  const { enqueueToast } = useToast();
 
-  const isRoleEditable = isPermissionsV2Enabled && settingsDraftRole.isEditable;
+  const { saveDraftRoleToDB } = useSaveDraftRoleToDB({
+    isCreateMode,
+    roleId,
+    draftRole: settingsDraftRole,
+    onSuccess: async (savedRoleId) => {
+      if (isCreateMode) {
+        navigateSettings(SettingsPath.RoleDetail, { roleId: savedRoleId });
+      }
+    },
+  });
+
+  const isRoleEditable = settingsDraftRole.isEditable;
+  // TODO(@charlesBochet): temporary Admin record permissions exception, remove once the workspace owns Admin's record permissions
+  const areRecordPermissionsEditable =
+    settingsDraftRole.areRecordPermissionsEditable;
 
   const tabs = [
+    {
+      id: SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.PERMISSIONS,
+      title: t`Permissions`,
+      Icon: IconLock,
+    },
     {
       id: SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.ASSIGNMENT,
       title: t`Assignment`,
       Icon: IconUserPlus,
-    },
-    {
-      id: SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.PERMISSIONS,
-      title: t`Permissions`,
-      Icon: IconLockOpen,
     },
     {
       id: SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.SETTINGS,
@@ -108,172 +117,87 @@ export const SettingsRole = ({ roleId, isCreateMode }: SettingsRoleProps) => {
     },
   ];
 
-  const isDirty = !isDeeplyEqual(settingsDraftRole, settingsPersistedRole);
+  const dirtyFields = getRoleDirtyFields(
+    settingsDraftRole,
+    settingsPersistedRole,
+  );
+  const isRoleDirty = Object.keys(dirtyFields).length > 0;
+  const isDirty = isRoleDirty || isRoleInboxChannelAccessDirty;
+
+  const handleCancel = () => {
+    resetRoleInboxChannelAccess();
+
+    if (isCreateMode) {
+      setSettingsDraftRole(DEFAULT_SETTINGS_DRAFT_ROLE);
+      navigateSettings(SettingsPath.Roles);
+      return;
+    }
+
+    if (isDefined(settingsPersistedRole)) {
+      setSettingsDraftRole(settingsPersistedRole);
+    }
+  };
 
   const handleSave = async () => {
-    const dirtyFields = getDirtyFields(
-      settingsDraftRole,
-      settingsPersistedRole,
-    );
-
     if (isDefined(dirtyFields.label) && dirtyFields.label === '') {
-      enqueueSnackBar(t`Role name cannot be empty`, {
-        variant: SnackBarVariant.Error,
+      enqueueToast({
+        status: 'error',
+        children: t`Role name cannot be empty`,
       });
       return;
     }
 
-    if (isCreateMode) {
-      const roleId = v4();
+    setIsSaving(true);
 
-      createRole({
-        variables: {
-          createRoleInput: {
-            id: roleId,
-            label: settingsDraftRole.label,
-            description: settingsDraftRole.description,
-            icon: settingsDraftRole.icon,
-            canUpdateAllSettings: settingsDraftRole.canUpdateAllSettings,
-            canReadAllObjectRecords: settingsDraftRole.canReadAllObjectRecords,
-            canUpdateAllObjectRecords:
-              settingsDraftRole.canUpdateAllObjectRecords,
-            canSoftDeleteAllObjectRecords:
-              settingsDraftRole.canSoftDeleteAllObjectRecords,
-            canDestroyAllObjectRecords:
-              settingsDraftRole.canDestroyAllObjectRecords,
-          },
-        },
-        onCompleted: async (data) => {
-          if (isDefined(dirtyFields.workspaceMembers)) {
-            await addWorkspaceMembersToRole({
-              roleId: data.createOneRole.id,
-              workspaceMemberIds: settingsDraftRole.workspaceMembers.map(
-                (member) => member.id,
-              ),
-            });
-          }
+    try {
+      if (isCreateMode || isRoleDirty) {
+        const savedRole = await saveDraftRoleToDB();
 
-          if (isDefined(dirtyFields.settingPermissions)) {
-            await upsertSettingPermissions({
-              variables: {
-                upsertSettingPermissionsInput: {
-                  roleId: data.createOneRole.id,
-                  settingPermissionKeys:
-                    settingsDraftRole.settingPermissions?.map(
-                      (settingPermission) => settingPermission.setting,
-                    ) ?? [],
-                },
-              },
-              refetchQueries: [getOperationName(GET_ROLES) ?? ''],
-            });
-          }
+        if (isDefined(savedRole)) {
+          setSettingsInitialDraftRole(savedRole);
+          setSettingsDraftRole((currentDraftRole) =>
+            isDeeplyEqual(currentDraftRole, settingsDraftRole)
+              ? savedRole
+              : currentDraftRole,
+          );
+        }
 
-          if (isDefined(dirtyFields.objectPermissions)) {
-            await upsertObjectPermissions({
-              variables: {
-                upsertObjectPermissionsInput: {
-                  roleId: data.createOneRole.id,
-                  objectPermissions:
-                    settingsDraftRole.objectPermissions?.map(
-                      (objectPermission) => ({
-                        objectMetadataId: objectPermission.objectMetadataId,
-                        canReadObjectRecords:
-                          objectPermission.canReadObjectRecords,
-                        canUpdateObjectRecords:
-                          objectPermission.canUpdateObjectRecords,
-                        canSoftDeleteObjectRecords:
-                          objectPermission.canSoftDeleteObjectRecords,
-                        canDestroyObjectRecords:
-                          objectPermission.canDestroyObjectRecords,
-                      }),
-                    ) ?? [],
-                },
-              },
-              refetchQueries: [getOperationName(GET_ROLES) ?? ''],
-            });
-          }
-
-          navigateSettings(SettingsPath.RoleDetail, {
-            roleId: data.createOneRole.id,
-          });
-        },
-      });
-    } else {
-      if (ROLE_BASIC_KEYS.some((key) => key in dirtyFields)) {
-        await updateRole({
-          variables: {
-            updateRoleInput: {
-              id: roleId,
-              update: {
-                label: settingsDraftRole.label,
-                description: settingsDraftRole.description,
-                icon: settingsDraftRole.icon,
-                canUpdateAllSettings: settingsDraftRole.canUpdateAllSettings,
-                canReadAllObjectRecords:
-                  settingsDraftRole.canReadAllObjectRecords,
-                canUpdateAllObjectRecords:
-                  settingsDraftRole.canUpdateAllObjectRecords,
-                canSoftDeleteAllObjectRecords:
-                  settingsDraftRole.canSoftDeleteAllObjectRecords,
-                canDestroyAllObjectRecords:
-                  settingsDraftRole.canDestroyAllObjectRecords,
-              },
-            },
-          },
-        });
+        await loadCurrentUser();
       }
-
-      if (isDefined(dirtyFields.settingPermissions)) {
-        await upsertSettingPermissions({
-          variables: {
-            upsertSettingPermissionsInput: {
-              roleId: roleId,
-              settingPermissionKeys:
-                settingsDraftRole.settingPermissions?.map(
-                  (settingPermission) => settingPermission.setting,
-                ) ?? [],
-            },
-          },
-          refetchQueries: [getOperationName(GET_ROLES) ?? ''],
-        });
+      if (isRoleInboxChannelAccessDirty) {
+        await saveRoleInboxChannelAccess();
+      } else if (isDefined(dirtyFields.canAccessAllAgentChatChannels)) {
+        await refreshInboxChannels();
       }
-
-      if (isDefined(dirtyFields.objectPermissions)) {
-        await upsertObjectPermissions({
-          variables: {
-            upsertObjectPermissionsInput: {
-              roleId: roleId,
-              objectPermissions:
-                settingsDraftRole.objectPermissions?.map(
-                  (objectPermission) => ({
-                    objectMetadataId: objectPermission.objectMetadataId,
-                    canReadObjectRecords: objectPermission.canReadObjectRecords,
-                    canUpdateObjectRecords:
-                      objectPermission.canUpdateObjectRecords,
-                    canSoftDeleteObjectRecords:
-                      objectPermission.canSoftDeleteObjectRecords,
-                    canDestroyObjectRecords:
-                      objectPermission.canDestroyObjectRecords,
-                  }),
-                ) ?? [],
-            },
-          },
-          refetchQueries: [getOperationName(GET_ROLES) ?? ''],
-        });
-      }
+    } catch (error) {
+      enqueueToast(getToastOptionsFromError({ error }));
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
-    <SubMenuTopBarContainer
+    <SettingsPageLayout
       title={<SettingsRoleLabelContainer roleId={roleId} />}
+      pageTitle={settingsDraftRole.label}
+      secondaryBar={
+        <SettingsTabBar
+          aria-label={t`Role settings`}
+          tabs={tabs}
+          componentInstanceId={tabsComponentInstanceId}
+        />
+      }
       links={[
         {
-          children: 'Workspace',
-          href: getSettingsPath(SettingsPath.Workspace),
+          children: t`Workspace`,
+          href: getSettingsPath(SettingsPath.General),
         },
         {
-          children: 'Roles',
+          children: t(SETTINGS_MEMBERS_PAGE.label),
+          href: getSettingsPath(SettingsPath.WorkspaceMembersPage),
+        },
+        {
+          children: t`Roles`,
           href: getSettingsPath(SettingsPath.Roles),
         },
         {
@@ -281,33 +205,35 @@ export const SettingsRole = ({ roleId, isCreateMode }: SettingsRoleProps) => {
         },
       ]}
       actionButton={
-        <SaveAndCancelButtons
-          onSave={handleSave}
-          onCancel={() => navigateSettings(SettingsPath.Roles)}
-          isSaveDisabled={!isRoleEditable || !isDirty}
-        />
+        areRecordPermissionsEditable &&
+        isDirty && (
+          <SaveAndCancelButtons
+            onSave={handleSave}
+            onCancel={handleCancel}
+            isLoading={isSaving}
+          />
+        )
       }
     >
       <SettingsPageContainer>
-        <TabList
-          tabs={tabs}
-          className="tab-list"
-          componentInstanceId={SETTINGS_ROLE_DETAIL_TABS.COMPONENT_INSTANCE_ID}
-        />
         {activeTabId === SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.ASSIGNMENT && (
           <SettingsRoleAssignment roleId={roleId} isCreateMode={isCreateMode} />
         )}
         {activeTabId === SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.PERMISSIONS && (
           <SettingsRolePermissions
             roleId={roleId}
+            areRecordPermissionsEditable={areRecordPermissionsEditable}
+            arePermissionFlagsEditable={isRoleEditable}
+          />
+        )}
+        {activeTabId === SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.SETTINGS && (
+          <SettingsRoleSettings
+            roleId={roleId}
             isEditable={isRoleEditable}
             isCreateMode={isCreateMode}
           />
         )}
-        {activeTabId === SETTINGS_ROLE_DETAIL_TABS.TABS_IDS.SETTINGS && (
-          <SettingsRoleSettings roleId={roleId} isEditable={isRoleEditable} />
-        )}
       </SettingsPageContainer>
-    </SubMenuTopBarContainer>
+    </SettingsPageLayout>
   );
 };

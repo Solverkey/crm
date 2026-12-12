@@ -1,100 +1,172 @@
-import { useRecoilCallback } from 'recoil';
+import { useStore } from 'jotai';
+import { useCallback } from 'react';
 
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
-import { useRecoilComponentCallbackStateV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentCallbackStateV2';
-import { usePersistViewFieldRecords } from '@/views/hooks/internal/usePersistViewFieldRecords';
-import { useGetViewFromPrefetchState } from '@/views/hooks/useGetViewFromPrefetchState';
-import { isPersistingViewFieldsState } from '@/views/states/isPersistingViewFieldsState';
-import { ViewField } from '@/views/types/ViewField';
-import { isDeeplyEqual } from '~/utils/isDeeplyEqual';
-import { isUndefinedOrNull } from '~/utils/isUndefinedOrNull';
+import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
+import { usePerformViewFieldApiPersist } from '@/views/hooks/internal/usePerformViewFieldApiPersist';
+import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
+import { useGetViewFromState } from '@/views/hooks/useGetViewFromState';
+import { type ViewField } from '@/views/types/ViewField';
+import {
+  type CreateViewFieldInput,
+  type UpdateViewFieldMutationVariables,
+} from '~/generated-metadata/graphql';
+import isEmpty from 'lodash.isempty';
+import { getDirtyFields } from '~/utils/getDirtyFields';
 import { isDefined } from 'twenty-shared/utils';
+import { removeTypenames } from '~/utils/removeTypenames';
 
 export const useSaveCurrentViewFields = () => {
-  const { createViewFieldRecords, updateViewFieldRecords } =
-    usePersistViewFieldRecords();
+  const { canPersistChanges } = useCanPersistViewChanges();
+  const { performViewFieldApiCreate, performViewFieldApiUpdate } =
+    usePerformViewFieldApiPersist();
 
-  const { getViewFromPrefetchState } = useGetViewFromPrefetchState();
+  const { getViewFromState } = useGetViewFromState();
 
-  const currentViewIdCallbackState = useRecoilComponentCallbackStateV2(
+  const currentViewIdCallbackState = useAtomComponentStateCallbackState(
     contextStoreCurrentViewIdComponentState,
   );
 
-  const saveViewFields = useRecoilCallback(
-    ({ set, snapshot }) =>
-      async (viewFieldsToSave: ViewField[]) => {
-        const currentViewId = snapshot
-          .getLoadable(currentViewIdCallbackState)
-          .getValue();
+  const store = useStore();
 
-        if (!currentViewId) {
-          return;
-        }
+  const saveViewFields = useCallback(
+    async (
+      viewFieldsToSave: Omit<ViewField, 'definition'>[],
+    ): Promise<boolean> => {
+      if (!canPersistChanges) {
+        return false;
+      }
 
-        set(isPersistingViewFieldsState, true);
+      const currentViewId = store.get(currentViewIdCallbackState);
 
-        const view = await getViewFromPrefetchState(currentViewId);
+      if (!currentViewId) {
+        return false;
+      }
 
-        if (isUndefinedOrNull(view)) {
-          return;
-        }
+      const view = getViewFromState(currentViewId);
 
-        const currentViewFields = view.viewFields;
+      if (!isDefined(view)) {
+        return false;
+      }
 
-        const viewFieldsToUpdate = viewFieldsToSave
-          .map((viewFieldToSave) => {
+      const currentViewFields = view.viewFields;
+
+      const { viewFieldsToCreate, viewFieldsToUpdate } =
+        viewFieldsToSave.reduce<{
+          viewFieldsToCreate: CreateViewFieldInput[];
+          viewFieldsToUpdate: UpdateViewFieldMutationVariables[];
+        }>(
+          (
+            { viewFieldsToCreate, viewFieldsToUpdate },
+            viewFieldToCreateOrUpdate,
+          ) => {
+            const createViewFieldInput: CreateViewFieldInput = {
+              id: viewFieldToCreateOrUpdate.id,
+              fieldMetadataId: viewFieldToCreateOrUpdate.fieldMetadataId,
+              position: viewFieldToCreateOrUpdate.position,
+              isVisible: viewFieldToCreateOrUpdate.isVisible,
+              isCanonical: viewFieldToCreateOrUpdate.isCanonical,
+              relationTargetFieldMetadataId:
+                viewFieldToCreateOrUpdate.relationTargetFieldMetadataId,
+              relationScope: removeTypenames(
+                viewFieldToCreateOrUpdate.relationScope,
+              ),
+              label: viewFieldToCreateOrUpdate.label,
+              size: viewFieldToCreateOrUpdate.size,
+              aggregateOperation: viewFieldToCreateOrUpdate.aggregateOperation,
+              viewId: currentViewId,
+            };
             const existingField = currentViewFields.find(
               (currentViewField) =>
-                currentViewField.fieldMetadataId ===
-                viewFieldToSave.fieldMetadataId,
+                currentViewField.id === viewFieldToCreateOrUpdate.id,
             );
 
-            if (isUndefinedOrNull(existingField)) {
-              return undefined;
+            if (!isDefined(existingField)) {
+              return {
+                viewFieldsToCreate: [
+                  ...viewFieldsToCreate,
+                  createViewFieldInput,
+                ],
+                viewFieldsToUpdate,
+              };
             }
 
-            if (
-              isDeeplyEqual(
-                {
-                  position: existingField.position,
-                  size: existingField.size,
-                  isVisible: existingField.isVisible,
-                },
-                {
-                  position: viewFieldToSave.position,
-                  size: viewFieldToSave.size,
-                  isVisible: viewFieldToSave.isVisible,
-                },
-              )
-            ) {
-              return undefined;
+            const updatedProperties = {
+              position: createViewFieldInput.position,
+              size: createViewFieldInput.size,
+              isVisible: createViewFieldInput.isVisible,
+              aggregateOperation: createViewFieldInput.aggregateOperation,
+              relationScope: createViewFieldInput.relationScope ?? null,
+              relationTargetFieldMetadataId:
+                createViewFieldInput.relationTargetFieldMetadataId ?? null,
+              label: createViewFieldInput.label ?? null,
+            };
+
+            const existingProperties: typeof updatedProperties = {
+              position: existingField.position,
+              size: existingField.size,
+              isVisible: existingField.isVisible,
+              aggregateOperation: existingField.aggregateOperation,
+              relationScope:
+                removeTypenames(existingField.relationScope) ?? null,
+              relationTargetFieldMetadataId:
+                existingField.relationTargetFieldMetadataId ?? null,
+              label: existingField.label ?? null,
+            };
+
+            const changedProperties = getDirtyFields(
+              updatedProperties,
+              existingProperties,
+            );
+
+            if (isEmpty(changedProperties)) {
+              return {
+                viewFieldsToCreate,
+                viewFieldsToUpdate,
+              };
             }
 
-            return { ...viewFieldToSave, id: existingField.id };
-          })
-          .filter(isDefined);
-
-        const viewFieldsToCreate = viewFieldsToSave.filter(
-          (viewFieldToSave) =>
-            !currentViewFields.some(
-              (currentViewField) =>
-                currentViewField.fieldMetadataId ===
-                viewFieldToSave.fieldMetadataId,
-            ),
+            return {
+              viewFieldsToCreate,
+              viewFieldsToUpdate: [
+                ...viewFieldsToUpdate,
+                {
+                  input: {
+                    id: existingField.id,
+                    // Column settings are sent only when changed, so a resize never rewrites them
+                    update: {
+                      aggregateOperation:
+                        createViewFieldInput.aggregateOperation,
+                      isVisible: createViewFieldInput.isVisible,
+                      position: createViewFieldInput.position,
+                      size: createViewFieldInput.size,
+                      ...changedProperties,
+                    },
+                  },
+                },
+              ],
+            };
+          },
+          {
+            viewFieldsToUpdate: [],
+            viewFieldsToCreate: [],
+          },
         );
 
-        await Promise.all([
-          createViewFieldRecords(viewFieldsToCreate, view),
-          updateViewFieldRecords(viewFieldsToUpdate),
-        ]);
+      const results = await Promise.all([
+        performViewFieldApiCreate({ inputs: viewFieldsToCreate }),
+        performViewFieldApiUpdate(viewFieldsToUpdate),
+      ]);
 
-        set(isPersistingViewFieldsState, false);
-      },
+      return results.every(({ status }) => status === 'successful');
+    },
     [
-      createViewFieldRecords,
+      store,
+      canPersistChanges,
+      performViewFieldApiCreate,
       currentViewIdCallbackState,
-      getViewFromPrefetchState,
-      updateViewFieldRecords,
+      getViewFromState,
+      performViewFieldApiUpdate,
     ],
   );
 

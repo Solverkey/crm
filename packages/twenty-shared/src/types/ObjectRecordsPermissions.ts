@@ -1,8 +1,19 @@
+import { type RowLevelRecordsPermissions } from '@/types/RowLevelRecordsPermissions';
+
+export type UnreadableNestedFieldPermission = {
+  fieldMetadataId: string;
+  sourceFieldMetadataId: string;
+};
+
 export type ObjectRecordsPermissions = {
-  [objectMetadataId: string]: {
-    canRead: boolean;
-    canUpdate: boolean;
-    canSoftDelete: boolean;
-    canDestroy: boolean;
-  };
+  canCreateAllRecords: boolean;
+  canReadAllRecords: boolean;
+  canUpdateAllRecords: boolean;
+  canSoftDeleteAllRecords: boolean;
+  canDestroyAllRecords: boolean;
+  unreadableFields: string[];
+  uneditableFields: string[];
+  unreadableNestedFields?: UnreadableNestedFieldPermission[];
+  rowLevelRecordsPermissions?: RowLevelRecordsPermissions[] | null;
+  canReadSomeRecords?: boolean;
 };

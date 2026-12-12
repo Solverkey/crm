@@ -2,26 +2,27 @@ import { renderHook } from '@testing-library/react';
 
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
 import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
-import { RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
-import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
-import { prefetchViewsState } from '@/prefetch/states/prefetchViewsState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { type RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { resetJotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups } from '@/views/hooks/useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups';
-import { View } from '@/views/types/View';
-import { ViewFilterGroup } from '@/views/types/ViewFilterGroup';
+import { type ViewWithRelations } from '@/views/types/ViewWithRelations';
+import { type View } from '@/views/types/View';
+import { type ViewFilterGroup } from '@/views/types/ViewFilterGroup';
 import { ViewFilterGroupLogicalOperator } from '@/views/types/ViewFilterGroupLogicalOperator';
-import { ViewOpenRecordInType } from '@/views/types/ViewOpenRecordInType';
-import { ViewType } from '@/views/types/ViewType';
 import { mapViewFilterGroupLogicalOperatorToRecordFilterGroupLogicalOperator } from '@/views/utils/mapViewFilterGroupLogicalOperatorToRecordFilterGroupLogicalOperator';
 import { act } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { getJestMetadataAndApolloMocksAndActionMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndActionMenuWrapper';
-import { generatedMockObjectMetadataItems } from '~/testing/mock-data/generatedMockObjectMetadataItems';
+import { type ViewFilterGroup as GqlViewFilterGroup } from '~/generated-metadata/graphql';
+import { getJestMetadataAndApolloMocksAndCommandMenuWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksAndCommandMenuWrapper';
+import { mockedViews } from '~/testing/mock-data/generated/metadata/views/mock-views-data';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { setTestViewsInMetadataStore } from '~/testing/utils/setTestViewsInMetadataStore';
 
 const mockObjectMetadataItemNameSingular = 'company';
 
 describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
-  const mockObjectMetadataItem = generatedMockObjectMetadataItems.find(
+  const mockObjectMetadataItem = getTestEnrichedObjectMetadataItemsMock().find(
     (item) => item.nameSingular === mockObjectMetadataItemNameSingular,
   );
 
@@ -31,8 +32,11 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
     );
   }
 
+  beforeEach(() => {
+    resetJotaiStore();
+  });
+
   const mockViewFilterGroup: ViewFilterGroup = {
-    __typename: 'ViewFilterGroup',
     id: 'filter-group-1',
     logicalOperator: ViewFilterGroupLogicalOperator.AND,
     viewId: 'view-1',
@@ -40,26 +44,30 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
     positionInViewFilterGroup: 0,
   };
 
-  const mockView: View = {
-    id: 'view-1',
-    name: 'Test View',
-    objectMetadataId: mockObjectMetadataItem.id,
-    viewFilters: [],
-    viewFilterGroups: [mockViewFilterGroup],
-    type: ViewType.Table,
-    key: null,
-    isCompact: false,
-    openRecordIn: ViewOpenRecordInType.SIDE_PANEL,
-    viewFields: [],
-    viewGroups: [],
-    viewSorts: [],
-    kanbanFieldMetadataId: '',
-    kanbanAggregateOperation: AggregateOperations.COUNT,
-    icon: '',
-    kanbanAggregateOperationFieldMetadataId: '',
-    position: 0,
-    __typename: 'View',
+  const allCompaniesViewData = mockedViews.find(
+    (v) => v.name === 'All Companies',
+  )!;
+  const allCompaniesView: View = allCompaniesViewData;
+
+  const mockGqlViewFilterGroup: Omit<GqlViewFilterGroup, 'workspaceId'> = {
+    __typename: 'ViewFilterGroup',
+    id: 'filter-group-1',
+    viewId: allCompaniesViewData.id,
+    logicalOperator: ViewFilterGroupLogicalOperator.AND,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    positionInViewFilterGroup: 0,
   };
+
+  const mockView = {
+    ...allCompaniesView,
+    viewFilterGroups: [mockViewFilterGroup],
+  } satisfies View;
+
+  const mockViewWithRelations = {
+    ...allCompaniesViewData,
+    viewFilterGroups: [mockGqlViewFilterGroup],
+  } satisfies ViewWithRelations;
 
   it('should apply view filter groups from current view', () => {
     const { result } = renderHook(
@@ -67,8 +75,9 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         const { applyCurrentViewFilterGroupsToCurrentRecordFilterGroups } =
           useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups();
 
-        const currentRecordFilterGroups = useRecoilComponentValueV2(
+        const currentRecordFilterGroups = useAtomComponentStateValue(
           currentRecordFilterGroupsComponentState,
+          'recordIndexId',
         );
 
         return {
@@ -77,14 +86,14 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         };
       },
       {
-        wrapper: getJestMetadataAndApolloMocksAndActionMenuWrapper({
+        wrapper: getJestMetadataAndApolloMocksAndCommandMenuWrapper({
           apolloMocks: [],
           componentInstanceId: 'instanceId',
           contextStoreCurrentViewId: mockView.id,
           contextStoreCurrentObjectMetadataNameSingular:
             mockObjectMetadataItemNameSingular,
-          onInitializeRecoilSnapshot: (snapshot) => {
-            snapshot.set(prefetchViewsState, [mockView]);
+          onInitializeJotaiStore: (store) => {
+            setTestViewsInMetadataStore(store, [mockViewWithRelations]);
           },
         }),
       },
@@ -101,7 +110,8 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
           mapViewFilterGroupLogicalOperatorToRecordFilterGroupLogicalOperator({
             viewFilterGroupLogicalOperator: mockViewFilterGroup.logicalOperator,
           }),
-        parentRecordFilterGroupId: mockViewFilterGroup.parentViewFilterGroupId,
+        parentRecordFilterGroupId:
+          mockViewFilterGroup.parentViewFilterGroupId ?? undefined,
         positionInRecordFilterGroup:
           mockViewFilterGroup.positionInViewFilterGroup,
       },
@@ -118,8 +128,9 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         const { applyCurrentViewFilterGroupsToCurrentRecordFilterGroups } =
           useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups();
 
-        const currentRecordFilterGroups = useRecoilComponentValueV2(
+        const currentRecordFilterGroups = useAtomComponentStateValue(
           currentRecordFilterGroupsComponentState,
+          'recordIndexId',
         );
 
         return {
@@ -128,20 +139,18 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         };
       },
       {
-        wrapper: getJestMetadataAndApolloMocksAndActionMenuWrapper({
+        wrapper: getJestMetadataAndApolloMocksAndCommandMenuWrapper({
           apolloMocks: [],
           componentInstanceId: 'instanceId',
           contextStoreCurrentObjectMetadataNameSingular:
             mockObjectMetadataItemNameSingular,
-          onInitializeRecoilSnapshot: (snapshot) => {
-            snapshot.set(
+          onInitializeJotaiStore: (store) => {
+            store.set(
               contextStoreCurrentViewIdComponentState.atomFamily({
                 instanceId: 'instanceId',
               }),
               mockView.id,
             );
-
-            snapshot.set(prefetchViewsState, []);
           },
         }),
       },
@@ -160,8 +169,9 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         const { applyCurrentViewFilterGroupsToCurrentRecordFilterGroups } =
           useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups();
 
-        const currentRecordFilterGroups = useRecoilComponentValueV2(
+        const currentRecordFilterGroups = useAtomComponentStateValue(
           currentRecordFilterGroupsComponentState,
+          'recordIndexId',
         );
 
         return {
@@ -170,22 +180,21 @@ describe('useApplyCurrentViewFilterGroupsToCurrentRecordFilterGroups', () => {
         };
       },
       {
-        wrapper: getJestMetadataAndApolloMocksAndActionMenuWrapper({
+        wrapper: getJestMetadataAndApolloMocksAndCommandMenuWrapper({
           apolloMocks: [],
           componentInstanceId: 'instanceId',
           contextStoreCurrentObjectMetadataNameSingular:
             mockObjectMetadataItemNameSingular,
-          onInitializeRecoilSnapshot: (snapshot) => {
-            snapshot.set(
+          onInitializeJotaiStore: (store) => {
+            setTestViewsInMetadataStore(store, [
+              { ...mockViewWithRelations, viewFilterGroups: [] },
+            ]);
+            store.set(
               contextStoreCurrentViewIdComponentState.atomFamily({
                 instanceId: 'instanceId',
               }),
               mockView.id,
             );
-
-            snapshot.set(prefetchViewsState, [
-              { ...mockView, viewFilterGroups: [] },
-            ]);
           },
         }),
       },

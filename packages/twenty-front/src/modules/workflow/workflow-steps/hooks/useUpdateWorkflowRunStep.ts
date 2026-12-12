@@ -1,42 +1,51 @@
+import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
 import { useGetRecordFromCache } from '@/object-record/cache/hooks/useGetRecordFromCache';
 import { updateRecordFromCache } from '@/object-record/cache/utils/updateRecordFromCache';
 import { useObjectPermissions } from '@/object-record/hooks/useObjectPermissions';
 import { UPDATE_WORKFLOW_RUN_STEP } from '@/workflow/graphql/mutations/updateWorkflowRunStep';
-import { WorkflowRun } from '@/workflow/types/Workflow';
-import { useApolloClient, useMutation } from '@apollo/client';
-import { isDefined } from 'twenty-shared/utils';
+import { type WorkflowRun, type WorkflowStep } from '@/workflow/types/Workflow';
+import { useMutation } from '@apollo/client/react';
 import {
-  UpdateWorkflowRunStepInput,
-  UpdateWorkflowRunStepMutation,
-  UpdateWorkflowRunStepMutationVariables,
-  WorkflowAction,
+  StandardObjectNameSingular,
+  type RecordGqlFields,
+} from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
+import {
+  type UpdateWorkflowRunStepInput,
+  type UpdateWorkflowRunStepMutation,
+  type UpdateWorkflowRunStepMutationVariables,
 } from '~/generated/graphql';
 
 export const useUpdateWorkflowRunStep = () => {
-  const apolloClient = useApolloClient();
+  const apolloCoreClient = useApolloCoreClient();
   const { objectMetadataItems } = useObjectMetadataItems();
   const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular: CoreObjectNameSingular.WorkflowRun,
+    objectNameSingular: StandardObjectNameSingular.WorkflowRun,
   });
   const { objectPermissionsByObjectMetadataId } = useObjectPermissions();
   const [mutate] = useMutation<
     UpdateWorkflowRunStepMutation,
     UpdateWorkflowRunStepMutationVariables
   >(UPDATE_WORKFLOW_RUN_STEP, {
-    client: apolloClient,
+    client: apolloCoreClient,
   });
 
   const getRecordFromCache = useGetRecordFromCache({
-    objectNameSingular: CoreObjectNameSingular.WorkflowRun,
+    objectNameSingular: StandardObjectNameSingular.WorkflowRun,
   });
+  const { enqueueToast } = useToast();
 
   const updateWorkflowRunStep = async (input: UpdateWorkflowRunStepInput) => {
     const result = await mutate({
       variables: {
         input: { workflowRunId: input.workflowRunId, step: input.step },
+      },
+      onError: (error) => {
+        enqueueToast(getToastOptionsFromError({ error }));
       },
     });
     const updatedStep = result?.data?.updateWorkflowRunStep;
@@ -48,18 +57,18 @@ export const useUpdateWorkflowRunStep = () => {
 
     if (
       !isDefined(cachedRecord) ||
-      !isDefined(cachedRecord?.output?.flow?.steps)
+      !isDefined(cachedRecord?.state?.flow?.steps)
     ) {
       return;
     }
 
     const newCachedRecord = {
       ...cachedRecord,
-      output: {
-        ...cachedRecord.output,
+      state: {
+        ...cachedRecord.state,
         flow: {
-          ...cachedRecord.output.flow,
-          steps: cachedRecord.output.flow.steps.map((step: WorkflowAction) => {
+          ...cachedRecord.state.flow,
+          steps: cachedRecord.state.flow.steps.map((step: WorkflowStep) => {
             if (step.id === updatedStep.id) {
               return updatedStep;
             }
@@ -69,13 +78,13 @@ export const useUpdateWorkflowRunStep = () => {
       },
     };
 
-    const recordGqlFields = {
-      output: true,
+    const recordGqlFields: RecordGqlFields = {
+      state: true,
     };
     updateRecordFromCache({
       objectMetadataItems,
       objectMetadataItem,
-      cache: apolloClient.cache,
+      cache: apolloCoreClient.cache,
       record: newCachedRecord,
       recordGqlFields,
       objectPermissionsByObjectMetadataId,

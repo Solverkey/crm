@@ -1,13 +1,31 @@
-import { SORTABLE_FIELD_METADATA_TYPES } from '@/object-metadata/constants/SortableFieldMetadataTypes';
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { isHiddenSystemField } from '@/object-metadata/utils/isHiddenSystemField';
+import { isManyToOneRelationField } from '@/object-metadata/utils/isManyToOneRelationField';
+import { type FieldType } from '@/settings/data-model/types/FieldType';
+import { SORTABLE_FIELD_METADATA_TYPES } from 'twenty-shared/constants';
+import {
+  type FieldMetadataType,
+  type RelationType,
+} from '~/generated-metadata/graphql';
 
-export const filterSortableFieldMetadataItems = (field: FieldMetadataItem) => {
-  const isSystemField = field.isSystem;
+type SortableFieldInput = {
+  isSystem?: boolean | null;
+  isActive?: boolean | null;
+  name: string;
+  type: FieldMetadataType;
+  relation?: { type: RelationType } | null;
+};
+
+const isSortableFieldType = (type: FieldType) =>
+  SORTABLE_FIELD_METADATA_TYPES.some((sortableType) => sortableType === type);
+
+export const filterSortableFieldMetadataItems = (field: SortableFieldInput) => {
   const isFieldActive = field.isActive;
 
-  const isFieldTypeSortable = SORTABLE_FIELD_METADATA_TYPES.includes(
-    field.type,
-  );
+  const isFieldTypeSortable = isSortableFieldType(field.type);
 
-  return !isSystemField && isFieldActive && isFieldTypeSortable;
+  return (
+    !isHiddenSystemField(field) &&
+    isFieldActive &&
+    (isFieldTypeSortable || isManyToOneRelationField(field))
+  );
 };

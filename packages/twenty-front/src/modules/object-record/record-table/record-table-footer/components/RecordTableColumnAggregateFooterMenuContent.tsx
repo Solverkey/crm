@@ -1,40 +1,23 @@
-import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
+import { type AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
 import { RecordTableColumnAggregateFooterDropdownContext } from '@/object-record/record-table/record-table-footer/components/RecordTableColumnAggregateFooterDropdownContext';
-import { NON_STANDARD_AGGREGATE_OPERATION_OPTIONS } from '@/object-record/record-table/record-table-footer/constants/nonStandardAggregateOperationsOptions';
+import { NON_STANDARD_AGGREGATE_OPERATION_OPTIONS } from '@/object-record/record-table/record-table-footer/constants/NonStandardAggregateOperationsOptions';
+import { PERCENT_AGGREGATE_OPERATION_OPTIONS } from '@/object-record/record-table/record-table-footer/constants/PercentAggregateOperationOptions';
 import { useViewFieldAggregateOperation } from '@/object-record/record-table/record-table-footer/hooks/useViewFieldAggregateOperation';
 import { getAvailableAggregateOperationsForFieldMetadataType } from '@/object-record/record-table/record-table-footer/utils/getAvailableAggregateOperationsForFieldMetadataType';
-import { TableOptionsHotkeyScope } from '@/object-record/record-table/types/TableOptionsHotkeyScope';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { useDropdown } from '@/ui/layout/dropdown/hooks/useDropdown';
-import { useScopedHotkeys } from '@/ui/utilities/hotkey/hooks/useScopedHotkeys';
-import { t } from '@lingui/core/macro';
+import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
 import { useContext, useMemo } from 'react';
-import { Key } from 'ts-key-enum';
 import { isDefined, isFieldMetadataDateKind } from 'twenty-shared/utils';
-import { IconCheck } from 'twenty-ui/display';
-import { MenuItem } from 'twenty-ui/navigation';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { useLingui } from '@lingui/react/macro';
 
 export const RecordTableColumnAggregateFooterMenuContent = () => {
-  const {
-    fieldMetadataId,
-    dropdownId,
-    onContentChange,
-    fieldMetadataType,
-    resetContent,
-  } = useContext(RecordTableColumnAggregateFooterDropdownContext);
-  const { closeDropdown } = useDropdown(dropdownId);
-  const { objectMetadataItem } = useRecordTableContextOrThrow();
-
-  useScopedHotkeys(
-    [Key.Escape],
-    () => {
-      closeDropdown();
-    },
-    TableOptionsHotkeyScope.Dropdown,
+  const { t } = useLingui();
+  const { fieldMetadataId, dropdownId, fieldMetadataType } = useContext(
+    RecordTableColumnAggregateFooterDropdownContext,
   );
+  const { closeDropdown } = useCloseDropdown();
+  const { objectMetadataItem } = useRecordTableContextOrThrow();
 
   const availableAggregateOperation = useMemo(
     () =>
@@ -55,9 +38,10 @@ export const RecordTableColumnAggregateFooterMenuContent = () => {
       ),
     );
 
-  const fieldIsRelation =
-    objectMetadataItem.fields.find((field) => field.id === fieldMetadataId)
-      ?.type === FieldMetadataType.RELATION;
+  const hasPercentAggregateOperation = PERCENT_AGGREGATE_OPERATION_OPTIONS.some(
+    (percentAggregateOperation) =>
+      availableAggregateOperation.includes(percentAggregateOperation),
+  );
 
   const {
     updateViewFieldAggregateOperation,
@@ -65,58 +49,39 @@ export const RecordTableColumnAggregateFooterMenuContent = () => {
   } = useViewFieldAggregateOperation();
 
   return (
-    <DropdownContent>
-      <DropdownMenuItemsContainer>
-        <MenuItem
-          onClick={() => {
-            onContentChange('countAggregateOperationsOptions');
-          }}
-          text={t`Count`}
-          hasSubMenu
-        />
-        {!fieldIsRelation && (
-          <MenuItem
-            onClick={() => {
-              onContentChange('percentAggregateOperationsOptions');
-            }}
-            text={t`Percent`}
-            hasSubMenu
-          />
+    <>
+      <Dropdown.Section>
+        <Dropdown.ActionItem
+          page="countAggregateOperationsOptions"
+          hasSubmenu
+        >{t`Count`}</Dropdown.ActionItem>
+        {hasPercentAggregateOperation && (
+          <Dropdown.ActionItem
+            page="percentAggregateOperationsOptions"
+            hasSubmenu
+          >{t`Percent`}</Dropdown.ActionItem>
         )}
         {fieldIsDateKind && (
-          <MenuItem
-            onClick={() => {
-              onContentChange('datesAggregateOperationsOptions');
-            }}
-            text={t`Date`}
-            hasSubMenu
-          />
+          <Dropdown.ActionItem
+            page="datesAggregateOperationsOptions"
+            hasSubmenu
+          >{t`Date`}</Dropdown.ActionItem>
         )}
         {nonStandardAvailableAggregateOperation.length > 0 ? (
-          <MenuItem
-            onClick={() => {
-              onContentChange('moreAggregateOperationOptions');
-            }}
-            text={t`More options`}
-            hasSubMenu
-          />
+          <Dropdown.ActionItem
+            page="moreAggregateOperationOptions"
+            hasSubmenu
+          >{t`More options`}</Dropdown.ActionItem>
         ) : null}
-        <MenuItem
-          key={'none'}
-          onClick={() => {
-            updateViewFieldAggregateOperation(null);
-            resetContent();
-            closeDropdown();
+        <Dropdown.OptionItem
+          closeOnSelect={false}
+          onSelect={async () => {
+            await updateViewFieldAggregateOperation(null);
+            closeDropdown(dropdownId);
           }}
-          text={t`None`}
-          RightIcon={
-            !isDefined(currentViewFieldAggregateOperation)
-              ? IconCheck
-              : undefined
-          }
-          aria-selected={!isDefined(currentViewFieldAggregateOperation)}
-        />
-      </DropdownMenuItemsContainer>
-    </DropdownContent>
+          selected={!isDefined(currentViewFieldAggregateOperation)}
+        >{t`None`}</Dropdown.OptionItem>
+      </Dropdown.Section>
+    </>
   );
 };

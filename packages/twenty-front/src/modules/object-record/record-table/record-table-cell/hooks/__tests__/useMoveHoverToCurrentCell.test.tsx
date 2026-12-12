@@ -1,8 +1,10 @@
 import { renderHook } from '@testing-library/react';
+import { Provider as JotaiProvider, useAtomValue } from 'jotai';
 import { act } from 'react';
-import { RecoilRoot, useRecoilValue } from 'recoil';
+import { useIsTouchDevice } from 'twenty-ui/utilities';
 
 import { RecordTableComponentInstance } from '@/object-record/record-table/components/RecordTableComponentInstance';
+import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
 import { RecordTableRowContextProvider } from '@/object-record/record-table/contexts/RecordTableRowContext';
 import { RecordTableRowDraggableContextProvider } from '@/object-record/record-table/contexts/RecordTableRowDraggableContext';
@@ -13,57 +15,62 @@ import {
 } from '@/object-record/record-table/record-table-cell/hooks/__mocks__/cell';
 import { useMoveHoverToCurrentCell } from '@/object-record/record-table/record-table-cell/hooks/useMoveHoverToCurrentCell';
 import { recordTableHoverPositionComponentState } from '@/object-record/record-table/states/recordTableHoverPositionComponentState';
-import { TableHotkeyScope } from '@/object-record/record-table/types/TableHotkeyScope';
-import { currentHotkeyScopeState } from '@/ui/utilities/hotkey/states/internal/currentHotkeyScopeState';
 
-const Wrapper = ({ children }: { children: React.ReactNode }) => (
-  <RecoilRoot
-    initializeState={({ set }) => {
-      set(currentHotkeyScopeState, {
-        scope: TableHotkeyScope.TableFocus,
-        customScopes: {},
-      });
-    }}
-  >
-    <RecordTableComponentInstance
-      recordTableId="test-record-table-instance-id"
-      onColumnsChange={jest.fn()}
-    >
-      <RecordTableRowContextProvider value={recordTableRowContextValue}>
-        <RecordTableRowDraggableContextProvider
-          value={recordTableRowDraggableContextValue}
-        >
-          <RecordTableCellContext.Provider value={recordTableCellContextValue}>
-            {children}
-          </RecordTableCellContext.Provider>
-        </RecordTableRowDraggableContextProvider>
-      </RecordTableRowContextProvider>
-    </RecordTableComponentInstance>
-  </RecoilRoot>
-);
+jest.mock('twenty-ui/utilities', () => ({
+  ...jest.requireActual('twenty-ui/utilities'),
+  useIsTouchDevice: jest.fn(),
+}));
+
+const mockIsTouchDevice = (isTouchDevice: boolean) => {
+  jest.mocked(useIsTouchDevice).mockReturnValue(isTouchDevice);
+};
+
+const createWrapper =
+  (recordTableId: string) =>
+  ({ children }: { children: React.ReactNode }) => (
+    <JotaiProvider store={jotaiStore}>
+      <RecordTableComponentInstance recordTableId={recordTableId}>
+        <RecordTableRowContextProvider value={recordTableRowContextValue}>
+          <RecordTableRowDraggableContextProvider
+            value={recordTableRowDraggableContextValue}
+          >
+            <RecordTableCellContext.Provider
+              value={recordTableCellContextValue}
+            >
+              {children}
+            </RecordTableCellContext.Provider>
+          </RecordTableRowDraggableContextProvider>
+        </RecordTableRowContextProvider>
+      </RecordTableComponentInstance>
+    </JotaiProvider>
+  );
+
+const renderMoveHoverToCurrentCell = (recordTableId: string) =>
+  renderHook(
+    () => {
+      const recordTableHoverPosition = useAtomValue(
+        recordTableHoverPositionComponentState.atomFamily({
+          instanceId: recordTableId,
+        }),
+      );
+      const { moveHoverToCurrentCell } =
+        useMoveHoverToCurrentCell(recordTableId);
+
+      return {
+        moveHoverToCurrentCell,
+        recordTableHoverPosition,
+      };
+    },
+    {
+      wrapper: createWrapper(recordTableId),
+    },
+  );
 
 describe('useMoveHoverToCurrentCell', () => {
   it('should work as expected', () => {
-    const { result } = renderHook(
-      () => {
-        const recordTableHoverPosition = useRecoilValue(
-          recordTableHoverPositionComponentState.atomFamily({
-            instanceId: 'test-record-table-instance-id',
-          }),
-        );
-        const { moveHoverToCurrentCell } = useMoveHoverToCurrentCell(
-          'test-record-table-instance-id',
-        );
+    mockIsTouchDevice(false);
 
-        return {
-          moveHoverToCurrentCell,
-          recordTableHoverPosition,
-        };
-      },
-      {
-        wrapper: Wrapper,
-      },
-    );
+    const { result } = renderMoveHoverToCurrentCell('test-pointer-fine');
 
     act(() => {
       result.current.moveHoverToCurrentCell({
@@ -76,5 +83,20 @@ describe('useMoveHoverToCurrentCell', () => {
       column: 3,
       row: 2,
     });
+  });
+
+  it('should not track hover on touch devices', () => {
+    mockIsTouchDevice(true);
+
+    const { result } = renderMoveHoverToCurrentCell('test-pointer-coarse');
+
+    act(() => {
+      result.current.moveHoverToCurrentCell({
+        column: 1,
+        row: 1,
+      });
+    });
+
+    expect(result.current.recordTableHoverPosition).toBeNull();
   });
 });

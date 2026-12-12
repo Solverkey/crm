@@ -6,12 +6,15 @@ import {
 import { useAggregateRecords } from '@/object-record/hooks/useAggregateRecords';
 import { useAggregateRecordsQuery } from '@/object-record/hooks/useAggregateRecordsQuery';
 import { AggregateOperations } from '@/object-record/record-table/constants/AggregateOperations';
-import { useQuery } from '@apollo/client';
 import { renderHook } from '@testing-library/react';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 
-// Mocks
-jest.mock('@apollo/client');
+const mockUseQuery = jest.fn();
+
+jest.mock('@apollo/client/react', () => ({
+  ...jest.requireActual('@apollo/client/react'),
+  useQuery: (...queryArguments: unknown[]) => mockUseQuery(...queryArguments),
+}));
 jest.mock('@/object-metadata/hooks/useObjectMetadataItem');
 jest.mock('@/object-record/hooks/useAggregateRecordsQuery');
 
@@ -41,7 +44,7 @@ describe('useAggregateRecords', () => {
       gqlFieldToFieldMap: mockGqlFieldToFieldMap,
     });
 
-    (useQuery as jest.Mock).mockReturnValue({
+    mockUseQuery.mockReturnValue({
       data: mockResponse,
       loading: false,
       error: undefined,
@@ -77,7 +80,7 @@ describe('useAggregateRecords', () => {
   });
 
   it('should handle loading state', () => {
-    (useQuery as jest.Mock).mockReturnValue({
+    mockUseQuery.mockReturnValue({
       data: undefined,
       loading: true,
       error: undefined,
@@ -102,7 +105,7 @@ describe('useAggregateRecords', () => {
 
   it('should handle error state', () => {
     const mockError = new Error('Query failed');
-    (useQuery as jest.Mock).mockReturnValue({
+    mockUseQuery.mockReturnValue({
       data: undefined,
       loading: false,
       error: mockError,
@@ -140,7 +143,7 @@ describe('useAggregateRecords', () => {
       },
     );
 
-    expect(useQuery).toHaveBeenCalledWith(
+    expect(mockUseQuery).toHaveBeenCalledWith(
       AGGREGATE_QUERY,
       expect.objectContaining({
         skip: true,

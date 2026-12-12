@@ -1,24 +1,34 @@
-import { useIsFieldInputOnly } from '@/object-record/record-field/hooks/useIsFieldInputOnly';
-import { RecordFieldComponentInstanceContext } from '@/object-record/record-field/states/contexts/RecordFieldComponentInstanceContext';
-import { recordFieldInputIsFieldInErrorComponentState } from '@/object-record/record-field/states/recordFieldInputIsFieldInErrorComponentState';
-import { recordFieldInputLayoutDirectionComponentState } from '@/object-record/record-field/states/recordFieldInputLayoutDirectionComponentState';
-import { recordFieldInputLayoutDirectionLoadingComponentState } from '@/object-record/record-field/states/recordFieldInputLayoutDirectionLoadingComponentState';
-import { TABLE_Z_INDEX } from '@/object-record/record-table/constants/TableZIndex';
-import { RecordTableCellContext } from '@/object-record/record-table/contexts/RecordTableCellContext';
-import { useSetRecordTableFocusPosition } from '@/object-record/record-table/hooks/internal/useSetRecordTableFocusPosition';
+import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
+import { FieldInputAnchorContextProvider } from '@/object-record/record-field/ui/contexts/FieldInputAnchorContext';
+import { getFieldInputAnchorPosition } from '@/object-record/record-field/ui/utils/getFieldInputAnchorPosition';
+import { isFieldInputRenderedAsDropdown } from '@/object-record/record-field/ui/utils/isFieldInputRenderedAsDropdown';
+import { getFloatingReferenceScale } from '@/ui/layout/overlay/utils/getFloatingReferenceScale';
+import { useIsFieldInputOnly } from '@/object-record/record-field/ui/hooks/useIsFieldInputOnly';
+import { RecordFieldComponentInstanceContext } from '@/object-record/record-field/ui/states/contexts/RecordFieldComponentInstanceContext';
+import { recordFieldInputIsFieldInErrorComponentState } from '@/object-record/record-field/ui/states/recordFieldInputIsFieldInErrorComponentState';
+import { recordFieldInputLayoutDirectionComponentState } from '@/object-record/record-field/ui/states/recordFieldInputLayoutDirectionComponentState';
+import { recordFieldInputLayoutDirectionLoadingComponentState } from '@/object-record/record-field/ui/states/recordFieldInputLayoutDirectionLoadingComponentState';
+import { useGetRecordTableCellPosition } from '@/object-record/record-table/record-table-cell/hooks/useGetRecordTableCellPosition';
+import { useFocusRecordTableCell } from '@/object-record/record-table/record-table-cell/hooks/useFocusRecordTableCell';
+import { StyledOverlayPortalLayer } from '@/ui/layout/overlay/components/StyledOverlayPortalLayer';
 import { OverlayContainer } from '@/ui/layout/overlay/components/OverlayContainer';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
-import styled from '@emotion/styled';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
+import { styled } from '@linaria/react';
 import {
-  MiddlewareState,
+  FloatingPortal,
   autoUpdate,
   flip,
   offset,
   useFloating,
+  type MiddlewareState,
 } from '@floating-ui/react';
-import { ReactElement, useContext } from 'react';
+import { useContext, type ReactElement } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+
+const TABLE_FIELD_INPUT_SIDE_OFFSET = -33;
+const TABLE_FIELD_INPUT_ALIGN_OFFSET = -3;
 
 const StyledEditableCellEditModeContainer = styled.div<{
   isFieldInputOnly: boolean;
@@ -28,7 +38,6 @@ const StyledEditableCellEditModeContainer = styled.div<{
   height: 100%;
   position: absolute;
   width: calc(100% + 2px);
-  z-index: ${TABLE_Z_INDEX.cell.editMode};
 `;
 
 const StyledInputModeOnlyContainer = styled.div`
@@ -40,26 +49,26 @@ const StyledInputModeOnlyContainer = styled.div`
   width: 100%;
 `;
 
-export type RecordTableCellEditModeProps = {
+type RecordTableCellEditModeProps = {
   children: ReactElement;
 };
 
 export const RecordTableCellEditMode = ({
   children,
 }: RecordTableCellEditModeProps) => {
-  const isFieldInError = useRecoilComponentValueV2(
+  const recordFieldInputIsFieldInError = useAtomComponentStateValue(
     recordFieldInputIsFieldInErrorComponentState,
   );
 
   const recordFieldComponentInstanceId = useAvailableComponentInstanceIdOrThrow(
     RecordFieldComponentInstanceContext,
   );
-  const setFieldInputLayoutDirection = useSetRecoilComponentStateV2(
+  const setRecordFieldInputLayoutDirection = useSetAtomComponentState(
     recordFieldInputLayoutDirectionComponentState,
     recordFieldComponentInstanceId,
   );
 
-  const setFieldInputLayoutDirectionLoading = useSetRecoilComponentStateV2(
+  const setRecordFieldInputLayoutDirectionLoading = useSetAtomComponentState(
     recordFieldInputLayoutDirectionLoadingComponentState,
     recordFieldComponentInstanceId,
   );
@@ -67,21 +76,29 @@ export const RecordTableCellEditMode = ({
   const setFieldInputLayoutDirectionMiddleware = {
     name: 'middleware',
     fn: async (state: MiddlewareState) => {
-      setFieldInputLayoutDirection(
+      setRecordFieldInputLayoutDirection(
         state.placement.startsWith('bottom') ? 'downward' : 'upward',
       );
-      setFieldInputLayoutDirectionLoading(false);
+      setRecordFieldInputLayoutDirectionLoading(false);
       return {};
     },
   };
 
+  const { fieldDefinition } = useContext(FieldContext);
+  const isDropdownFieldInput = isFieldInputRenderedAsDropdown(fieldDefinition);
+
   const { refs, floatingStyles } = useFloating({
     placement: 'bottom-start',
+    strategy: 'fixed',
     middleware: [
       flip(),
-      offset({
-        mainAxis: -33,
-        crossAxis: -3,
+      offset((state) => {
+        const referenceScale = getFloatingReferenceScale(state);
+
+        return {
+          mainAxis: TABLE_FIELD_INPUT_SIDE_OFFSET * referenceScale,
+          crossAxis: TABLE_FIELD_INPUT_ALIGN_OFFSET * referenceScale,
+        };
       }),
       setFieldInputLayoutDirectionMiddleware,
     ],
@@ -91,9 +108,59 @@ export const RecordTableCellEditMode = ({
 
   const isFieldInputOnly = useIsFieldInputOnly();
 
-  const { cellPosition } = useContext(RecordTableCellContext);
+  const { getRecordTableCellPosition } = useGetRecordTableCellPosition();
 
-  const setFocusPosition = useSetRecordTableFocusPosition();
+  const { focusRecordTableCell } = useFocusRecordTableCell();
+
+  const renderEditModeContent = () => {
+    if (isFieldInputOnly) {
+      return (
+        <StyledInputModeOnlyContainer
+          onClick={() => {
+            const cellPosition = getRecordTableCellPosition();
+
+            if (isDefined(cellPosition)) {
+              focusRecordTableCell(cellPosition);
+            }
+          }}
+        >
+          {children}
+        </StyledInputModeOnlyContainer>
+      );
+    }
+
+    if (isDropdownFieldInput) {
+      return (
+        <FieldInputAnchorContextProvider
+          value={getFieldInputAnchorPosition({
+            anchorRef: refs.domReference,
+            sideOffset: TABLE_FIELD_INPUT_SIDE_OFFSET,
+            alignOffset: TABLE_FIELD_INPUT_ALIGN_OFFSET,
+            collisionPadding: 0,
+          })}
+        >
+          {children}
+        </FieldInputAnchorContextProvider>
+      );
+    }
+
+    return (
+      <FloatingPortal>
+        <StyledOverlayPortalLayer
+          data-floating-ui-viewport
+          ref={refs.setFloating}
+          style={floatingStyles}
+        >
+          <OverlayContainer
+            borderRadius="sm"
+            hasDangerBorder={recordFieldInputIsFieldInError}
+          >
+            {children}
+          </OverlayContainer>
+        </StyledOverlayPortalLayer>
+      </FloatingPortal>
+    );
+  };
 
   return (
     <StyledEditableCellEditModeContainer
@@ -101,24 +168,7 @@ export const RecordTableCellEditMode = ({
       data-testid="editable-cell-edit-mode-container"
       isFieldInputOnly={isFieldInputOnly}
     >
-      {isFieldInputOnly ? (
-        <StyledInputModeOnlyContainer
-          onClick={() => {
-            setFocusPosition(cellPosition);
-          }}
-        >
-          {children}
-        </StyledInputModeOnlyContainer>
-      ) : (
-        <OverlayContainer
-          ref={refs.setFloating}
-          style={floatingStyles}
-          borderRadius="sm"
-          hasDangerBorder={isFieldInError}
-        >
-          {children}
-        </OverlayContainer>
-      )}
+      {renderEditModeContent()}
     </StyledEditableCellEditModeContainer>
   );
 };

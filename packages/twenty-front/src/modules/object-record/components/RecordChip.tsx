@@ -1,32 +1,28 @@
-import { useOpenRecordInCommandMenu } from '@/command-menu/hooks/useOpenRecordInCommandMenu';
-import { CoreObjectNameSingular } from '@/object-metadata/types/CoreObjectNameSingular';
+import { getChipLabel } from '@/ui/field/display/utils/getChipLabel';
 import { getLinkToShowPage } from '@/object-metadata/utils/getLinkToShowPage';
+import { RecordAvatar } from '@/object-record/components/RecordAvatar';
 import { useRecordChipData } from '@/object-record/hooks/useRecordChipData';
-import { recordIndexOpenRecordInState } from '@/object-record/record-index/states/recordIndexOpenRecordInState';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
-import { ViewOpenRecordInType } from '@/views/types/ViewOpenRecordInType';
-import { MouseEvent } from 'react';
-import { useRecoilValue } from 'recoil';
+import { useResolveOpenRecordIn } from '@/object-record/record-index/hooks/useResolveOpenRecordIn';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
+import { LinkChip } from '@/ui/navigation/link/components/LinkChip/LinkChip';
+import { type TriggerEventType } from '@/ui/navigation/types/TriggerEventType';
+import { type MouseEvent } from 'react';
+import { StandardObjectNameSingular, OpenRecordIn } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import {
-  AvatarChip,
-  AvatarChipVariant,
-  ChipSize,
-  ChipVariant,
-  LinkAvatarChip,
-} from 'twenty-ui/components';
-import { TriggerEventType } from 'twenty-ui/utilities';
+import { Chip, type ChipSize } from 'twenty-ui/primitives/data-display';
 
-export type RecordChipProps = {
+type RecordChipProps = {
   objectNameSingular: string;
   record: ObjectRecord;
-  className?: string;
-  variant?: AvatarChipVariant;
+  variant?: 'soft' | 'ghost';
   forceDisableClick?: boolean;
+  isBold?: boolean;
   maxWidth?: number;
   to?: string | undefined;
   size?: ChipSize;
   isLabelHidden?: boolean;
+  isIconHidden?: boolean;
   triggerEvent?: TriggerEventType;
   onClick?: (event: MouseEvent) => void;
 };
@@ -34,13 +30,14 @@ export type RecordChipProps = {
 export const RecordChip = ({
   objectNameSingular,
   record,
-  className,
   variant,
+  isBold = false,
   maxWidth,
   to,
   size,
   forceDisableClick = false,
   isLabelHidden = false,
+  isIconHidden = false,
   triggerEvent = 'MOUSE_DOWN',
   onClick,
 }: RecordChipProps) => {
@@ -49,18 +46,17 @@ export const RecordChip = ({
     record,
   });
 
-  const { openRecordInCommandMenu } = useOpenRecordInCommandMenu();
+  const { text: label, content } = getChipLabel(recordChipData.name);
 
-  const recordIndexOpenRecordIn = useRecoilValue(recordIndexOpenRecordInState);
+  const { openRecordInSidePanel } = useOpenRecordInSidePanel();
 
-  const isSidePanelViewOpenRecordInType =
-    recordIndexOpenRecordIn === ViewOpenRecordInType.SIDE_PANEL;
+  const openRecordIn = useResolveOpenRecordIn(objectNameSingular);
 
   const handleCustomClick = isDefined(onClick)
     ? onClick
-    : isSidePanelViewOpenRecordInType
+    : openRecordIn === OpenRecordIn.SIDE_PANEL
       ? (_event: MouseEvent<HTMLElement>) => {
-          openRecordInCommandMenu({
+          openRecordInSidePanel({
             recordId: record.id,
             objectNameSingular,
           });
@@ -71,41 +67,39 @@ export const RecordChip = ({
 
   if (
     forceDisableClick ||
-    objectNameSingular === CoreObjectNameSingular.WorkspaceMember
+    objectNameSingular === StandardObjectNameSingular.WorkspaceMember
   ) {
     return (
-      <AvatarChip
+      <Chip
+        weight={isBold ? 'medium' : 'regular'}
         size={size}
         maxWidth={maxWidth}
-        placeholderColorSeed={record.id}
-        name={recordChipData.name}
-        avatarType={recordChipData.avatarType}
-        avatarUrl={recordChipData.avatarUrl ?? ''}
-        className={className}
-        variant={ChipVariant.Transparent}
-      />
+        variant="plain"
+        startElement={
+          isIconHidden ? null : <RecordAvatar recordChipData={recordChipData} />
+        }
+      >
+        {isLabelHidden ? undefined : content}
+      </Chip>
     );
   }
 
   return (
-    <LinkAvatarChip
+    <LinkChip
       size={size}
       maxWidth={maxWidth}
-      placeholderColorSeed={record.id}
-      name={recordChipData.name}
-      isLabelHidden={isLabelHidden}
-      avatarType={recordChipData.avatarType}
-      avatarUrl={recordChipData.avatarUrl ?? ''}
-      className={className}
-      variant={
-        variant ??
-        (!forceDisableClick
-          ? AvatarChipVariant.Regular
-          : AvatarChipVariant.Transparent)
+      weight={isBold ? 'medium' : 'regular'}
+      aria-label={isLabelHidden ? label : undefined}
+      startElement={
+        isIconHidden ? null : <RecordAvatar recordChipData={recordChipData} />
       }
+      variant={variant === 'ghost' ? 'plain' : (variant ?? 'soft')}
+      clickable={variant !== 'ghost'}
       to={to ?? getLinkToShowPage(objectNameSingular, record)}
       onClick={handleCustomClick}
       triggerEvent={triggerEvent}
-    />
+    >
+      {isLabelHidden ? undefined : content}
+    </LinkChip>
   );
 };

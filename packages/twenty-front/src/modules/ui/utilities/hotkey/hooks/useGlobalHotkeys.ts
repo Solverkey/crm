@@ -1,21 +1,36 @@
+import { useCallback } from 'react';
+
 import { useGlobalHotkeysCallback } from '@/ui/utilities/hotkey/hooks/useGlobalHotkeysCallback';
 import { pendingHotkeyState } from '@/ui/utilities/hotkey/states/internal/pendingHotkeysState';
+import { useStore } from 'jotai';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { HotkeyCallback, Keys, Options } from 'react-hotkeys-hook/dist/types';
-import { useRecoilCallback } from 'recoil';
+import {
+  type HotkeyCallback,
+  type HotkeysEvent,
+  type Keys,
+  type Options,
+} from 'react-hotkeys-hook/dist/types';
 import { isDefined } from 'twenty-shared/utils';
 
 type UseHotkeysOptionsWithoutBuggyOptions = Omit<Options, 'enabled'>;
 
-export const useGlobalHotkeys = (
-  keys: Keys,
-  callback: HotkeyCallback,
-  containsModifier: boolean,
-  // TODO: Remove this once we've migrated hotkey scopes to the new api
-  scope: string,
-  dependencies?: unknown[],
-  options?: UseHotkeysOptionsWithoutBuggyOptions,
-) => {
+export const useGlobalHotkeys = ({
+  keys,
+  callback,
+  containsModifier,
+  enableOnSettingsPage,
+  dependencies,
+  options,
+}: {
+  keys: Keys;
+  callback: HotkeyCallback;
+  containsModifier: boolean;
+  enableOnSettingsPage?: boolean;
+  dependencies?: unknown[];
+  options?: UseHotkeysOptionsWithoutBuggyOptions;
+}) => {
+  const store = useStore();
+
   const callGlobalHotkeysCallback = useGlobalHotkeysCallback(dependencies);
 
   const enableOnContentEditable = isDefined(options?.enableOnContentEditable)
@@ -34,20 +49,17 @@ export const useGlobalHotkeys = (
     ? options.ignoreModifiers === true
     : false;
 
-  const handleCallback = useRecoilCallback(
-    ({ snapshot, set }) =>
-      async (keyboardEvent: KeyboardEvent, hotkeysEvent: any) => {
-        const pendingHotkey = snapshot
-          .getLoadable(pendingHotkeyState)
-          .getValue();
+  const handleCallback = useCallback(
+    async (keyboardEvent: KeyboardEvent, hotkeysEvent: HotkeysEvent) => {
+      const pendingHotkey = store.get(pendingHotkeyState.atom);
 
-        if (!pendingHotkey) {
-          callback(keyboardEvent, hotkeysEvent);
-        }
+      if (!isDefined(pendingHotkey)) {
+        callback(keyboardEvent, hotkeysEvent);
+      }
 
-        set(pendingHotkeyState, null);
-      },
-    [callback],
+      store.set(pendingHotkeyState.atom, null);
+    },
+    [callback, store],
   );
 
   return useHotkeys(
@@ -59,14 +71,15 @@ export const useGlobalHotkeys = (
         callback: () => {
           handleCallback(keyboardEvent, hotkeysEvent);
         },
-        scope,
         preventDefault,
         containsModifier,
+        enableOnSettingsPage,
       });
     },
     {
       enableOnContentEditable,
       enableOnFormTags,
+      eventListenerOptions: options?.eventListenerOptions,
       ignoreModifiers,
     },
     dependencies,

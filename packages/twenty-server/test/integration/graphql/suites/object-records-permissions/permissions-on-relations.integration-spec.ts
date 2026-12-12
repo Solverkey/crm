@@ -1,41 +1,33 @@
 import { randomUUID } from 'crypto';
 
 import { default as request } from 'supertest';
-import { PERSON_GQL_FIELDS } from 'test/integration/constants/person-gql-fields.constants';
+import { PERSON_GQL_FIELDS } from 'test/integration/constants/person-gql-fields.constant';
 import { createCustomRoleWithObjectPermissions } from 'test/integration/graphql/utils/create-custom-role-with-object-permissions.util';
 import { createOneOperationFactory } from 'test/integration/graphql/utils/create-one-operation-factory.util';
 import { deleteRole } from 'test/integration/graphql/utils/delete-one-role.util';
 import { findManyOperationFactory } from 'test/integration/graphql/utils/find-many-operation-factory.util';
-import { makeGraphqlAPIRequestWithMemberRole as makeGraphqlAPIRequestWithJony } from 'test/integration/graphql/utils/make-graphql-api-request-with-member-role.util';
-import { makeGraphqlAPIRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
-import { updateFeatureFlagFactory } from 'test/integration/graphql/utils/update-feature-flag-factory.util';
+import { findOneOperationFactory } from 'test/integration/graphql/utils/find-one-operation-factory.util';
+import { makeGraphqlApiRequestWithMemberRole as makeGraphqlApiRequestWithJony } from 'test/integration/graphql/utils/make-graphql-api-request-with-member-role.util';
+import { makeGraphqlApiRequest } from 'test/integration/graphql/utils/make-graphql-api-request.util';
 import { updateWorkspaceMemberRole } from 'test/integration/graphql/utils/update-workspace-member-role.util';
+import { deleteRecordsByIds } from 'test/integration/utils/delete-records-by-ids';
 
 import { ErrorCode } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
-import { PermissionsExceptionMessage } from 'src/engine/metadata-modules/permissions/permissions.exception';
-import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/utils/seed-workspaces.util';
+import { PermissionsExceptionMessage } from 'src/engine/permissions/permissions.exception';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
 
 const client = request(`http://localhost:${APP_PORT}`);
 
 describe('permissionsOnRelations', () => {
-  describe('permissions V2 enabled', () => {
-    let originalMemberRoleId: string;
-    let customRoleId: string;
+  let originalMemberRoleId: string;
+  let customRoleId: string;
+  let generatedPersonIds: string[] = [];
+  let generatedCompanyIds: string[] = [];
+  const personId = randomUUID();
 
-    beforeAll(async () => {
-      // Enable Permissions V2
-      const enablePermissionsQuery = updateFeatureFlagFactory(
-        SEED_APPLE_WORKSPACE_ID,
-        'IS_PERMISSIONS_V2_ENABLED',
-        true,
-      );
-
-      await makeGraphqlAPIRequest(enablePermissionsQuery);
-
-      // Get the original Member role ID for restoration later
-      const getRolesQuery = {
-        query: `
+  beforeAll(async () => {
+    const getRolesQuery = {
+      query: `
         query GetRoles {
           getRoles {
             id
@@ -43,51 +35,50 @@ describe('permissionsOnRelations', () => {
           }
         }
       `,
-      };
+    };
 
-      const rolesResponse = await client
-        .post('/graphql')
-        .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
-        .send(getRolesQuery);
+    const rolesResponse = await client
+      .post('/metadata')
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
+      .send(getRolesQuery);
 
-      originalMemberRoleId = rolesResponse.body.data.getRoles.find(
-        (role: any) => role.label === 'Member',
-      ).id;
+    originalMemberRoleId = rolesResponse.body.data.getRoles.find(
+      (role: any) => role.label === 'Member',
+    ).id;
 
-      // Create a person record
-      const companyId = randomUUID();
-      const graphqlOperationForCompanyCreation = createOneOperationFactory({
-        objectMetadataSingularName: 'company',
-        gqlFields: `
+    const companyId = randomUUID();
+    const graphqlOperationForCompanyCreation = createOneOperationFactory({
+      objectMetadataSingularName: 'company',
+      gqlFields: `
           name
         `,
-        data: {
-          id: companyId,
-          name: 'Twenty',
-        },
-      });
-
-      await makeGraphqlAPIRequest(graphqlOperationForCompanyCreation);
-
-      const graphqlOperationForPersonCreation = createOneOperationFactory({
-        objectMetadataSingularName: 'person',
-        gqlFields: PERSON_GQL_FIELDS,
-        data: {
-          id: randomUUID(),
-          name: {
-            firstName: 'Marie',
-          },
-          city: 'Paris',
-          companyId,
-        },
-      });
-
-      await makeGraphqlAPIRequest(graphqlOperationForPersonCreation);
+      data: {
+        id: companyId,
+        name: 'Twenty',
+      },
     });
 
-    afterAll(async () => {
-      const restoreMemberRoleQuery = {
-        query: `
+    await makeGraphqlApiRequest(graphqlOperationForCompanyCreation);
+
+    const graphqlOperationForPersonCreation = createOneOperationFactory({
+      objectMetadataSingularName: 'person',
+      gqlFields: PERSON_GQL_FIELDS,
+      data: {
+        id: personId,
+        name: {
+          firstName: 'Marie',
+        },
+        jobTitle: 'Paris',
+        companyId,
+      },
+    });
+
+    await makeGraphqlApiRequest(graphqlOperationForPersonCreation);
+  });
+
+  afterAll(async () => {
+    const restoreMemberRoleQuery = {
+      query: `
           mutation UpdateWorkspaceMemberRole {
             updateWorkspaceMemberRole(
               workspaceMemberId: "${WORKSPACE_MEMBER_DATA_SEED_IDS.JONY}"
@@ -97,134 +88,183 @@ describe('permissionsOnRelations', () => {
             }
           }
         `,
-      };
+    };
 
-      await client
-        .post('/graphql')
-        .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
-        .send(restoreMemberRoleQuery);
+    await client
+      .post('/metadata')
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
+      .send(restoreMemberRoleQuery);
+  });
 
-      // Disable Permissions V2
-      const disablePermissionsQuery = updateFeatureFlagFactory(
-        SEED_APPLE_WORKSPACE_ID,
-        'IS_PERMISSIONS_V2_ENABLED',
-        false,
-      );
+  afterEach(async () => {
+    await deleteRecordsByIds('person', generatedPersonIds);
+    await deleteRecordsByIds('company', generatedCompanyIds);
+    generatedPersonIds = [];
+    generatedCompanyIds = [];
+    await deleteRole(client, customRoleId);
+  });
 
-      await makeGraphqlAPIRequest(disablePermissionsQuery);
+  it('should throw permission error when querying person with company relation without company read permission', async () => {
+    const { roleId } = await createCustomRoleWithObjectPermissions({
+      label: 'PersonOnlyRole',
+      canReadPerson: true,
+      canReadCompany: false,
     });
 
-    afterEach(async () => {
-      await deleteRole(client, customRoleId);
+    customRoleId = roleId;
+
+    await updateWorkspaceMemberRole({
+      client,
+      roleId: customRoleId,
+      workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
     });
 
-    it('should throw permission error when querying person with company relation without company read permission', async () => {
-      // Create a role with person read permission but no company read permission
-      const { roleId } = await createCustomRoleWithObjectPermissions({
-        label: 'PersonOnlyRole',
-        canReadPerson: true,
-        canReadCompany: false,
-      });
-
-      customRoleId = roleId;
-
-      await updateWorkspaceMemberRole({
-        client,
-        roleId: customRoleId,
-        workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
-      });
-
-      // Create GraphQL query that includes company relation
-      const graphqlOperation = findManyOperationFactory({
-        objectMetadataSingularName: 'person',
-        objectMetadataPluralName: 'people',
-        gqlFields: `
+    const graphqlOperation = findManyOperationFactory({
+      objectMetadataSingularName: 'person',
+      objectMetadataPluralName: 'people',
+      gqlFields: `
           id
-          city
           jobTitle
           company {
             id
             name
           }
         `,
-      });
-
-      const response = await makeGraphqlAPIRequestWithJony(graphqlOperation);
-
-      // The query should fail when trying to access company relation without permission
-      expect(response.body.errors[0].message).toBe(
-        PermissionsExceptionMessage.PERMISSION_DENIED,
-      );
-      expect(response.body.errors[0].extensions.code).toBe(ErrorCode.FORBIDDEN);
     });
 
-    it('should successfully query person with company relation when having both permissions', async () => {
-      // Create a role with both person and company read permissions
-      const { roleId } = await createCustomRoleWithObjectPermissions({
-        label: 'PersonAndCompanyRole',
-        canReadPerson: true,
-        canReadCompany: true,
-      });
+    const response = await makeGraphqlApiRequestWithJony(graphqlOperation);
 
-      customRoleId = roleId;
+    expect(response.body.errors[0].message).toBe(
+      PermissionsExceptionMessage.PERMISSION_DENIED,
+    );
+    expect(response.body.errors[0].extensions.code).toBe(ErrorCode.FORBIDDEN);
+  });
 
-      await updateWorkspaceMemberRole({
-        client,
-        roleId: customRoleId,
-        workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
-      });
+  it('should successfully query person with company relation when having both permissions', async () => {
+    const { roleId } = await createCustomRoleWithObjectPermissions({
+      label: 'PersonAndCompanyRole',
+      canReadPerson: true,
+      canReadCompany: true,
+    });
 
-      // Create GraphQL query that includes company relation
-      const graphqlOperation = findManyOperationFactory({
-        objectMetadataSingularName: 'person',
-        objectMetadataPluralName: 'people',
-        gqlFields: `
+    customRoleId = roleId;
+
+    await updateWorkspaceMemberRole({
+      client,
+      roleId: customRoleId,
+      workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
+    });
+
+    const graphqlOperation = findManyOperationFactory({
+      objectMetadataSingularName: 'person',
+      objectMetadataPluralName: 'people',
+      gqlFields: `
           id
-          city
           jobTitle
           company {
             id
             name
           }
         `,
-      });
-
-      const response = await makeGraphqlAPIRequestWithJony(graphqlOperation);
-
-      // The query should succeed
-      expect(response.body.data).toBeDefined();
-      expect(response.body.data.people).toBeDefined();
-      const person = response.body.data.people.edges[0].node;
-
-      expect(person.company).toBeDefined();
-      expect(response.body.error).toBeUndefined();
     });
 
-    it('nested relations - should throw permission error when querying nested opportunity relation without opportunity read permission', async () => {
-      // Where user has person and company read permissions but not opportunity read permission
+    const response = await makeGraphqlApiRequestWithJony(graphqlOperation);
 
-      const { roleId } = await createCustomRoleWithObjectPermissions({
-        label: 'PersonCompanyOnlyRole',
-        canReadPerson: true,
-        canReadCompany: true,
-        canReadOpportunities: false,
-      });
+    expect(response.body.data).toBeDefined();
+    expect(response.body.data.people).toBeDefined();
+    const person = response.body.data.people.edges[0].node;
 
-      customRoleId = roleId;
+    expect(person.company).toBeDefined();
+    expect(response.body.error).toBeUndefined();
+  });
 
-      await updateWorkspaceMemberRole({
-        client,
-        roleId: customRoleId,
-        workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
-      });
+  it('should reject a nested create when the target object is not writable', async () => {
+    const { roleId } = await createCustomRoleWithObjectPermissions({
+      label: 'WritablePersonReadOnlyCompanyRole',
+      canReadPerson: true,
+      canUpdatePerson: true,
+      canReadCompany: true,
+      canUpdateCompany: false,
+      hasAllObjectRecordsReadPermission: false,
+    });
 
-      // Create a query with nested relations
-      const graphqlOperation = findManyOperationFactory({
+    customRoleId = roleId;
+
+    await updateWorkspaceMemberRole({
+      client,
+      roleId: customRoleId,
+      workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
+    });
+
+    const nestedPersonId = randomUUID();
+    const nestedCompanyId = randomUUID();
+
+    generatedPersonIds.push(nestedPersonId);
+    generatedCompanyIds.push(nestedCompanyId);
+
+    const response = await makeGraphqlApiRequestWithJony(
+      createOneOperationFactory({
         objectMetadataSingularName: 'person',
-        objectMetadataPluralName: 'people',
-        gqlFields: `
+        gqlFields: 'id company { id }',
+        data: {
+          id: nestedPersonId,
+          company: {
+            create: {
+              id: nestedCompanyId,
+              name: 'Forbidden nested company',
+            },
+          },
+        },
+      }),
+    );
+
+    expect(response.body.data).toStrictEqual({ createPerson: null });
+    expect(response.body.errors?.[0]).toMatchObject({
+      message: PermissionsExceptionMessage.PERMISSION_DENIED,
+      extensions: { code: ErrorCode.FORBIDDEN },
+    });
+
+    const [personResponse, companyResponse] = await Promise.all([
+      makeGraphqlApiRequest(
+        findOneOperationFactory({
+          objectMetadataSingularName: 'person',
+          gqlFields: 'id',
+          filter: { id: { eq: nestedPersonId } },
+        }),
+      ),
+      makeGraphqlApiRequest(
+        findOneOperationFactory({
+          objectMetadataSingularName: 'company',
+          gqlFields: 'id',
+          filter: { id: { eq: nestedCompanyId } },
+        }),
+      ),
+    ]);
+
+    expect(personResponse.body.data.person).toBeNull();
+    expect(companyResponse.body.data.company).toBeNull();
+  });
+
+  it('nested relations - should throw permission error when querying nested opportunity relation without opportunity read permission', async () => {
+    const { roleId } = await createCustomRoleWithObjectPermissions({
+      label: 'PersonCompanyOnlyRole',
+      canReadPerson: true,
+      canReadCompany: true,
+      canReadOpportunities: false,
+    });
+
+    customRoleId = roleId;
+
+    await updateWorkspaceMemberRole({
+      client,
+      roleId: customRoleId,
+      workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
+    });
+
+    const graphqlOperation = findOneOperationFactory({
+      objectMetadataSingularName: 'person',
+      gqlFields: `
           id
-          city
           jobTitle
           company {
             id
@@ -238,15 +278,19 @@ describe('permissionsOnRelations', () => {
             }
           }
         `,
-      });
-
-      const response = await makeGraphqlAPIRequestWithJony(graphqlOperation);
-
-      expect(response.body.errors).toBeDefined();
-      expect(response.body.errors[0].message).toBe(
-        PermissionsExceptionMessage.PERMISSION_DENIED,
-      );
-      expect(response.body.errors[0].extensions.code).toBe(ErrorCode.FORBIDDEN);
+      filter: {
+        id: {
+          eq: personId,
+        },
+      },
     });
+
+    const response = await makeGraphqlApiRequestWithJony(graphqlOperation);
+
+    expect(response.body.errors).toBeDefined();
+    expect(response.body.errors[0].message).toBe(
+      PermissionsExceptionMessage.PERMISSION_DENIED,
+    );
+    expect(response.body.errors[0].extensions.code).toBe(ErrorCode.FORBIDDEN);
   });
 });

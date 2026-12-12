@@ -1,46 +1,55 @@
+import { ListItemButton } from 'twenty-ui/components/navigation';
+import { ListItem } from 'twenty-ui/primitives/navigation';
 import { useApplyObjectFilterDropdownFilterValue } from '@/object-record/object-filter-dropdown/hooks/useApplyObjectFilterDropdownFilterValue';
 import { fieldMetadataItemUsedInDropdownComponentSelector } from '@/object-record/object-filter-dropdown/states/fieldMetadataItemUsedInDropdownComponentSelector';
 import { objectFilterDropdownCurrentRecordFilterComponentState } from '@/object-record/object-filter-dropdown/states/objectFilterDropdownCurrentRecordFilterComponentState';
+import { getCurrencyFilterDisplayValue } from '@/object-record/object-filter-dropdown/utils/getCurrencyFilterDisplayValue';
 import { turnCurrencyIntoSelectableItem } from '@/object-record/object-filter-dropdown/utils/turnCurrencyIntoSelectableItem';
-import { SelectableItem } from '@/object-record/select/types/SelectableItem';
-import { CURRENCIES } from '@/settings/data-model/constants/Currencies';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { type SelectableItem } from '@/object-record/select/types/SelectableItem';
+import { LegacyDropdownContent } from '@/ui/layout/dropdown/components/LegacyDropdownContent';
 import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
 import { DropdownMenuSearchInput } from '@/ui/layout/dropdown/components/DropdownMenuSearchInput';
 import { DropdownMenuSeparator } from '@/ui/layout/dropdown/components/DropdownMenuSeparator';
+import { useCurrencies } from '@/ui/input/components/internal/hooks/useCurrencies';
 import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
-import { ChangeEvent, useState } from 'react';
-import { isDefined } from 'twenty-shared/utils';
-import { MenuItem, MenuItemMultiSelectAvatar } from 'twenty-ui/navigation';
+import { type ChangeEvent, useState } from 'react';
+import { isDefined, parseJson } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { z } from 'zod';
 
 export const EMPTY_FILTER_VALUE = '[]';
-export const MAX_ITEMS_TO_DISPLAY = 3;
 
 export const ObjectFilterDropdownCurrencySelect = () => {
   const [searchText, setSearchText] = useState('');
 
-  const objectFilterDropdownCurrentRecordFilter = useRecoilComponentValueV2(
+  const objectFilterDropdownCurrentRecordFilter = useAtomComponentStateValue(
     objectFilterDropdownCurrentRecordFilterComponentState,
   );
 
   const { applyObjectFilterDropdownFilterValue } =
     useApplyObjectFilterDropdownFilterValue();
 
-  const fieldMetadataItemUsedInFilterDropdown = useRecoilComponentValueV2(
+  const fieldMetadataItemUsedInFilterDropdown = useAtomComponentSelectorValue(
     fieldMetadataItemUsedInDropdownComponentSelector,
   );
 
-  const currenciesAsSelectableItems = CURRENCIES.map(
+  const currencies = useCurrencies();
+
+  const currenciesAsSelectableItems = currencies.map(
     turnCurrencyIntoSelectableItem,
   );
 
   const selectedCurrencies = isNonEmptyString(
     objectFilterDropdownCurrentRecordFilter?.value,
   )
-    ? (JSON.parse(objectFilterDropdownCurrentRecordFilter.value) as string[]) // TODO: replace by a safe parse
+    ? (z
+        .array(z.string())
+        .safeParse(parseJson(objectFilterDropdownCurrentRecordFilter.value))
+        .data ?? [])
     : [];
 
   const filteredSelectableItems = currenciesAsSelectableItems.filter(
@@ -67,20 +76,17 @@ export const ObjectFilterDropdownCurrencySelect = () => {
 
     if (!isDefined(fieldMetadataItemUsedInFilterDropdown)) {
       throw new Error(
-        'Field metadata item used in filter dropdown should be defined',
+        doNotTranslate(
+          'Field metadata item used in filter dropdown should be defined',
+        ),
       );
     }
 
-    const selectedItemNames = currenciesAsSelectableItems
-      .filter((option) => newSelectedItemIds.includes(option.id))
-      .map((option) => option.name);
+    const selectedItemNames = currencies
+      .filter((currency) => newSelectedItemIds.includes(currency.value))
+      .map((currency) => currency.label);
 
-    const currenciesLabel = t`currencies`;
-
-    const filterDisplayValue =
-      selectedItemNames.length > MAX_ITEMS_TO_DISPLAY
-        ? `${selectedItemNames.length} ${currenciesLabel}`
-        : selectedItemNames.join(', ');
+    const filterDisplayValue = getCurrencyFilterDisplayValue(selectedItemNames);
 
     const newFilterValue =
       newSelectedItemIds.length > 0
@@ -96,7 +102,9 @@ export const ObjectFilterDropdownCurrencySelect = () => {
     searchText !== '';
 
   return (
-    <DropdownContent widthInPixels={GenericDropdownContentWidth.Large}>
+    <LegacyDropdownContent
+      widthInPixels={GenericDropdownContentWidth.ExtraLarge}
+    >
       <DropdownMenuSearchInput
         autoFocus
         type="text"
@@ -107,35 +115,43 @@ export const ObjectFilterDropdownCurrencySelect = () => {
         }}
       />
       <DropdownMenuSeparator />
-      <DropdownMenuItemsContainer hasMaxHeight>
+      <DropdownMenuItemsContainer isMultiSelect hasMaxHeight>
         {filteredSelectedItems?.map((item) => {
           return (
-            <MenuItemMultiSelectAvatar
+            <ListItemButton
               key={item.id}
+              role="option"
+              aria-selected={true}
               selected={true}
-              onSelectChange={(newCheckedValue) => {
-                handleMultipleItemSelectChange(item, newCheckedValue);
+              indicator="checkbox"
+              onClick={() => {
+                handleMultipleItemSelectChange(item, false);
               }}
-              text={item.name}
-              avatar={item.AvatarIcon && <item.AvatarIcon size="16" />}
-            />
+              startIcon={item.AvatarIcon && <item.AvatarIcon size="16" />}
+            >
+              {item.name}
+            </ListItemButton>
           );
         })}
         {filteredSelectableItems?.map((item) => {
           return (
-            <MenuItemMultiSelectAvatar
+            <ListItemButton
               key={item.id}
+              role="option"
+              aria-selected={false}
               selected={false}
-              onSelectChange={(newCheckedValue) => {
-                handleMultipleItemSelectChange(item, newCheckedValue);
+              indicator="checkbox"
+              onClick={() => {
+                handleMultipleItemSelectChange(item, true);
               }}
-              text={item.name}
-              avatar={item.AvatarIcon && <item.AvatarIcon size="16" />}
-            />
+              startIcon={item.AvatarIcon && <item.AvatarIcon size="16" />}
+            >
+              {item.name}
+            </ListItemButton>
           );
         })}
-        {showNoResult && <MenuItem text={t`No results`} />}
+        {showNoResult && <ListItem disabled>{t`No results`}</ListItem>}
       </DropdownMenuItemsContainer>
-    </DropdownContent>
+    </LegacyDropdownContent>
   );
 };

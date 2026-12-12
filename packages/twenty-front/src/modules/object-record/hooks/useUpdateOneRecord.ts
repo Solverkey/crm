@@ -1,85 +1,115 @@
-import { useApolloClient } from '@apollo/client';
-
 import { triggerUpdateRecordOptimisticEffect } from '@/apollo/optimistic-effect/utils/triggerUpdateRecordOptimisticEffect';
 import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
-import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
+import { dispatchObjectRecordOperationBrowserEvent } from '@/browser-event/utils/dispatchObjectRecordOperationBrowserEvent';
+import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
-import { useGetRecordFromCache } from '@/object-record/cache/hooks/useGetRecordFromCache';
+import { generateUpdateOneRecordMutation } from '@/object-metadata/utils/generateUpdateOneRecordMutation';
 import { getObjectTypename } from '@/object-record/cache/utils/getObjectTypename';
+import { getRecordFromCache } from '@/object-record/cache/utils/getRecordFromCache';
+import { getRecordFromRecordNode } from '@/object-record/cache/utils/getRecordFromRecordNode';
 import { getRecordNodeFromRecord } from '@/object-record/cache/utils/getRecordNodeFromRecord';
 import { updateRecordFromCache } from '@/object-record/cache/utils/updateRecordFromCache';
-import { computeDepthOneRecordGqlFieldsFromRecord } from '@/object-record/graphql/utils/computeDepthOneRecordGqlFieldsFromRecord';
-import { generateDepthOneRecordGqlFields } from '@/object-record/graphql/utils/generateDepthOneRecordGqlFields';
+import { type RecordGqlFields } from 'twenty-shared/types';
+import { generateDepthRecordGqlFieldsFromObject } from '@/object-record/graphql/record-gql-fields/utils/generateDepthRecordGqlFieldsFromObject';
+import { generateDepthRecordGqlFieldsFromRecord } from '@/object-record/graphql/record-gql-fields/utils/generateDepthRecordGqlFieldsFromRecord';
 import { useObjectPermissions } from '@/object-record/hooks/useObjectPermissions';
 import { useRefetchAggregateQueries } from '@/object-record/hooks/useRefetchAggregateQueries';
-import { useUpdateOneRecordMutation } from '@/object-record/hooks/useUpdateOneRecordMutation';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { useUpsertRecordsInStore } from '@/object-record/record-store/hooks/useUpsertRecordsInStore';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { computeOptimisticRecordFromInput } from '@/object-record/utils/computeOptimisticRecordFromInput';
+import { getUpdatedFieldsFromRecordInput } from '@/object-record/utils/getUpdatedFieldsFromRecordInput';
 import { getUpdateOneRecordMutationResponseField } from '@/object-record/utils/getUpdateOneRecordMutationResponseField';
 import { sanitizeRecordInput } from '@/object-record/utils/sanitizeRecordInput';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { isNull } from '@sniptt/guards';
-import { useRecoilValue } from 'recoil';
 import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 import { buildRecordFromKeysWithSameValue } from '~/utils/array/buildRecordFromKeysWithSameValue';
 
-type useUpdateOneRecordProps = {
-  objectNameSingular: string;
-  recordGqlFields?: Record<string, any>;
-};
 type UpdateOneRecordArgs<UpdatedObjectRecord> = {
+  objectNameSingular: string;
   idToUpdate: string;
   updateOneRecordInput: Partial<Omit<UpdatedObjectRecord, 'id'>>;
   optimisticRecord?: Partial<ObjectRecord>;
+  recordGqlFields?: RecordGqlFields;
 };
-export const useUpdateOneRecord = <
-  UpdatedObjectRecord extends ObjectRecord = ObjectRecord,
->({
-  objectNameSingular,
-  recordGqlFields,
-}: useUpdateOneRecordProps) => {
-  const apolloClient = useApolloClient();
 
-  const { objectMetadataItem } = useObjectMetadataItem({
-    objectNameSingular,
-  });
+export const useUpdateOneRecord = () => {
+  const apolloCoreClient = useApolloCoreClient();
+  const { upsertRecordsInStore } = useUpsertRecordsInStore();
 
-  const computedRecordGqlFields =
-    recordGqlFields ?? generateDepthOneRecordGqlFields({ objectMetadataItem });
-
-  const getRecordFromCache = useGetRecordFromCache({
-    objectNameSingular,
-  });
-
-  const { updateOneRecordMutation } = useUpdateOneRecordMutation({
-    objectNameSingular,
-    recordGqlFields: computedRecordGqlFields,
-  });
-
-  const currentWorkspaceMember = useRecoilValue(currentWorkspaceMemberState);
+  const currentWorkspaceMember = useAtomStateValue(currentWorkspaceMemberState);
 
   const { objectMetadataItems } = useObjectMetadataItems();
   const { objectPermissionsByObjectMetadataId } = useObjectPermissions();
+  const { refetchAggregateQueries } = useRefetchAggregateQueries();
 
-  const { refetchAggregateQueries } = useRefetchAggregateQueries({
-    objectMetadataNamePlural: objectMetadataItem.namePlural,
-  });
-
-  const updateOneRecord = async ({
+  const updateOneRecord = async <
+    UpdatedObjectRecord extends ObjectRecord = ObjectRecord,
+  >({
+    objectNameSingular,
     idToUpdate,
     updateOneRecordInput,
     optimisticRecord,
+    recordGqlFields,
   }: UpdateOneRecordArgs<UpdatedObjectRecord>) => {
+    const objectMetadataItem = objectMetadataItems.find(
+      (item) => item.nameSingular === objectNameSingular,
+    );
+
+    if (!objectMetadataItem) {
+      throw new Error(
+        doNotTranslate(
+          `Object metadata item not found for ${objectNameSingular}`,
+        ),
+      );
+    }
+
+    const dispatchUpdateOneRecordOperation = (
+      updatedRecordFields: Record<string, unknown>,
+    ) =>
+      dispatchObjectRecordOperationBrowserEvent({
+        objectMetadataItem,
+        operation: {
+          type: 'update-one',
+          result: {
+            updateInput: {
+              recordId: idToUpdate,
+              updatedFields:
+                getUpdatedFieldsFromRecordInput(updatedRecordFields),
+            },
+          },
+        },
+      });
+
     const optimisticRecordInput =
       optimisticRecord ??
       computeOptimisticRecordFromInput({
         objectMetadataItem,
-        currentWorkspaceMember: currentWorkspaceMember,
+        currentWorkspaceMember,
         recordInput: updateOneRecordInput,
-        cache: apolloClient.cache,
+        cache: apolloCoreClient.cache,
         objectMetadataItems,
         objectPermissionsByObjectMetadataId,
       });
-    const cachedRecord = getRecordFromCache<ObjectRecord>(idToUpdate);
+
+    const computedRecordGqlFields =
+      recordGqlFields ??
+      generateDepthRecordGqlFieldsFromObject({
+        objectMetadataItem,
+        objectMetadataItems,
+        depth: 1,
+      });
+
+    const cachedRecord = getRecordFromCache({
+      cache: apolloCoreClient.cache,
+      objectMetadataItem,
+      objectMetadataItems,
+      recordId: idToUpdate,
+      recordGqlFields: computedRecordGqlFields,
+      objectPermissionsByObjectMetadataId,
+    });
+
     const cachedRecordWithConnection = getRecordNodeFromRecord<ObjectRecord>({
       record: cachedRecord,
       objectMetadataItem,
@@ -110,26 +140,30 @@ export const useUpdateOneRecord = <
       isDefined(cachedRecordWithConnection);
 
     if (shouldHandleOptimisticCache) {
-      const recordGqlFields = computeDepthOneRecordGqlFieldsFromRecord({
+      const recordGqlFields = generateDepthRecordGqlFieldsFromRecord({
         objectMetadataItem,
+        objectMetadataItems,
         record: optimisticRecordInput,
+        depth: 1,
       });
 
       updateRecordFromCache({
         objectMetadataItems,
         objectMetadataItem,
-        cache: apolloClient.cache,
+        cache: apolloCoreClient.cache,
         record: computedOptimisticRecord,
         recordGqlFields,
         objectPermissionsByObjectMetadataId,
       });
 
       triggerUpdateRecordOptimisticEffect({
-        cache: apolloClient.cache,
+        cache: apolloCoreClient.cache,
         objectMetadataItem,
         currentRecord: cachedRecordWithConnection,
         updatedRecord: optimisticRecordWithConnection,
         objectMetadataItems,
+        objectPermissionsByObjectMetadataId,
+        upsertRecordsInStore,
       });
     }
 
@@ -142,7 +176,16 @@ export const useUpdateOneRecord = <
         recordInput: updateOneRecordInput,
       }),
     };
-    const updatedRecord = await apolloClient
+
+    const updateOneRecordMutation = generateUpdateOneRecordMutation({
+      objectMetadataItem,
+      objectMetadataItems,
+      recordGqlFields: computedRecordGqlFields,
+      computeReferences: false,
+      objectPermissionsByObjectMetadataId,
+    });
+
+    const updatedRecord = await apolloCoreClient
       .mutate({
         mutation: updateOneRecordMutation,
         variables: {
@@ -150,8 +193,15 @@ export const useUpdateOneRecord = <
           input: sanitizedInput,
         },
         update: (cache, { data }) => {
-          const record = data?.[mutationResponseField];
-          if (!isDefined(record)) return;
+          const record = (data as Record<string, any>)?.[mutationResponseField];
+          if (!isDefined(record)) {
+            return;
+          }
+
+          const recordToUpsert = getRecordFromRecordNode({
+            recordNode: record,
+          });
+          upsertRecordsInStore({ partialRecords: [recordToUpsert] });
 
           triggerUpdateRecordOptimisticEffect({
             cache,
@@ -159,6 +209,8 @@ export const useUpdateOneRecord = <
             currentRecord: computedOptimisticRecord,
             updatedRecord: record,
             objectMetadataItems,
+            objectPermissionsByObjectMetadataId,
+            upsertRecordsInStore,
           });
         },
       })
@@ -171,10 +223,12 @@ export const useUpdateOneRecord = <
           optimisticRecordInput,
         ).filter((diffKey) => !cachedRecordKeys.has(diffKey));
 
-        const recordGqlFields = {
-          ...computeDepthOneRecordGqlFieldsFromRecord({
+        const recordGqlFields: RecordGqlFields = {
+          ...generateDepthRecordGqlFieldsFromRecord({
             objectMetadataItem,
+            objectMetadataItems,
             record: cachedRecord,
+            depth: 1,
           }),
           ...buildRecordFromKeysWithSameValue(
             recordKeysAddedByOptimisticCache,
@@ -185,7 +239,7 @@ export const useUpdateOneRecord = <
         updateRecordFromCache({
           objectMetadataItems,
           objectMetadataItem,
-          cache: apolloClient.cache,
+          cache: apolloCoreClient.cache,
           record: {
             ...cachedRecord,
             ...buildRecordFromKeysWithSameValue(
@@ -198,18 +252,61 @@ export const useUpdateOneRecord = <
         });
 
         triggerUpdateRecordOptimisticEffect({
-          cache: apolloClient.cache,
+          cache: apolloCoreClient.cache,
           objectMetadataItem,
           currentRecord: optimisticRecordWithConnection,
           updatedRecord: cachedRecordWithConnection,
           objectMetadataItems,
+          objectPermissionsByObjectMetadataId,
+          upsertRecordsInStore,
         });
+
+        const optimisticallyUpdatedFieldsToRestore = Object.keys(
+          optimisticRecordInput,
+        ).reduce<Partial<ObjectRecord>>(
+          (restoredFields, fieldName) => ({
+            ...restoredFields,
+            [fieldName]: cachedRecordKeys.has(fieldName)
+              ? cachedRecord?.[fieldName]
+              : null,
+          }),
+          {},
+        );
+
+        upsertRecordsInStore({
+          partialRecords: [
+            {
+              id: idToUpdate,
+              __typename: getObjectTypename(objectMetadataItem.nameSingular),
+              ...optimisticallyUpdatedFieldsToRestore,
+            },
+          ],
+        });
+
+        // Views that lay records out by field value, like board columns, only re-sync on update events
+        dispatchUpdateOneRecordOperation(
+          Object.fromEntries(
+            Object.keys(updateOneRecordInput).map((fieldName) => [
+              fieldName,
+              cachedRecord?.[fieldName] ?? null,
+            ]),
+          ),
+        );
 
         throw error;
       });
 
-    await refetchAggregateQueries();
-    return updatedRecord?.data?.[mutationResponseField] ?? null;
+    await refetchAggregateQueries({
+      objectMetadataNamePlural: objectMetadataItem.namePlural,
+    });
+
+    const resultRecord =
+      (updatedRecord?.data as Record<string, any>)?.[mutationResponseField] ??
+      null;
+
+    dispatchUpdateOneRecordOperation(updateOneRecordInput);
+
+    return resultRecord;
   };
 
   return {

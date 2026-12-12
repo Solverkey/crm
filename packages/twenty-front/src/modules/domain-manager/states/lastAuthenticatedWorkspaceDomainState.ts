@@ -1,10 +1,10 @@
-import { cookieStorageEffect } from '~/utils/recoil-effects';
-import { createState } from 'twenty-ui/utilities';
+import { createAtomState } from '@/ui/utilities/state/jotai/utils/createAtomState';
 
-export const lastAuthenticatedWorkspaceDomainState = createState<
+export const lastAuthenticatedWorkspaceDomainState = createAtomState<
   | {
       workspaceUrl: string;
       workspaceId: string;
+      hasMultipleWorkspaces?: boolean;
       cookieAttributes?: Cookies.CookieAttributes;
     }
   | null
@@ -13,9 +13,10 @@ export const lastAuthenticatedWorkspaceDomainState = createState<
 >({
   key: 'lastAuthenticateWorkspaceDomain',
   defaultValue: null,
-  effects: [
-    cookieStorageEffect('lastAuthenticateWorkspaceDomain', {
-      expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365), // 1 year
-    }),
-  ],
+  useCookieStorage: {
+    cookieKey: 'lastAuthenticateWorkspaceDomain',
+    attributes: {
+      expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+    },
+  },
 });

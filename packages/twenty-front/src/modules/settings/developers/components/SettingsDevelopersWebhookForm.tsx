@@ -1,59 +1,33 @@
+import { ToastOnQueryErrorEffect } from '@/apollo/components/ToastOnQueryErrorEffect';
+import { SETTINGS_DEVELOPERS_PAGE } from '@/settings/developers/constants/SettingsDevelopersPage';
 import { Controller, FormProvider } from 'react-hook-form';
 
-import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { SaveAndCancelButtons } from '@/settings/components/SaveAndCancelButtons/SaveAndCancelButtons';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
 import { SettingsSkeletonLoader } from '@/settings/components/SettingsSkeletonLoader';
-import { WebhookFormMode } from '@/settings/developers/constants/WebhookFormMode';
+import { type WebhookFormMode } from '@/settings/developers/constants/WebhookFormMode';
+import { SettingsDevelopersRoleSelector } from '@/settings/developers/components/SettingsDevelopersRoleSelector';
+import { SettingsDevelopersWebhookDefaultRoleEffect } from '@/settings/developers/components/SettingsDevelopersWebhookDefaultRoleEffect';
 import { useWebhookForm } from '@/settings/developers/hooks/useWebhookForm';
-import { SettingsPath } from '@/types/SettingsPath';
-import { Select } from '@/ui/input/components/Select';
+import { SettingsTextInput } from '@/ui/input/components/SettingsTextInput';
 import { TextArea } from '@/ui/input/components/TextArea';
-import { TextInput } from '@/ui/input/components/TextInput';
-import { ConfirmationModal } from '@/ui/layout/modal/components/ConfirmationModal';
-import { useModal } from '@/ui/layout/modal/hooks/useModal';
-import { SubMenuTopBarContainer } from '@/ui/layout/page/components/SubMenuTopBarContainer';
-import { useIsMobile } from '@/ui/utilities/responsive/hooks/useIsMobile';
-import styled from '@emotion/styled';
+import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
+import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
+import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { SettingsPath } from 'twenty-shared/types';
 import {
+  getSettingsPath,
   getUrlHostnameOrThrow,
   isDefined,
   isValidUrl,
 } from 'twenty-shared/utils';
-import {
-  H2Title,
-  IconBox,
-  IconNorthStar,
-  IconPlus,
-  IconTrash,
-  useIcons,
-} from 'twenty-ui/display';
-import { Button, IconButton, SelectOption } from 'twenty-ui/input';
-import { Section } from 'twenty-ui/layout';
+import { Section } from 'twenty-ui/components/layout';
+import { IconTrash } from 'twenty-ui/icon';
+import { Button } from 'twenty-ui/primitives/input';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
-
-const OBJECT_DROPDOWN_WIDTH = 340;
-const ACTION_DROPDOWN_WIDTH = 140;
-const OBJECT_MOBILE_WIDTH = 150;
-const ACTION_MOBILE_WIDTH = 140;
-
-const StyledFilterRow = styled.div<{ isMobile: boolean }>`
-  display: grid;
-  grid-template-columns: ${({ isMobile }) =>
-    isMobile
-      ? `${OBJECT_MOBILE_WIDTH}px ${ACTION_MOBILE_WIDTH}px auto`
-      : `${OBJECT_DROPDOWN_WIDTH}px ${ACTION_DROPDOWN_WIDTH}px auto`};
-  gap: ${({ theme }) => theme.spacing(2)};
-  margin-bottom: ${({ theme }) => theme.spacing(2)};
-  align-items: center;
-`;
-
-const StyledPlaceholder = styled.div`
-  height: ${({ theme }) => theme.spacing(8)};
-  width: ${({ theme }) => theme.spacing(8)};
-`;
+import { SETTINGS_DEVELOPERS_TABS } from '@/settings/developers/constants/SettingsDevelopersTabs';
+import { SettingsDatabaseEventsForm } from '@/settings/components/SettingsDatabaseEventsForm';
 
 const DELETE_WEBHOOK_MODAL_ID = 'delete-webhook-modal';
 
@@ -68,10 +42,7 @@ export const SettingsDevelopersWebhookForm = ({
 }: SettingsDevelopersWebhookFormProps) => {
   const { t } = useLingui();
   const navigate = useNavigateSettings();
-  const { objectMetadataItems } = useObjectMetadataItems();
-  const isMobile = useIsMobile();
-  const { getIcon } = useIcons();
-  const { openModal } = useModal();
+  const { openDialog } = useDialog();
   const {
     formConfig,
     loading,
@@ -79,14 +50,15 @@ export const SettingsDevelopersWebhookForm = ({
     handleSave,
     updateOperation,
     removeOperation,
-    deleteWebhook,
+    handleDelete,
     isCreationMode,
+    roles,
     error,
   } = useWebhookForm({ webhookId, mode });
 
   const getTitle = () => {
     if (isCreationMode) {
-      return 'New Webhook';
+      return t`New Webhook`;
     }
 
     const targetUrl = formConfig.watch('targetUrl');
@@ -95,40 +67,43 @@ export const SettingsDevelopersWebhookForm = ({
     }
   };
 
-  if ((loading && !isCreationMode) || isDefined(error)) {
-    return <SettingsSkeletonLoader />;
+  if (loading || isDefined(error)) {
+    return (
+      <>
+        <ToastOnQueryErrorEffect
+          error={error}
+          message={t`Failed to load webhook`}
+        />
+        <SettingsSkeletonLoader />
+      </>
+    );
   }
 
-  const objectOptions: SelectOption<string>[] = [
-    { label: 'All Objects', value: '*', Icon: IconNorthStar },
-    ...objectMetadataItems.map((item) => ({
-      label: item.labelPlural,
-      value: item.nameSingular,
-      Icon: getIcon(item.icon),
-    })),
-  ];
-
-  const actionOptions: SelectOption<string>[] = [
-    { label: 'All', value: '*', Icon: IconNorthStar },
-    { label: 'Created', value: 'created', Icon: IconPlus },
-    { label: 'Updated', value: 'updated', Icon: IconBox },
-    { label: 'Deleted', value: 'deleted', Icon: IconTrash },
-  ];
+  const descriptionTextAreaId = `${webhookId}-description`;
+  const targetUrlTextInputId = `${webhookId}-target-url`;
+  const secretTextInputId = `${webhookId}-secret`;
 
   return (
-    // eslint-disable-next-line react/jsx-props-no-spreading
+    // oxlint-disable-next-line react/jsx-props-no-spreading
     <FormProvider {...formConfig}>
-      <SubMenuTopBarContainer
+      <SettingsDevelopersWebhookDefaultRoleEffect
+        defaultRoleId={roles[0]?.id}
+      />
+      <SettingsPageLayout
         title={getTitle()}
-        reserveTitleSpace
         links={[
           {
             children: t`Workspace`,
-            href: getSettingsPath(SettingsPath.Workspace),
+            href: getSettingsPath(SettingsPath.General),
           },
           {
-            children: t`Webhooks`,
-            href: getSettingsPath(SettingsPath.Webhooks),
+            children: t(SETTINGS_DEVELOPERS_PAGE.label),
+            href: getSettingsPath(
+              SettingsPath.Developers,
+              undefined,
+              undefined,
+              SETTINGS_DEVELOPERS_TABS.TABS_IDS.WEBHOOKS,
+            ),
           },
           { children: isCreationMode ? t`New` : getTitle() },
         ]}
@@ -136,16 +111,24 @@ export const SettingsDevelopersWebhookForm = ({
           <SaveAndCancelButtons
             isSaveDisabled={!canSave}
             isCancelDisabled={formConfig.formState.isSubmitting}
-            onCancel={() => navigate(SettingsPath.Webhooks)}
+            onCancel={() =>
+              navigate(
+                SettingsPath.Developers,
+                undefined,
+                undefined,
+                undefined,
+                SETTINGS_DEVELOPERS_TABS.TABS_IDS.WEBHOOKS,
+              )
+            }
             onSave={formConfig.handleSubmit(handleSave)}
           />
         }
       >
         <SettingsPageContainer>
-          <Section>
-            <H2Title
+          <Section.Root>
+            <Section.Header
               title={t`Endpoint URL`}
-              description={t`We will send POST requests to this endpoint for every new event`}
+              description={t`We will send a POST request to this endpoint for each new event in application/json format`}
             />
             <Controller
               name="targetUrl"
@@ -155,7 +138,8 @@ export const SettingsDevelopersWebhookForm = ({
                 fieldState: { error },
               }) => {
                 return (
-                  <TextInput
+                  <SettingsTextInput
+                    instanceId={targetUrlTextInputId}
                     placeholder={t`https://example.com/webhook`}
                     value={value}
                     onChange={onChange}
@@ -166,27 +150,29 @@ export const SettingsDevelopersWebhookForm = ({
                 );
               }}
             />
-          </Section>
-          <Section>
-            <H2Title
+          </Section.Root>
+          <Section.Root>
+            <Section.Header
               title={t`Description`}
-              description={t`An optional description`}
+              description={t`We will send a POST request to this endpoint for each new event in application/json format.`}
             />
             <Controller
               name="description"
               control={formConfig.control}
               render={({ field: { onChange, value } }) => (
                 <TextArea
+                  textAreaId={descriptionTextAreaId}
                   placeholder={t`Write a description`}
                   minRows={4}
+                  maxRows={5}
                   value={value || ''}
                   onChange={onChange}
                 />
               )}
             />
-          </Section>
-          <Section>
-            <H2Title
+          </Section.Root>
+          <Section.Root>
+            <Section.Header
               title={t`Filters`}
               description={t`Select the events you wish to send to this endpoint`}
             />
@@ -194,46 +180,33 @@ export const SettingsDevelopersWebhookForm = ({
               name="operations"
               control={formConfig.control}
               render={({ field: { value } }) => (
-                <>
-                  {value.map((operation, index) => (
-                    <StyledFilterRow key={index} isMobile={isMobile}>
-                      <Select
-                        dropdownId={`object-webhook-type-select-${index}`}
-                        value={operation.object}
-                        options={objectOptions}
-                        onChange={(newValue) =>
-                          updateOperation(index, 'object', newValue)
-                        }
-                        fullWidth
-                        emptyOption={{ label: 'Object', value: null }}
-                      />
-                      <Select
-                        dropdownId={`operation-webhook-type-select-${index}`}
-                        value={operation.action}
-                        options={actionOptions}
-                        onChange={(newValue) =>
-                          updateOperation(index, 'action', newValue)
-                        }
-                        fullWidth
-                      />
-                      {isDefined(operation.object) ? (
-                        <IconButton
-                          Icon={IconTrash}
-                          variant="tertiary"
-                          size="medium"
-                          onClick={() => removeOperation(index)}
-                        />
-                      ) : (
-                        <StyledPlaceholder />
-                      )}
-                    </StyledFilterRow>
-                  ))}
-                </>
+                <SettingsDatabaseEventsForm
+                  events={value}
+                  updateOperation={updateOperation}
+                  removeOperation={removeOperation}
+                />
               )}
             />
-          </Section>
-          <Section>
-            <H2Title
+          </Section.Root>
+          <Section.Root>
+            <Section.Header
+              title={t`Role`}
+              description={t`The role attached to this webhook.`}
+            />
+            <Controller
+              name="roleId"
+              control={formConfig.control}
+              render={({ field: { onChange, value } }) => (
+                <SettingsDevelopersRoleSelector
+                  value={value}
+                  onChange={onChange}
+                  roles={roles}
+                />
+              )}
+            />
+          </Section.Root>
+          <Section.Root>
+            <Section.Header
               title={t`Secret`}
               description={t`Optional secret used to compute the HMAC signature for webhook payloads`}
             />
@@ -241,7 +214,8 @@ export const SettingsDevelopersWebhookForm = ({
               name="secret"
               control={formConfig.control}
               render={({ field: { onChange, value } }) => (
-                <TextInput
+                <SettingsTextInput
+                  instanceId={secretTextInputId}
                   placeholder={t`Secret (optional)`}
                   value={value || ''}
                   onChange={onChange}
@@ -249,36 +223,35 @@ export const SettingsDevelopersWebhookForm = ({
                 />
               )}
             />
-          </Section>
+          </Section.Root>
           {!isCreationMode && (
-            <Section>
-              <H2Title
+            <Section.Root>
+              <Section.Header
                 title={t`Danger zone`}
                 description={t`Delete this webhook`}
               />
               <Button
-                accent="danger"
-                variant="secondary"
-                title={t`Delete`}
-                Icon={IconTrash}
-                onClick={() => openModal(DELETE_WEBHOOK_MODAL_ID)}
-              />
-            </Section>
+                startIcon={<IconTrash />}
+                onClick={() => openDialog(DELETE_WEBHOOK_MODAL_ID)}
+                variant="outline"
+                color="danger"
+              >{t`Delete`}</Button>
+            </Section.Root>
           )}
         </SettingsPageContainer>
-      </SubMenuTopBarContainer>
+      </SettingsPageLayout>
       {!isCreationMode && (
-        <ConfirmationModal
+        <ConfirmationDialog
           confirmationPlaceholder={t`yes`}
           confirmationValue={t`yes`}
-          modalId={DELETE_WEBHOOK_MODAL_ID}
+          dialogId={DELETE_WEBHOOK_MODAL_ID}
           title={t`Delete webhook`}
           subtitle={
             <Trans>
               Please type "yes" to confirm you want to delete this webhook.
             </Trans>
           }
-          onConfirmClick={deleteWebhook}
+          onConfirmClick={handleDelete}
           confirmButtonText={t`Delete`}
         />
       )}

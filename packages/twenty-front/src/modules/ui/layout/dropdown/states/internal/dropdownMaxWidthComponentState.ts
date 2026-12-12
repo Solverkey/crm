@@ -1,7 +1,7 @@
-import { DropdownComponentInstanceContext } from '@/ui/layout/dropdown/contexts/DropdownComponeInstanceContext';
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { DropdownComponentInstanceContext } from '@/ui/layout/dropdown/contexts/DropdownComponentInstanceContext';
+import { createAtomComponentState } from '@/ui/utilities/state/jotai/utils/createAtomComponentState';
 
-export const dropdownMaxWidthComponentState = createComponentStateV2<
+export const dropdownMaxWidthComponentState = createAtomComponentState<
   number | undefined
 >({
   key: 'dropdownMaxWidthComponentState',

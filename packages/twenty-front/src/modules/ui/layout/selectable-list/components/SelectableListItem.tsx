@@ -1,12 +1,15 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { SelectableListItemHotkeyEffect } from '@/ui/layout/selectable-list/components/SelectableListItemHotkeyEffect';
-import { isSelectedItemIdComponentFamilySelector } from '@/ui/layout/selectable-list/states/selectors/isSelectedItemIdComponentFamilySelector';
-import { useRecoilComponentFamilyValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentFamilyValueV2';
-import styled from '@emotion/styled';
+import { isSelectedItemIdComponentFamilyState } from '@/ui/layout/selectable-list/states/isSelectedItemIdComponentFamilyState';
+import { useAtomComponentFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateValue';
+import { styled } from '@linaria/react';
 import { isDefined } from 'twenty-shared/utils';
 
-const StyledContainer = styled.div`
+const StyledListItemContainer = styled.div`
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   width: 100%;
 `;
@@ -14,27 +17,32 @@ const StyledContainer = styled.div`
 export type SelectableListItemProps = {
   itemId: string;
   children: ReactNode;
-  className?: string;
   onEnter?: () => void;
+  className?: string;
 };
 
 export const SelectableListItem = ({
   itemId,
   children,
-  className,
   onEnter,
+  className,
 }: SelectableListItemProps) => {
-  const isSelectedItemId = useRecoilComponentFamilyValueV2(
-    isSelectedItemIdComponentFamilySelector,
+  const isSelectedItemId = useAtomComponentFamilyStateValue(
+    isSelectedItemIdComponentFamilyState,
     itemId,
   );
 
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const listItemRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isSelectedItemId) {
-      scrollRef.current?.scrollIntoView({ block: 'nearest' });
+    if (!isSelectedItemId || !listItemRef.current) {
+      return;
     }
+
+    listItemRef.current.scrollIntoView?.({
+      behavior: 'auto',
+      block: 'nearest',
+    });
   }, [isSelectedItemId]);
 
   return (
@@ -42,9 +50,9 @@ export const SelectableListItem = ({
       {isSelectedItemId && isDefined(onEnter) && (
         <SelectableListItemHotkeyEffect itemId={itemId} onEnter={onEnter} />
       )}
-      <StyledContainer className={className} ref={scrollRef}>
+      <StyledListItemContainer ref={listItemRef} className={className}>
         {children}
-      </StyledContainer>
+      </StyledListItemContainer>
     </>
   );
 };

@@ -1,25 +1,24 @@
 import { AdvancedFilterLogicalOperatorDropdown } from '@/object-record/advanced-filter/components/AdvancedFilterLogicalOperatorDropdown';
-import { AdvancedFilterContext } from '@/object-record/advanced-filter/states/context/AdvancedFilterContext';
-import { RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
+import { type RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
 
-import styled from '@emotion/styled';
-import { useContext } from 'react';
+import { styled } from '@linaria/react';
 import { capitalize } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { useLingui } from '@lingui/react/macro';
 
-const StyledText = styled.div<{ noPadding?: boolean }>`
-  height: ${({ theme }) => theme.spacing(8)};
-  display: flex;
+const StyledText = styled.div`
   align-items: center;
+  display: flex;
+  height: ${themeCssVariables.spacing[8]};
 
-  padding-left: ${({ theme, noPadding }) =>
-    noPadding ? 0 : theme.spacing(2.25)};
+  padding-left: 9px;
 `;
 
 const StyledContainer = styled.div`
   align-items: start;
+  color: ${themeCssVariables.font.color.tertiary};
   display: flex;
-  min-width: ${({ theme }) => theme.spacing(20)};
-  color: ${({ theme }) => theme.font.color.tertiary};
+  min-width: ${themeCssVariables.spacing[20]};
 `;
 
 type AdvancedFilterLogicalOperatorCellProps = {
@@ -31,18 +30,17 @@ export const AdvancedFilterLogicalOperatorCell = ({
   index,
   recordFilterGroup,
 }: AdvancedFilterLogicalOperatorCellProps) => {
-  const { isColumn } = useContext(AdvancedFilterContext);
-
+  const { t } = useLingui();
   return (
     <StyledContainer>
       {index === 0 ? (
-        <StyledText noPadding={isColumn}>Where</StyledText>
+        <StyledText>{t`Where`}</StyledText>
       ) : index === 1 ? (
         <AdvancedFilterLogicalOperatorDropdown
           recordFilterGroup={recordFilterGroup}
         />
       ) : (
-        <StyledText noPadding={isColumn}>
+        <StyledText>
           {capitalize(recordFilterGroup.logicalOperator.toLowerCase())}
         </StyledText>
       )}

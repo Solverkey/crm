@@ -1,37 +1,24 @@
-import { recordIndexAllRecordIdsComponentSelector } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
-import { RecordTableBodyDroppablePlaceholder } from '@/object-record/record-table/record-table-body/components/RecordTableBodyDroppablePlaceholder';
-import { RecordTableBodyFetchMoreLoader } from '@/object-record/record-table/record-table-body/components/RecordTableBodyFetchMoreLoader';
-import { RecordTableAggregateFooter } from '@/object-record/record-table/record-table-footer/components/RecordTableAggregateFooter';
-import { RecordTableRow } from '@/object-record/record-table/record-table-row/components/RecordTableRow';
-import { isRecordTableInitialLoadingComponentState } from '@/object-record/record-table/states/isRecordTableInitialLoadingComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { styled } from '@linaria/react';
 
-export const RecordTableNoRecordGroupRows = () => {
-  const allRecordIds = useRecoilComponentValueV2(
-    recordIndexAllRecordIdsComponentSelector,
-  );
+import { RecordTableNoRecordGroupAddNewDropZone } from '@/object-record/record-table/components/RecordTableNoRecordGroupAddNewDropZone';
+import { RecordTableRowSlot } from '@/object-record/record-table/virtualization/components/RecordTableRowSlot';
+import { RecordTableVirtualizedBodyPlaceholder } from '@/object-record/record-table/virtualization/components/RecordTableVirtualizedBodyPlaceholder';
+import { RecordTableVirtualizedDebugHelper } from '@/object-record/record-table/virtualization/components/RecordTableVirtualizedDebugHelper';
+import { ROW_SLOTS } from '@/object-record/record-table/virtualization/constants/RowSlots';
 
-  const isRecordTableInitialLoading = useRecoilComponentValueV2(
-    isRecordTableInitialLoadingComponentState,
-  );
+const StyledNoRecordGroupContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+`;
 
-  return (
-    <>
-      {allRecordIds.map((recordId, rowIndex) => {
-        return (
-          <RecordTableRow
-            key={recordId}
-            recordId={recordId}
-            rowIndexForFocus={rowIndex}
-            rowIndexForDrag={rowIndex}
-          />
-        );
-      })}
-      <RecordTableBodyFetchMoreLoader />
-      <RecordTableBodyDroppablePlaceholder />
-      {!isRecordTableInitialLoading && allRecordIds.length > 0 && (
-        <RecordTableAggregateFooter />
-      )}
-    </>
-  );
-};
+export const RecordTableNoRecordGroupRows = () => (
+  <StyledNoRecordGroupContainer>
+    <RecordTableVirtualizedBodyPlaceholder />
+    {ROW_SLOTS.map((rowSlot) => (
+      <RecordTableRowSlot key={rowSlot} rowSlot={rowSlot} />
+    ))}
+    <RecordTableNoRecordGroupAddNewDropZone />
+    <RecordTableVirtualizedDebugHelper />
+  </StyledNoRecordGroupContainer>
+);

@@ -1,14 +1,20 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { FieldActorValue } from '@/object-record/record-field/types/FieldMetadata';
-import { assertUnreachable } from '@/workflow/utils/assertUnreachable';
+import { EMPTY_ADDRESS } from '@/object-record/constants/EmptyAddress';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type FieldActorValue } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { assertUnreachable } from 'twenty-shared/utils';
 import { FieldMetadataType, RelationType } from '~/generated-metadata/graphql';
 
 export type GenerateEmptyFieldValueArgs = {
-  fieldMetadataItem: Pick<FieldMetadataItem, 'type' | 'relation'>;
+  fieldMetadataItem: Pick<
+    FieldMetadataItem,
+    'type' | 'settings' | 'defaultValue'
+  >;
+  shouldComputeFunctionDefaultValue?: boolean;
 };
 // TODO strictly type each fieldValue following their FieldMetadataType
 export const generateEmptyFieldValue = ({
   fieldMetadataItem,
+  shouldComputeFunctionDefaultValue = false,
 }: GenerateEmptyFieldValueArgs) => {
   switch (fieldMetadataItem.type) {
     case FieldMetadataType.TEXT: {
@@ -27,21 +33,18 @@ export const generateEmptyFieldValue = ({
       };
     }
     case FieldMetadataType.ADDRESS: {
-      return {
-        addressStreet1: '',
-        addressStreet2: '',
-        addressCity: '',
-        addressState: '',
-        addressCountry: '',
-        addressPostcode: '',
-        addressLat: null,
-        addressLng: null,
-      };
+      return { ...EMPTY_ADDRESS };
     }
     case FieldMetadataType.DATE_TIME: {
+      if (shouldComputeFunctionDefaultValue) {
+        return new Date().toISOString();
+      }
       return null;
     }
     case FieldMetadataType.DATE: {
+      if (shouldComputeFunctionDefaultValue) {
+        return new Date().toISOString();
+      }
       return null;
     }
     case FieldMetadataType.NUMBER:
@@ -54,10 +57,13 @@ export const generateEmptyFieldValue = ({
       return null;
     }
     case FieldMetadataType.BOOLEAN: {
-      return true;
+      return fieldMetadataItem?.defaultValue ?? true;
     }
-    case FieldMetadataType.RELATION: {
-      if (fieldMetadataItem.relation?.type === RelationType.MANY_TO_ONE) {
+    case FieldMetadataType.RELATION:
+    case FieldMetadataType.MORPH_RELATION: {
+      if (
+        fieldMetadataItem.settings?.relationType === RelationType.MANY_TO_ONE
+      ) {
         return null;
       }
 
@@ -82,12 +88,10 @@ export const generateEmptyFieldValue = ({
       return null;
     }
     case FieldMetadataType.RICH_TEXT: {
-      return null;
-    }
-    case FieldMetadataType.RICH_TEXT_V2: {
       return {
         blocknote: null,
         markdown: null,
+        tiptap: null,
       };
     }
     case FieldMetadataType.ACTOR: {
@@ -107,6 +111,9 @@ export const generateEmptyFieldValue = ({
       };
     }
     case FieldMetadataType.TS_VECTOR: {
+      return null;
+    }
+    case FieldMetadataType.FILES: {
       return null;
     }
     default: {

@@ -1,14 +1,14 @@
 import { renderHook } from '@testing-library/react';
-import { act } from 'react-dom/test-utils';
-import { RecoilRoot } from 'recoil';
+import { act } from 'react';
+import { Provider } from 'jotai';
 
 import { useSelectableList } from '@/ui/layout/selectable-list/hooks/useSelectableList';
 import { selectableItemIdsComponentState } from '@/ui/layout/selectable-list/states/selectableItemIdsComponentState';
 import { selectedItemIdComponentState } from '@/ui/layout/selectable-list/states/selectedItemIdComponentState';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useSetRecoilComponentStateV2 } from '@/ui/utilities/state/component-state/hooks/useSetRecoilComponentStateV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 
-const selectableListScopeId = 'testId';
+const selectableListComponentInstanceId = 'testId';
 const testArr = [['1'], ['2'], ['3']];
 const emptyArr = [[]];
 
@@ -16,14 +16,14 @@ describe('useSelectableList', () => {
   it('Should setSelectableItemIds', async () => {
     const { result } = renderHook(
       () => {
-        const setSelectableItemIds = useSetRecoilComponentStateV2(
+        const setSelectableItemIds = useSetAtomComponentState(
           selectableItemIdsComponentState,
-          selectableListScopeId,
+          selectableListComponentInstanceId,
         );
 
-        const selectableItemIds = useRecoilComponentValueV2(
+        const selectableItemIds = useAtomComponentStateValue(
           selectableItemIdsComponentState,
-          selectableListScopeId,
+          selectableListComponentInstanceId,
         );
 
         return {
@@ -32,7 +32,7 @@ describe('useSelectableList', () => {
         };
       },
       {
-        wrapper: RecoilRoot,
+        wrapper: Provider,
       },
     );
 
@@ -45,18 +45,20 @@ describe('useSelectableList', () => {
     expect(result.current.selectableItemIds).toEqual(testArr);
   });
 
-  it('Should resetSelectItem', async () => {
+  it('Should resetSelectedItem', async () => {
     const { result } = renderHook(
       () => {
-        const { resetSelectedItem } = useSelectableList(selectableListScopeId);
-
-        const selectedItemId = useRecoilComponentValueV2(
-          selectedItemIdComponentState,
-          selectableListScopeId,
+        const { resetSelectedItem } = useSelectableList(
+          selectableListComponentInstanceId,
         );
-        const setSelectedItemId = useSetRecoilComponentStateV2(
+
+        const selectedItemId = useAtomComponentStateValue(
           selectedItemIdComponentState,
-          selectableListScopeId,
+          selectableListComponentInstanceId,
+        );
+        const setSelectedItemId = useSetAtomComponentState(
+          selectedItemIdComponentState,
+          selectableListComponentInstanceId,
         );
         return {
           resetSelectedItem,
@@ -65,7 +67,7 @@ describe('useSelectableList', () => {
         };
       },
       {
-        wrapper: RecoilRoot,
+        wrapper: Provider,
       },
     );
 

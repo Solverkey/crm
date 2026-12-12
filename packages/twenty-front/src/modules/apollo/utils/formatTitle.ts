@@ -1,15 +1,16 @@
-import { OperationType } from '../types/operation-type';
+import { OperationType } from '@/apollo/types/OperationType';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 const operationTypeColors = {
-  // eslint-disable-next-line @nx/workspace-no-hardcoded-colors
+  // oxlint-disable-next-line twenty/no-hardcoded-colors
   query: '#03A9F4',
-  // eslint-disable-next-line @nx/workspace-no-hardcoded-colors
+  // oxlint-disable-next-line twenty/no-hardcoded-colors
   mutation: '#61A600',
-  // eslint-disable-next-line @nx/workspace-no-hardcoded-colors
+  // oxlint-disable-next-line twenty/no-hardcoded-colors
   subscription: '#61A600',
-  // eslint-disable-next-line @nx/workspace-no-hardcoded-colors
+  // oxlint-disable-next-line twenty/no-hardcoded-colors
   error: '#F51818',
-  // eslint-disable-next-line @nx/workspace-no-hardcoded-colors
+  // oxlint-disable-next-line twenty/no-hardcoded-colors
   default: '#61A600',
 };
 
@@ -31,16 +32,16 @@ const formatTitle = (
   ];
 
   const parts = [
-    '%c apollo',
+    doNotTranslate('%c apollo'),
     `%c${operationType}`,
     `%c${schemaName}::%c${queryName}`,
   ];
 
   if (operationType !== OperationType.Subscription) {
-    parts.push(`%c(in ${time} ms)`);
+    parts.push(doNotTranslate(`%c(in ${time} ms)`));
     headerCss.push('color: gray; font-weight: lighter;'); // time
   } else {
-    parts.push(`%c(@ ${time})`);
+    parts.push(doNotTranslate(`%c(@ ${time})`));
     headerCss.push('color: gray; font-weight: lighter;'); // time
   }
 

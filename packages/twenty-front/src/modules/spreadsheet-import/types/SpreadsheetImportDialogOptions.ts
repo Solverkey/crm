@@ -1,18 +1,16 @@
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-import { SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
-import { SpreadsheetImportFields } from '@/spreadsheet-import/types/SpreadsheetImportFields';
-import { SpreadsheetImportImportValidationResult } from '@/spreadsheet-import/types/SpreadsheetImportImportValidationResult';
-import { ImportedRow } from '@/spreadsheet-import/types/SpreadsheetImportImportedRow';
-import { ImportedStructuredRow } from '@/spreadsheet-import/types/SpreadsheetImportImportedStructuredRow';
-import { SpreadsheetImportRowHook } from '@/spreadsheet-import/types/SpreadsheetImportRowHook';
-import { SpreadsheetImportTableHook } from '@/spreadsheet-import/types/SpreadsheetImportTableHook';
-import { SpreadsheetImportStep } from '../steps/types/SpreadsheetImportStep';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type SpreadsheetColumns } from '@/spreadsheet-import/types/SpreadsheetColumns';
+import { type SpreadsheetImportFields } from '@/spreadsheet-import/types/SpreadsheetImportFields';
+import { type SpreadsheetImportImportValidationResult } from '@/spreadsheet-import/types/SpreadsheetImportImportValidationResult';
+import { type ImportedRow } from '@/spreadsheet-import/types/SpreadsheetImportImportedRow';
+import { type ImportedStructuredRow } from '@/spreadsheet-import/types/SpreadsheetImportImportedStructuredRow';
+import { type SpreadsheetImportRowHook } from '@/spreadsheet-import/types/SpreadsheetImportRowHook';
+import { type SpreadsheetImportTableHook } from '@/spreadsheet-import/types/SpreadsheetImportTableHook';
+import { type SpreadsheetImportStep } from '@/spreadsheet-import/steps/types/SpreadsheetImportStep';
 
-export type SpreadsheetImportDialogOptions<FieldNames extends string> = {
-  // callback when RSI is closed before final submit
+export type SpreadsheetImportDialogOptions = {
   onClose: () => void;
-  // Field description for requested data
-  fields: SpreadsheetImportFields<FieldNames>;
+  spreadsheetImportFields: SpreadsheetImportFields;
   // Runs after file upload step, receives and returns raw sheet data
   uploadStepHook?: (importedRows: ImportedRow[]) => Promise<ImportedRow[]>;
   // Runs after header selection step, receives and returns raw sheet data
@@ -22,40 +20,34 @@ export type SpreadsheetImportDialogOptions<FieldNames extends string> = {
   ) => Promise<{ headerRow: ImportedRow; importedRows: ImportedRow[] }>;
   // Runs once before validation step, used for data mutations and if you want to change how columns were matched
   matchColumnsStepHook?: (
-    importedStructuredRows: ImportedStructuredRow<FieldNames>[],
+    importedStructuredRows: ImportedStructuredRow[],
     importedRows: ImportedRow[],
-    columns: SpreadsheetColumns<FieldNames>,
-  ) => Promise<ImportedStructuredRow<FieldNames>[]>;
+    columns: SpreadsheetColumns,
+  ) => Promise<ImportedStructuredRow[]>;
   // Runs after column matching and on entry change
-  rowHook?: SpreadsheetImportRowHook<FieldNames>;
+  rowHook?: SpreadsheetImportRowHook;
   // Runs after column matching and on entry change
-  tableHook?: SpreadsheetImportTableHook<FieldNames>;
-  // Function called after user finishes the flow
+  tableHook?: SpreadsheetImportTableHook;
   onSubmit: (
-    validationResult: SpreadsheetImportImportValidationResult<FieldNames>,
+    validationResult: SpreadsheetImportImportValidationResult,
     file: File,
   ) => Promise<void>;
+  onAbortSubmit?: () => void;
   // Allows submitting with errors. Default: true
   allowInvalidSubmit?: boolean;
-  // Theme configuration passed to underlying Chakra-UI
   customTheme?: object;
-  // Specifies maximum number of rows for a single import
   maxRecords?: number;
-  // Maximum upload filesize (in bytes)
   maxFileSize?: number;
   // Automatically map imported headers to specified fields if possible. Default: true
   autoMapHeaders?: boolean;
   // Headers matching accuracy: 1 for strict and up for more flexible matching
   autoMapDistance?: number;
-  // Initial Step state to be rendered on load
   initialStepState?: SpreadsheetImportStep;
   // Sets SheetJS dateNF option. If date parsing is applied, date will be formatted e.g. "yyyy-mm-dd hh:mm:ss", "m/d/yy h:mm", 'mmm-yy', etc.
   dateFormat?: string;
   // Sets SheetJS "raw" option. If true, parsing will only be applied to xlsx date fields.
   parseRaw?: boolean;
-  // Use for right-to-left (RTL) support
   rtl?: boolean;
-  // Allow header selection
   selectHeader?: boolean;
   availableFieldMetadataItems: FieldMetadataItem[];
 };

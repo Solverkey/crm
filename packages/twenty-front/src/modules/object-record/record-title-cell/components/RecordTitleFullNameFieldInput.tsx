@@ -1,35 +1,26 @@
-import { useFullNameField } from '@/object-record/record-field/meta-types/hooks/useFullNameField';
-import { FIRST_NAME_PLACEHOLDER_WITH_SPECIAL_CHARACTER_TO_AVOID_PASSWORD_MANAGERS } from '@/object-record/record-field/meta-types/input/constants/FirstNamePlaceholder';
-import { LAST_NAME_PLACEHOLDER_WITH_SPECIAL_CHARACTER_TO_AVOID_PASSWORD_MANAGERS } from '@/object-record/record-field/meta-types/input/constants/LastNamePlaceholder';
-import { isDoubleTextFieldEmpty } from '@/object-record/record-field/meta-types/input/utils/isDoubleTextFieldEmpty';
-import { FieldDoubleText } from '@/object-record/record-field/types/FieldDoubleText';
-import {
-  FieldInputClickOutsideEvent,
-  FieldInputEvent,
-} from '@/object-record/record-field/types/FieldInputEvent';
+import { FieldInputEventContext } from '@/object-record/record-field/ui/contexts/FieldInputEventContext';
+import { useFullNameField } from '@/object-record/record-field/ui/meta-types/hooks/useFullNameField';
+import { addCharactersToAvoidPasswordManagers } from '@/object-record/record-field/ui/meta-types/input/utils/addCharactersToAvoidPasswordManagers';
+import { isDoubleTextFieldEmpty } from '@/object-record/record-field/ui/meta-types/input/utils/isDoubleTextFieldEmpty';
+import { type FieldDoubleText } from '@/object-record/record-field/ui/types/FieldDoubleText';
+
+import { useLingui } from '@lingui/react/macro';
+import { useContext } from 'react';
 import { RecordTitleDoubleTextInput } from './RecordTitleDoubleTextInput';
 
 type RecordTitleFullNameFieldInputProps = {
-  onClickOutside?: FieldInputClickOutsideEvent;
-  onEnter?: FieldInputEvent;
-  onEscape?: FieldInputEvent;
-  onTab?: FieldInputEvent;
-  onShiftTab?: FieldInputEvent;
-  sizeVariant?: 'xs' | 'md';
-  hotkeyScope: string;
+  sizeVariant?: 'xs' | 'sm' | 'md';
 };
 
 export const RecordTitleFullNameFieldInput = ({
-  onEnter,
-  onEscape,
-  onClickOutside,
-  onTab,
-  onShiftTab,
   sizeVariant,
-  hotkeyScope,
 }: RecordTitleFullNameFieldInputProps) => {
-  const { draftValue, setDraftValue, persistFullNameField } =
-    useFullNameField();
+  const { t } = useLingui();
+  const { draftValue, setDraftValue } = useFullNameField();
+
+  const { onEnter, onEscape, onClickOutside, onTab, onShiftTab } = useContext(
+    FieldInputEventContext,
+  );
 
   const convertToFullName = (newDoubleText: FieldDoubleText) => {
     return {
@@ -47,29 +38,26 @@ export const RecordTitleFullNameFieldInput = ({
   };
 
   const handleEnter = (newDoubleText: FieldDoubleText) => {
-    onEnter?.(() => persistFullNameField(convertToFullName(newDoubleText)));
+    onEnter?.({ newValue: convertToFullName(newDoubleText) });
   };
 
   const handleEscape = (newDoubleText: FieldDoubleText) => {
-    onEscape?.(() => persistFullNameField(convertToFullName(newDoubleText)));
+    onEscape?.({ newValue: convertToFullName(newDoubleText) });
   };
 
   const handleClickOutside = (
     event: MouseEvent | TouchEvent,
     newDoubleText: FieldDoubleText,
   ) => {
-    onClickOutside?.(
-      () => persistFullNameField(convertToFullName(newDoubleText)),
-      event,
-    );
+    onClickOutside?.({ newValue: convertToFullName(newDoubleText), event });
   };
 
   const handleTab = (newDoubleText: FieldDoubleText) => {
-    onTab?.(() => persistFullNameField(convertToFullName(newDoubleText)));
+    onTab?.({ newValue: convertToFullName(newDoubleText) });
   };
 
   const handleShiftTab = (newDoubleText: FieldDoubleText) => {
-    onShiftTab?.(() => persistFullNameField(convertToFullName(newDoubleText)));
+    onShiftTab?.({ newValue: convertToFullName(newDoubleText) });
   };
 
   const handleChange = (newDoubleText: FieldDoubleText) => {
@@ -84,19 +72,18 @@ export const RecordTitleFullNameFieldInput = ({
     <RecordTitleDoubleTextInput
       firstValue={draftValue?.firstName ?? ''}
       secondValue={draftValue?.lastName ?? ''}
-      firstValuePlaceholder={
-        FIRST_NAME_PLACEHOLDER_WITH_SPECIAL_CHARACTER_TO_AVOID_PASSWORD_MANAGERS
-      }
-      secondValuePlaceholder={
-        LAST_NAME_PLACEHOLDER_WITH_SPECIAL_CHARACTER_TO_AVOID_PASSWORD_MANAGERS
-      }
+      firstValuePlaceholder={addCharactersToAvoidPasswordManagers(
+        t`First name`,
+      )}
+      secondValuePlaceholder={addCharactersToAvoidPasswordManagers(
+        t`Last name`,
+      )}
       onClickOutside={handleClickOutside}
       onEnter={handleEnter}
       onEscape={handleEscape}
       onShiftTab={handleShiftTab}
       onTab={handleTab}
       onPaste={handlePaste}
-      hotkeyScope={hotkeyScope}
       onChange={handleChange}
       sizeVariant={sizeVariant}
     />

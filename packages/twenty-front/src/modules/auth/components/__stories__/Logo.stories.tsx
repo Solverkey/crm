@@ -1,18 +1,15 @@
-import { Meta, StoryObj } from '@storybook/react';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 
-import {
-  ComponentDecorator,
-  RecoilRootDecorator,
-  RouterDecorator,
-} from 'twenty-ui/testing';
-import { Logo } from '../Logo';
+import { Logo } from '@/auth/components/Logo';
+import { AVATAR_URL_MOCK, ComponentDecorator } from 'twenty-ui/testing';
+import { MemoryRouterDecorator } from '~/testing/decorators/MemoryRouterDecorator';
 
-const logoUrl = 'https://picsum.photos/192/192';
+const logoUrl = AVATAR_URL_MOCK;
 
 const meta: Meta<typeof Logo> = {
   title: 'Modules/Auth/Logo',
   component: Logo,
-  decorators: [ComponentDecorator, RecoilRootDecorator, RouterDecorator],
+  decorators: [ComponentDecorator, MemoryRouterDecorator],
 };
 
 export default meta;

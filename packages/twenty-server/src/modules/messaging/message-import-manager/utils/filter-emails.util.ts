@@ -1,82 +1,47 @@
-import { isEmailBlocklisted } from 'src/modules/blocklist/utils/is-email-blocklisted.util';
-import { MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message';
-import { getDomainNameByEmail } from 'src/utils/get-domain-name-by-email';
-import { isWorkEmail } from 'src/utils/is-work-email';
+import { isWorkEmail } from 'twenty-shared/utils';
 
-// Todo: refactor this into several utils
+import { type MessageWithParticipants } from 'src/modules/messaging/message-import-manager/types/message.type';
+import { filterOutBlocklistedMessages } from 'src/modules/messaging/message-import-manager/utils/filter-out-blocklisted-messages.util';
+import { filterOutIcsAttachments } from 'src/modules/messaging/message-import-manager/utils/filter-out-ics-attachments.util';
+import { filterOutInternals } from 'src/modules/messaging/message-import-manager/utils/filter-out-internals.util';
+import { filterOutUnsubscribeRequests } from 'src/modules/messaging/message-import-manager/utils/filter-out-unsubscribe-requests.util';
+import { isExcludedGroupEmailMessage } from 'src/modules/messaging/message-import-manager/utils/is-excluded-group-email-message.util';
+
 export const filterEmails = (
   primaryHandle: string,
   handleAliases: string[],
   messages: MessageWithParticipants[],
   blocklist: string[],
+  excludeGroupEmails: boolean = true,
+  isInternalMessagesImportEnabled: boolean = false,
 ) => {
+  const messagesWithoutIcsAttachments = filterOutIcsAttachments(messages);
+
+  const messagesWithoutUnsubscribeRequests = filterOutUnsubscribeRequests(
+    [primaryHandle, ...handleAliases],
+    messagesWithoutIcsAttachments,
+  );
+
   const messagesWithoutBlocklisted = filterOutBlocklistedMessages(
     [primaryHandle, ...handleAliases],
-    filterOutIcsAttachments(messages),
+    messagesWithoutUnsubscribeRequests,
     blocklist,
   );
 
-  if (isWorkEmail(primaryHandle)) {
-    return filterOutInternals(primaryHandle, messagesWithoutBlocklisted);
+  const shouldFilterOutInternals =
+    isWorkEmail(primaryHandle) && !isInternalMessagesImportEnabled;
+
+  const messagesWithoutInternals = shouldFilterOutInternals
+    ? filterOutInternals({ primaryHandle, items: messagesWithoutBlocklisted })
+    : messagesWithoutBlocklisted;
+
+  if (!excludeGroupEmails) {
+    return messagesWithoutInternals;
   }
 
-  return messagesWithoutBlocklisted;
-};
+  const userHandles = [primaryHandle, ...handleAliases];
 
-const filterOutBlocklistedMessages = (
-  messageChannelHandles: string[],
-  messages: MessageWithParticipants[],
-  blocklist: string[],
-) => {
-  return messages.filter((message) => {
-    if (!message.participants) {
-      return true;
-    }
-
-    return message.participants.every(
-      (participant) =>
-        !isEmailBlocklisted(
-          messageChannelHandles,
-          participant.handle,
-          blocklist,
-        ),
-    );
-  });
-};
-
-const filterOutIcsAttachments = (messages: MessageWithParticipants[]) => {
-  return messages.filter((message) => {
-    if (!message.attachments) {
-      return true;
-    }
-
-    return message.attachments.every(
-      (attachment) => !attachment.filename.endsWith('.ics'),
-    );
-  });
-};
-
-const filterOutInternals = (
-  primaryHandle: string,
-  messages: MessageWithParticipants[],
-) => {
-  return messages.filter((message) => {
-    if (!message.participants) {
-      return true;
-    }
-
-    const primaryHandleDomain = getDomainNameByEmail(primaryHandle);
-    const isAllHandlesFromSameDomain = message.participants
-      .filter((participant) => !!participant.handle)
-      .every(
-        (participant) =>
-          getDomainNameByEmail(participant.handle) === primaryHandleDomain,
-      );
-
-    if (isAllHandlesFromSameDomain) {
-      return false;
-    }
-
-    return true;
-  });
+  return messagesWithoutInternals.filter(
+    (message) => !isExcludedGroupEmailMessage(message, userHandles),
+  );
 };

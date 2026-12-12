@@ -1,38 +1,50 @@
-import { UseFilters, UseGuards } from '@nestjs/common';
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { UseFilters, UseGuards, UsePipes } from '@nestjs/common';
+import { Args, Mutation, Query } from '@nestjs/graphql';
 
-import { FileService } from 'src/engine/core-modules/file/services/file.service';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { SendInvitationsOutput } from 'src/engine/core-modules/workspace-invitation/dtos/send-invitations.output';
+import { workspaceAuthContextStorage } from 'src/engine/core-modules/auth/storage/workspace-auth-context.storage';
+import { isDefined } from 'twenty-shared/utils';
+
+import { MetadataResolver } from 'src/engine/api/graphql/graphql-config/decorators/metadata-resolver.decorator';
+import { PreventNestToAutoLogGraphqlErrorsFilter } from 'src/engine/core-modules/graphql/filters/prevent-nest-to-auto-log-graphql-errors.filter';
+import { ResolverValidationPipe } from 'src/engine/core-modules/graphql/pipes/resolver-validation.pipe';
+import { type AuthContextUser } from 'src/engine/core-modules/auth/types/auth-context.type';
+import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { SendInvitationsDTO } from 'src/engine/core-modules/workspace-invitation/dtos/send-invitations.dto';
 import { WorkspaceInvitation } from 'src/engine/core-modules/workspace-invitation/dtos/workspace-invitation.dto';
 import { WorkspaceInvitationService } from 'src/engine/core-modules/workspace-invitation/services/workspace-invitation.service';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { AuthUser } from 'src/engine/decorators/auth/auth-user.decorator';
 import { AuthWorkspace } from 'src/engine/decorators/auth/auth-workspace.decorator';
-import { SettingsPermissionsGuard } from 'src/engine/guards/settings-permissions.guard';
-import { UserAuthGuard } from 'src/engine/guards/user-auth.guard';
-import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
-import { SettingPermissionType } from 'src/engine/metadata-modules/permissions/constants/setting-permission-type.constants';
-import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/metadata-modules/permissions/utils/permissions-graphql-api-exception.filter';
+import { AllowSuspendedWorkspace } from 'src/engine/decorators/auth/allow-suspended-workspace.decorator';
+import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/permissions/utils/permissions-graphql-api-exception.filter';
+import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
+import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 
 import { SendInvitationsInput } from './dtos/send-invitations.input';
+import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
+import { WORKSPACE_INVITATION_DELETE_ACCESS_POLICY } from 'src/engine/core-modules/workspace-invitation/constants/workspace-invitation-delete-access-policy.constant';
+import { WORKSPACE_INVITATION_READ_ACCESS_POLICY } from 'src/engine/core-modules/workspace-invitation/constants/workspace-invitation-read-access-policy.constant';
+import { WORKSPACE_INVITATION_WRITE_ACCESS_POLICY } from 'src/engine/core-modules/workspace-invitation/constants/workspace-invitation-write-access-policy.constant';
 
-@UseGuards(
-  WorkspaceAuthGuard,
-  SettingsPermissionsGuard(SettingPermissionType.WORKSPACE_MEMBERS),
+@UsePipes(ResolverValidationPipe)
+@UseFilters(
+  PermissionsGraphqlApiExceptionFilter,
+  PreventNestToAutoLogGraphqlErrorsFilter,
+  AuthGraphqlApiExceptionFilter,
 )
-@UseFilters(PermissionsGraphqlApiExceptionFilter)
-@Resolver()
+@MetadataResolver()
 export class WorkspaceInvitationResolver {
   constructor(
+    private readonly workspaceOrmManager: WorkspaceOrmManager,
     private readonly workspaceInvitationService: WorkspaceInvitationService,
-    private readonly fileService: FileService,
   ) {}
 
   @Mutation(() => String)
+  @UseGuards(AccessPolicyGuard(WORKSPACE_INVITATION_DELETE_ACCESS_POLICY))
   async deleteWorkspaceInvitation(
     @Args('appTokenId') appTokenId: string,
-    @AuthWorkspace() { id: workspaceId }: Workspace,
+    @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
   ) {
     return this.workspaceInvitationService.deleteWorkspaceInvitation(
       appTokenId,
@@ -40,45 +52,77 @@ export class WorkspaceInvitationResolver {
     );
   }
 
-  @Mutation(() => SendInvitationsOutput)
-  @UseGuards(UserAuthGuard)
+  @Mutation(() => SendInvitationsDTO)
+  @UseGuards(AccessPolicyGuard(WORKSPACE_INVITATION_WRITE_ACCESS_POLICY))
   async resendWorkspaceInvitation(
     @Args('appTokenId') appTokenId: string,
-    @AuthWorkspace() workspace: Workspace,
-    @AuthUser() user: User,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @AuthUser() user: AuthContextUser,
   ) {
+    const authContext = buildSystemAuthContext(workspace.id);
+
+    const workspaceMember =
+      await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+        const workspaceMemberRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+            'workspaceMember',
+          );
+
+        return workspaceMemberRepository.findOneOrFail({
+          where: {
+            userId: user.id,
+          },
+        });
+      }, authContext);
+
     return this.workspaceInvitationService.resendWorkspaceInvitation(
       appTokenId,
       workspace,
-      user,
+      workspaceMember,
     );
   }
 
   @Query(() => [WorkspaceInvitation])
-  async findWorkspaceInvitations(@AuthWorkspace() workspace: Workspace) {
+  @UseGuards(AccessPolicyGuard(WORKSPACE_INVITATION_READ_ACCESS_POLICY))
+  async findWorkspaceInvitations(@AuthWorkspace() workspace: WorkspaceEntity) {
     return this.workspaceInvitationService.loadWorkspaceInvitations(workspace);
   }
 
-  @Mutation(() => SendInvitationsOutput)
-  @UseGuards(UserAuthGuard)
+  @Mutation(() => SendInvitationsDTO)
+  @UseGuards(AccessPolicyGuard(WORKSPACE_INVITATION_WRITE_ACCESS_POLICY))
+  @AllowSuspendedWorkspace()
   async sendInvitations(
     @Args() sendInviteLinkInput: SendInvitationsInput,
-    @AuthUser() user: User,
-    @AuthWorkspace() workspace: Workspace,
-  ): Promise<SendInvitationsOutput> {
-    let workspaceLogoWithToken = '';
-
-    if (workspace.logo) {
-      workspaceLogoWithToken = this.fileService.signFileUrl({
-        url: workspace.logo,
-        workspaceId: workspace.id,
-      });
+    @AuthUser() user: AuthContextUser,
+    @AuthWorkspace() workspace: WorkspaceEntity,
+  ): Promise<SendInvitationsDTO> {
+    if (isDefined(sendInviteLinkInput.roleId)) {
+      await this.workspaceInvitationService.assertCanChooseInvitationRoleOrThrow(
+        workspaceAuthContextStorage.getStore(),
+      );
     }
 
-    return await this.workspaceInvitationService.sendInvitations(
-      sendInviteLinkInput.emails,
-      { ...workspace, logo: workspaceLogoWithToken },
-      user,
-    );
+    const authContext = buildSystemAuthContext(workspace.id);
+
+    const workspaceMember =
+      await this.workspaceOrmManager.executeInWorkspaceContext(async () => {
+        const workspaceMemberRepository =
+          this.workspaceOrmManager.getRepositoryWithoutPermissionChecks<WorkspaceMemberWorkspaceEntity>(
+            'workspaceMember',
+          );
+
+        return workspaceMemberRepository.findOneOrFail({
+          where: {
+            userId: user.id,
+          },
+        });
+      }, authContext);
+
+    return await this.workspaceInvitationService.sendInvitations({
+      emails: sendInviteLinkInput.emails,
+      workspace,
+      sender: workspaceMember,
+      roleId: sendInviteLinkInput.roleId ?? undefined,
+    });
   }
 }

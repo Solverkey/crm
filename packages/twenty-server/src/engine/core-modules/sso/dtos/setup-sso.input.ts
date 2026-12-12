@@ -4,6 +4,7 @@ import { Field, InputType } from '@nestjs/graphql';
 
 import { IsOptional, IsString, IsUrl, IsUUID } from 'class-validator';
 
+import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
 import { IsX509Certificate } from 'src/engine/core-modules/sso/dtos/validators/x509.validator';
 
 @InputType()
@@ -18,8 +19,8 @@ class SetupSsoInputCommon {
   issuer: string;
 }
 
-@InputType()
-export class SetupOIDCSsoInput extends SetupSsoInputCommon {
+@InputType('SetupOIDCSsoInput')
+export class SetupOidcSsoInput extends SetupSsoInputCommon {
   @Field(() => String)
   @IsString()
   clientID: string;
@@ -29,9 +30,9 @@ export class SetupOIDCSsoInput extends SetupSsoInputCommon {
   clientSecret: string;
 }
 
-@InputType()
-export class SetupSAMLSsoInput extends SetupSsoInputCommon {
-  @Field(() => String)
+@InputType('SetupSAMLSsoInput')
+export class SetupSamlSsoInput extends SetupSsoInputCommon {
+  @Field(() => UUIDScalarType)
   @IsUUID()
   id: string;
 

@@ -1,8 +1,19 @@
-import { emailSchema } from '@/object-record/record-field/validation-schemas/emailSchema';
-import { SpreadsheetImportFieldValidationDefinition } from '@/spreadsheet-import/types';
+import { isFieldRatingValue } from '@/object-record/record-field/ui/types/guards/isFieldRatingValue';
+import { type SpreadsheetImportFieldValidationDefinition } from '@/spreadsheet-import/types';
 import { t } from '@lingui/core/macro';
 import { isDate, isString } from '@sniptt/guards';
-import { absoluteUrlSchema, isDefined, isValidUuid } from 'twenty-shared/utils';
+import { parsePhoneNumberWithError } from 'libphonenumber-js';
+import { RATING_VALUES } from 'twenty-shared/constants';
+import {
+  absoluteUrlSchema,
+  isValidDomain,
+  emailSchema,
+  getCountryCodesForCallingCode,
+  isDefined,
+  isValidCountryCode,
+  isValidUuid,
+} from 'twenty-shared/utils';
+import { type FieldLinksVariant } from 'twenty-shared/types';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 const getNumberValidationDefinition = (
@@ -14,11 +25,31 @@ const getNumberValidationDefinition = (
   level: 'error',
 });
 
+const isValidPhoneNumber = (value: string) => {
+  try {
+    return isDefined(
+      parsePhoneNumberWithError(value, { defaultCallingCode: '1' }),
+    );
+  } catch {
+    return false;
+  }
+};
+
+const isValidCallingCode = (value: string) => {
+  return getCountryCodesForCallingCode(value).length > 0;
+};
+
 export const getSpreadSheetFieldValidationDefinitions = (
   type: FieldMetadataType,
   fieldName: string,
   subFieldKey?: string,
+  linksVariant?: FieldLinksVariant,
 ): SpreadsheetImportFieldValidationDefinition[] => {
+  const isValidLinkUrl = (url: string) =>
+    linksVariant === 'domain'
+      ? isValidDomain(url)
+      : absoluteUrlSchema.safeParse(url).success;
+
   switch (type) {
     case FieldMetadataType.NUMBER:
       return [getNumberValidationDefinition(fieldName)];
@@ -34,14 +65,14 @@ export const getSpreadSheetFieldValidationDefinitions = (
       ];
     case FieldMetadataType.CURRENCY:
       switch (subFieldKey) {
-        case 'amountMicrosLabel':
+        case 'amountMicros':
           return [getNumberValidationDefinition(fieldName)];
         default:
           return [];
       }
     case FieldMetadataType.EMAILS:
       switch (subFieldKey) {
-        case 'primaryEmailLabel':
+        case 'primaryEmail':
           return [
             {
               rule: 'function',
@@ -50,12 +81,14 @@ export const getSpreadSheetFieldValidationDefinitions = (
               level: 'error',
             },
           ];
-        case 'additionalEmailsLabel':
+        case 'additionalEmails':
           return [
             {
               rule: 'function',
               isValid: (stringifiedAdditionalEmails: string) => {
-                if (!isDefined(stringifiedAdditionalEmails)) return true;
+                if (!isDefined(stringifiedAdditionalEmails)) {
+                  return true;
+                }
                 try {
                   const additionalEmails = JSON.parse(
                     stringifiedAdditionalEmails,
@@ -76,29 +109,35 @@ export const getSpreadSheetFieldValidationDefinitions = (
       }
     case FieldMetadataType.LINKS:
       switch (subFieldKey) {
-        case 'primaryLinkUrlLabel':
+        case 'primaryLinkUrl':
           return [
             {
               rule: 'function',
               isValid: (primaryLinkUrl: string) => {
-                if (!isDefined(primaryLinkUrl)) return true;
-                return absoluteUrlSchema.safeParse(primaryLinkUrl).success;
+                if (!isDefined(primaryLinkUrl)) {
+                  return true;
+                }
+                return isValidLinkUrl(primaryLinkUrl);
               },
               errorMessage: `${fieldName} ${t`is not a valid URL`}`,
               level: 'error',
             },
           ];
-        case 'secondaryLinksLabel':
+        case 'secondaryLinks':
           return [
             {
               rule: 'function',
               isValid: (stringifiedSecondaryLinks: string) => {
-                if (!isDefined(stringifiedSecondaryLinks)) return true;
+                if (!isDefined(stringifiedSecondaryLinks)) {
+                  return true;
+                }
                 try {
                   const secondaryLinks = JSON.parse(stringifiedSecondaryLinks);
                   return secondaryLinks.every((link: { url: string }) => {
-                    if (!isDefined(link.url)) return true;
-                    return absoluteUrlSchema.safeParse(link.url).success;
+                    if (!isDefined(link.url)) {
+                      return true;
+                    }
+                    return isValidLinkUrl(link.url);
                   });
                 } catch {
                   return false;
@@ -138,21 +177,41 @@ export const getSpreadSheetFieldValidationDefinitions = (
       ];
     case FieldMetadataType.PHONES:
       switch (subFieldKey) {
-        case 'primaryPhoneNumberLabel':
+        case 'primaryPhoneNumber':
           return [
             {
-              rule: 'regex',
-              value: '^[0-9]+$',
-              errorMessage: `${fieldName} ${t`must contain only numbers`}`,
+              rule: 'function',
+              isValid: isValidPhoneNumber,
+              errorMessage: `${fieldName} ${t`is not a valid phone number`}`,
               level: 'error',
             },
           ];
-        case 'additionalPhonesLabel':
+        case 'primaryPhoneCallingCode':
+          return [
+            {
+              rule: 'function',
+              isValid: isValidCallingCode,
+              errorMessage: `${fieldName} ${t`is not a valid calling code`}`,
+              level: 'error',
+            },
+          ];
+        case 'primaryPhoneCountryCode':
+          return [
+            {
+              rule: 'function',
+              isValid: isValidCountryCode,
+              errorMessage: `${fieldName} ${t`is not a valid country code`}`,
+              level: 'error',
+            },
+          ];
+        case 'additionalPhones':
           return [
             {
               rule: 'function',
               isValid: (stringifiedAdditionalPhones: string) => {
-                if (!isDefined(stringifiedAdditionalPhones)) return true;
+                if (!isDefined(stringifiedAdditionalPhones)) {
+                  return true;
+                }
                 try {
                   const additionalPhones = JSON.parse(
                     stringifiedAdditionalPhones,
@@ -163,10 +222,9 @@ export const getSpreadSheetFieldValidationDefinitions = (
                       callingCode: string;
                       countryCode: string;
                     }) =>
-                      isDefined(phone.number) &&
-                      /^[0-9]+$/.test(phone.number) &&
-                      isDefined(phone.callingCode) &&
-                      isDefined(phone.countryCode),
+                      isValidPhoneNumber(phone.number) &&
+                      isValidCallingCode(phone.callingCode) &&
+                      isValidCountryCode(phone.countryCode),
                   );
                 } catch {
                   return false;
@@ -202,10 +260,7 @@ export const getSpreadSheetFieldValidationDefinitions = (
           isValid: (value: string) => {
             try {
               const parsedValue = JSON.parse(value);
-              return (
-                Array.isArray(parsedValue) &&
-                parsedValue.every((item: any) => isString(item))
-              );
+              return Array.isArray(parsedValue) && parsedValue.every(isString);
             } catch {
               return false;
             }
@@ -214,6 +269,18 @@ export const getSpreadSheetFieldValidationDefinitions = (
           level: 'error',
         },
       ];
+    case FieldMetadataType.RATING: {
+      const ratingValues = RATING_VALUES.join(', ');
+
+      return [
+        {
+          rule: 'function',
+          isValid: isFieldRatingValue,
+          errorMessage: `${fieldName} ${t` must be one of ${ratingValues} values`}`,
+          level: 'error',
+        },
+      ];
+    }
     default:
       return [];
   }

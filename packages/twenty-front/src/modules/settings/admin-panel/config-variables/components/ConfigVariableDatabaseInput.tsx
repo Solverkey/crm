@@ -1,20 +1,38 @@
+import { type ConfigVariableOptions } from '@/settings/admin-panel/config-variables/types/ConfigVariableOptions';
 import { Select } from '@/ui/input/components/Select';
 import { SelectControl } from '@/ui/input/components/SelectControl';
 import { TextArea } from '@/ui/input/components/TextArea';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import { SelectHotkeyScope } from '@/ui/input/types/SelectHotkeyScope';
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
 import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownMenuItemsContainer } from '@/ui/layout/dropdown/components/DropdownMenuItemsContainer';
-import { ConfigVariableValue } from 'twenty-shared/types';
-import { MenuItemMultiSelect } from 'twenty-ui/navigation';
-import { ConfigVariableType } from '~/generated/graphql';
-import { ConfigVariableOptions } from '../types/ConfigVariableOptions';
+import { styled } from '@linaria/react';
+import { type ConfigVariableValue } from 'twenty-shared/types';
+import { CustomError, isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { CodeEditor } from 'twenty-ui/components/code-editor';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { ConfigVariableType } from '~/generated-admin/graphql';
+import { useLingui } from '@lingui/react/macro';
+
+const StyledJsonEditorContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+`;
+
+const StyledJsonEditorLabel = styled.span`
+  color: ${themeCssVariables.font.color.light};
+  display: block;
+  font-size: ${themeCssVariables.font.size.xs};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  margin-bottom: ${themeCssVariables.spacing[1]};
+`;
 
 type ConfigVariableDatabaseInputProps = {
   label: string;
   value: ConfigVariableValue;
-  onChange: (value: string | number | boolean | string[] | null) => void;
+  onChange: (value: ConfigVariableValue) => void;
   type: ConfigVariableType;
   options?: ConfigVariableOptions;
   disabled?: boolean;
@@ -30,6 +48,7 @@ export const ConfigVariableDatabaseInput = ({
   disabled,
   placeholder,
 }: ConfigVariableDatabaseInputProps) => {
+  const { t } = useLingui();
   const selectOptions =
     options && Array.isArray(options)
       ? options.map((option) => ({
@@ -39,17 +58,21 @@ export const ConfigVariableDatabaseInput = ({
       : [];
 
   const booleanOptions = [
-    { value: 'true', label: 'true' },
-    { value: 'false', label: 'false' },
+    { value: 'true', label: doNotTranslate('true') },
+    { value: 'false', label: doNotTranslate('false') },
   ];
 
   const isValueSelected = (optionValue: string) => {
-    if (!Array.isArray(value)) return false;
+    if (!Array.isArray(value)) {
+      return false;
+    }
     return value.includes(optionValue);
   };
 
   const handleMultiSelectChange = (optionValue: string) => {
-    if (!Array.isArray(value)) return;
+    if (!Array.isArray(value)) {
+      return;
+    }
 
     let newValues = [...value];
     if (isValueSelected(optionValue)) {
@@ -59,6 +82,8 @@ export const ConfigVariableDatabaseInput = ({
     }
     onChange(newValues);
   };
+
+  const jsonArrayTextAreaId = `${label}-json-array`;
 
   switch (type) {
     case ConfigVariableType.BOOLEAN:
@@ -76,9 +101,9 @@ export const ConfigVariableDatabaseInput = ({
 
     case ConfigVariableType.NUMBER:
       return (
-        <TextInputV2
+        <TextInput
           label={label}
-          value={value !== null && value !== undefined ? String(value) : ''}
+          value={isDefined(value) ? String(value) : ''}
           onChange={(text) => {
             const num = Number(text);
             onChange(isNaN(num) ? text : num);
@@ -94,48 +119,48 @@ export const ConfigVariableDatabaseInput = ({
       return (
         <>
           {options && Array.isArray(options) ? (
-            <Dropdown
+            <DropdownRoot
               dropdownId="config-variable-array-dropdown"
-              dropdownHotkeyScope={{ scope: SelectHotkeyScope.Select }}
-              dropdownPlacement="bottom-start"
-              dropdownOffset={{
-                y: 8,
-              }}
-              clickableComponent={
+              type="picker"
+              multiple
+            >
+              <Dropdown.Trigger
+                render={<div />}
+                nativeButton={false}
+                disabled={disabled}
+              >
                 <SelectControl
                   selectedOption={{
                     value: '',
                     label:
                       Array.isArray(value) && value.length > 0
                         ? value.join(', ')
-                        : 'Select options',
+                        : t`Select options`,
                   }}
                   isDisabled={disabled}
                   hasRightElement={false}
                   selectSizeVariant="default"
                 />
-              }
-              dropdownComponents={
-                <DropdownContent>
-                  <DropdownMenuItemsContainer>
-                    {selectOptions.map((option) => (
-                      <MenuItemMultiSelect
-                        key={option.value}
-                        text={option.label}
-                        selected={isValueSelected(option.value)}
-                        className="config-variable-array-menu-item-multi-select"
-                        onSelectChange={() =>
-                          handleMultiSelectChange(option.value)
-                        }
-                      />
-                    ))}
-                  </DropdownMenuItemsContainer>
-                </DropdownContent>
-              }
-            />
+              </Dropdown.Trigger>
+              <DropdownContent side="bottom" align="start" sideOffset={8}>
+                <Dropdown.Section>
+                  {selectOptions.map((option) => (
+                    <Dropdown.OptionItem
+                      key={option.value}
+                      selected={isValueSelected(option.value)}
+                      onSelect={() => handleMultiSelectChange(option.value)}
+                    >
+                      {option.label}
+                    </Dropdown.OptionItem>
+                  ))}
+                </Dropdown.Section>
+              </DropdownContent>
+            </DropdownRoot>
           ) : (
             <TextArea
+              textAreaId={jsonArrayTextAreaId}
               label={label}
+              maxRows={5}
               value={
                 Array.isArray(value)
                   ? JSON.stringify(value)
@@ -150,7 +175,7 @@ export const ConfigVariableDatabaseInput = ({
                 }
               }}
               disabled={disabled}
-              placeholder={placeholder || 'Enter JSON array'}
+              placeholder={placeholder || t`Enter JSON array`}
             />
           )}
         </>
@@ -171,23 +196,58 @@ export const ConfigVariableDatabaseInput = ({
 
     case ConfigVariableType.STRING:
       return (
-        <TextInputV2
+        <TextInput
           label={label}
           value={
             typeof value === 'string'
               ? value
-              : value !== null && value !== undefined
+              : isDefined(value)
                 ? JSON.stringify(value)
                 : ''
           }
           onChange={(text) => onChange(text)}
           disabled={disabled}
-          placeholder={placeholder || 'Enter value'}
+          placeholder={placeholder || t`Enter value`}
           fullWidth
         />
       );
 
+    case ConfigVariableType.JSON:
+      return (
+        <StyledJsonEditorContainer>
+          <StyledJsonEditorLabel>{label}</StyledJsonEditorLabel>
+          <CodeEditor
+            value={
+              typeof value === 'string'
+                ? value
+                : isDefined(value)
+                  ? JSON.stringify(value, null, 2)
+                  : ''
+            }
+            language="json"
+            height="200px"
+            options={{
+              readOnly: disabled === true,
+            }}
+            onChange={(text) => {
+              if (!isDefined(text)) {
+                return;
+              }
+
+              try {
+                onChange(JSON.parse(text) as Record<string, unknown>);
+              } catch {
+                onChange(text);
+              }
+            }}
+          />
+        </StyledJsonEditorContainer>
+      );
+
     default:
-      throw new Error(`Unsupported type: ${type}`);
+      throw new CustomError(
+        doNotTranslate(`Unsupported type: ${type}`),
+        'UNSUPPORTED_TYPE',
+      );
   }
 };

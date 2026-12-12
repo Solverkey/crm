@@ -1,27 +1,30 @@
+import { ToastOnQueryErrorEffect } from '@/apollo/components/ToastOnQueryErrorEffect';
 import { useRedirect } from '@/domain-manager/hooks/useRedirect';
 import { InformationBanner } from '@/information-banner/components/InformationBanner';
-import { useSettingsPermissionMap } from '@/settings/roles/hooks/useSettingsPermissionMap';
-import { SettingsPath } from '@/types/SettingsPath';
-import { t } from '@lingui/core/macro';
-import { isDefined } from 'twenty-shared/utils';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { useQuery } from '@apollo/client/react';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
 import {
-  SettingPermissionType,
-  useBillingPortalSessionQuery,
-} from '~/generated/graphql';
-import { getSettingsPath } from '~/utils/navigation/getSettingsPath';
+  BillingPortalSessionDocument,
+  PermissionFlagType,
+} from '~/generated-metadata/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 export const InformationBannerBillingSubscriptionPaused = () => {
+  const { t } = useLingui();
   const { redirect } = useRedirect();
 
-  const { data, loading } = useBillingPortalSessionQuery({
+  const hasPermissionToUpdateBillingDetails = useHasPermissionFlag(
+    PermissionFlagType.BILLING,
+  );
+
+  const { data, loading, error } = useQuery(BillingPortalSessionDocument, {
     variables: {
       returnUrlPath: getSettingsPath(SettingsPath.Billing),
     },
+    skip: !hasPermissionToUpdateBillingDetails,
   });
-
-  const {
-    [SettingPermissionType.WORKSPACE]: hasPermissionToUpdateBillingDetails,
-  } = useSettingsPermissionMap();
 
   const openBillingPortal = () => {
     if (isDefined(data) && isDefined(data.billingPortalSession.url)) {
@@ -30,16 +33,23 @@ export const InformationBannerBillingSubscriptionPaused = () => {
   };
 
   return (
-    <InformationBanner
-      variant="danger"
-      message={
-        hasPermissionToUpdateBillingDetails
-          ? t`Trial expired. Please update your billing details.`
-          : t`Trial expired. Please contact your admin`
-      }
-      buttonTitle={hasPermissionToUpdateBillingDetails ? t`Update` : undefined}
-      buttonOnClick={() => openBillingPortal()}
-      isButtonDisabled={loading || !isDefined(data)}
-    />
+    <>
+      <ToastOnQueryErrorEffect error={error} />
+      <InformationBanner
+        componentInstanceId="information-banner-billing-subscription-paused"
+        status="error"
+        variant="soft"
+        message={
+          hasPermissionToUpdateBillingDetails
+            ? t`Trial expired. Please update your billing details.`
+            : t`Trial expired. Please contact your admin`
+        }
+        buttonTitle={
+          hasPermissionToUpdateBillingDetails ? t`Update` : undefined
+        }
+        buttonOnClick={() => openBillingPortal()}
+        isButtonDisabled={loading || !isDefined(data)}
+      />
+    </>
   );
 };

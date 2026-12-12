@@ -1,60 +1,67 @@
-import { Dropdown } from '@/ui/layout/dropdown/components/Dropdown';
-import { StyledDropdownButtonContainer } from '@/ui/layout/dropdown/components/StyledDropdownButtonContainer';
-import { useDropdownV2 } from '@/ui/layout/dropdown/hooks/useDropdownV2';
-import { isDropdownOpenComponentState } from '@/ui/layout/dropdown/states/isDropdownOpenComponentState';
-import { extractComponentState } from '@/ui/utilities/state/component-state/utils/extractComponentState';
-import { WorkflowVariablesDropdownFieldItems } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdownFieldItems';
-import { WorkflowVariablesDropdownObjectItems } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdownObjectItems';
-import { WorkflowVariablesDropdownWorkflowStepItems } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdownWorkflowStepItems';
+import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
+import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
+import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
+import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
+import { TooltipDelay } from '@/ui/layout/tooltip/constants/TooltipDelay';
+import { WorkflowVariablesDropdownStepItems } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdownStepItems';
+import { WorkflowVariablesDropdownSteps } from '@/workflow/workflow-variables/components/WorkflowVariablesDropdownSteps';
 import { SEARCH_VARIABLES_DROPDOWN_ID } from '@/workflow/workflow-variables/constants/SearchVariablesDropdownId';
+import { type InputSchemaPropertyType } from 'twenty-shared/workflow';
 
 import { useAvailableVariablesInWorkflowStep } from '@/workflow/workflow-variables/hooks/useAvailableVariablesInWorkflowStep';
-import { StepOutputSchema } from '@/workflow/workflow-variables/types/StepOutputSchema';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
+import { type StepOutputSchemaV2 } from '@/workflow/workflow-variables/types/StepOutputSchemaV2';
+import { type WorkflowVariableStepSelection } from '@/workflow/workflow-variables/types/WorkflowVariableSelection';
 import { useState } from 'react';
-import { useRecoilValue } from 'recoil';
-import { isDefined } from 'twenty-shared/utils';
-import { IconVariablePlus } from 'twenty-ui/display';
+import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import { Dropdown } from 'twenty-ui/components/navigation';
+import { IconVariablePlus } from 'twenty-ui/icon';
+import { Tooltip } from 'twenty-ui/primitives/surfaces';
+import { useTheme } from 'twenty-ui/theme';
+import { VariablePickerTrigger } from '@/ui/input/components/VariablePickerTrigger';
+import { useLingui } from '@lingui/react/macro';
 
-const StyledDropdownVariableButtonContainer = styled(
-  StyledDropdownButtonContainer,
-)<{ transparentBackground?: boolean; disabled?: boolean }>`
-  background-color: ${({ theme, transparentBackground }) =>
-    transparentBackground
-      ? 'transparent'
-      : theme.background.transparent.lighter};
-
-  color: ${({ theme }) => theme.font.color.tertiary};
-  padding: ${({ theme }) => theme.spacing(2)};
-  :hover {
-    cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
-  }
-`;
+type WorkflowVariablesDropdownProps = {
+  disabled?: boolean;
+  fieldTypesToExclude?: InputSchemaPropertyType[];
+  instanceId: string;
+  onVariableSelect: (variableName: string) => void;
+  shouldDisplayRecordFields: boolean;
+  shouldDisplayRecordObjects: boolean;
+  shouldDisplayRecordLists?: boolean;
+  objectNameSingularsToSelect?: string[];
+};
 
 export const WorkflowVariablesDropdown = ({
-  inputId,
-  onVariableSelect,
   disabled,
-  objectNameSingularToSelect,
-}: {
-  inputId: string;
-  onVariableSelect: (variableName: string) => void;
-  disabled?: boolean;
-  objectNameSingularToSelect?: string;
-}) => {
+  fieldTypesToExclude,
+  instanceId,
+  onVariableSelect,
+  shouldDisplayRecordFields,
+  shouldDisplayRecordObjects,
+  shouldDisplayRecordLists = false,
+  objectNameSingularsToSelect,
+}: WorkflowVariablesDropdownProps) => {
+  const { t } = useLingui();
   const theme = useTheme();
-
-  const dropdownId = `${SEARCH_VARIABLES_DROPDOWN_ID}-${inputId}`;
-  const isDropdownOpen = useRecoilValue(
-    extractComponentState(isDropdownOpenComponentState, dropdownId),
-  );
-  const { closeDropdown } = useDropdownV2();
+  const dropdownId = `${SEARCH_VARIABLES_DROPDOWN_ID}-${instanceId}`;
+  const { objectMetadataItems } = useObjectMetadataItems();
+  const recordListObjectMetadataIds = objectMetadataItems
+    .filter(
+      (objectMetadataItem) =>
+        shouldDisplayRecordLists &&
+        objectNameSingularsToSelect?.includes(objectMetadataItem.nameSingular),
+    )
+    .map((objectMetadataItem) => objectMetadataItem.id);
   const availableVariablesInWorkflowStep = useAvailableVariablesInWorkflowStep({
-    objectNameSingularToSelect,
+    shouldDisplayRecordFields,
+    shouldDisplayRecordObjects,
+    fieldTypesToExclude,
+    recordListObjectMetadataIds,
   });
 
-  const noAvailableVariables = availableVariablesInWorkflowStep.length === 0;
+  const noAvailableVariables = !isNonEmptyArray(
+    availableVariablesInWorkflowStep,
+  );
 
   const initialStep =
     availableVariablesInWorkflowStep.length === 1
@@ -62,77 +69,91 @@ export const WorkflowVariablesDropdown = ({
       : undefined;
 
   const [selectedStep, setSelectedStep] = useState<
-    StepOutputSchema | undefined
+    StepOutputSchemaV2 | undefined
   >(initialStep);
+  const [selectedPath, setSelectedPath] = useState<string[]>([]);
 
-  const handleStepSelect = (stepId: string) => {
+  const handleStepSelect = ({
+    stepId,
+    path = [],
+  }: WorkflowVariableStepSelection) => {
+    setSelectedPath(path);
     setSelectedStep(
       availableVariablesInWorkflowStep.find((step) => step.id === stepId),
     );
-  };
-
-  const handleSubItemSelect = (subItem: string) => {
-    onVariableSelect(subItem);
-    setSelectedStep(initialStep);
-    closeDropdown(dropdownId);
   };
 
   const handleBack = () => {
     setSelectedStep(undefined);
   };
 
-  if (disabled === true || noAvailableVariables) {
+  if (disabled || noAvailableVariables) {
     return (
-      <StyledDropdownVariableButtonContainer
-        isUnfolded={isDropdownOpen}
-        disabled={true}
-        transparentBackground
+      <Tooltip
+        content={t`No variables are available yet. Variables come from the workflow trigger and previous steps.`}
+        side="top"
+        delay={TooltipDelay.mediumDelay}
+        sideOffset={5}
       >
-        <IconVariablePlus
-          size={theme.icon.size.sm}
-          color={theme.font.color.light}
-        />
-      </StyledDropdownVariableButtonContainer>
+        <VariablePickerTrigger
+          disabled={true}
+          data-variable-picker-disabled-anchor={dropdownId}
+        >
+          <IconVariablePlus
+            size={theme.icon.size.md}
+            color={theme.font.color.light}
+          />
+        </VariablePickerTrigger>
+      </Tooltip>
     );
   }
 
   return (
-    <Dropdown
+    <DropdownRoot
       dropdownId={dropdownId}
-      dropdownHotkeyScope={{
-        scope: dropdownId,
+      type="picker"
+      onOpenChange={(open) => {
+        if (!open) {
+          return;
+        }
+
+        setSelectedStep(initialStep);
+        setSelectedPath([]);
       }}
-      clickableComponent={
-        <StyledDropdownVariableButtonContainer
-          isUnfolded={isDropdownOpen}
-          transparentBackground
-        >
-          <IconVariablePlus size={theme.icon.size.sm} />
-        </StyledDropdownVariableButtonContainer>
-      }
-      dropdownComponents={
-        !isDefined(selectedStep) ? (
-          <WorkflowVariablesDropdownWorkflowStepItems
-            dropdownId={dropdownId}
+    >
+      <Dropdown.Trigger
+        aria-label={t`Insert variable`}
+        nativeButton={false}
+        render={<VariablePickerTrigger />}
+      >
+        <IconVariablePlus size={theme.icon.size.md} />
+      </Dropdown.Trigger>
+      <DropdownContent
+        align="end"
+        sideOffset={4}
+        width={GenericDropdownContentWidth.ExtraLarge}
+      >
+        {!isDefined(selectedStep) ? (
+          <WorkflowVariablesDropdownSteps
             steps={availableVariablesInWorkflowStep}
             onSelect={handleStepSelect}
-          />
-        ) : isDefined(objectNameSingularToSelect) ? (
-          <WorkflowVariablesDropdownObjectItems
-            step={selectedStep}
-            onSelect={handleSubItemSelect}
-            onBack={handleBack}
+            onVariableSelect={({ rawVariableName }) =>
+              onVariableSelect(rawVariableName)
+            }
+            shouldDisplayRecordObjects={shouldDisplayRecordObjects}
+            objectNameSingularsToSelect={objectNameSingularsToSelect}
           />
         ) : (
-          <WorkflowVariablesDropdownFieldItems
+          <WorkflowVariablesDropdownStepItems
             step={selectedStep}
-            onSelect={handleSubItemSelect}
+            initialPath={selectedPath}
+            onSelect={onVariableSelect}
             onBack={handleBack}
+            shouldDisplayRecordObjects={shouldDisplayRecordObjects}
+            objectNameSingularsToSelect={objectNameSingularsToSelect}
           />
-        )
-      }
-      dropdownPlacement="bottom-end"
-      dropdownOffset={{ x: 2, y: 4 }}
-    />
+        )}
+      </DropdownContent>
+    </DropdownRoot>
   );
 };

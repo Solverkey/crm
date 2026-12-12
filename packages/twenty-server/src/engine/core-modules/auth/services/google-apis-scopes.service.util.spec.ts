@@ -2,7 +2,7 @@ import { getGoogleApisOauthScopes } from 'src/engine/core-modules/auth/utils/get
 
 import { includesExpectedScopes } from './google-apis-scopes.service.util';
 
-describe('GoogleAPIScopesService', () => {
+describe('GoogleApiScopesService', () => {
   describe('includesExpectedScopes', () => {
     it('should return true when all expected scopes are present', () => {
       const scopes = [
@@ -93,11 +93,11 @@ describe('GoogleAPIScopesService', () => {
     });
 
     it('should work with the current Google API scopes', () => {
-      // What is currently returned by Google
       const actualGoogleScopes = [
         'https://www.googleapis.com/auth/calendar.events',
         'https://www.googleapis.com/auth/gmail.readonly',
         'https://www.googleapis.com/auth/gmail.send',
+        'https://www.googleapis.com/auth/gmail.compose',
         'https://www.googleapis.com/auth/profile.emails.read',
         'https://www.googleapis.com/auth/userinfo.email',
         'https://www.googleapis.com/auth/userinfo.profile',

@@ -1,11 +1,9 @@
 import { Module } from '@nestjs/common';
 
-import { GoogleAPIRefreshAccessTokenService } from 'src/modules/connected-account/refresh-tokens-manager/drivers/google/services/google-api-refresh-access-token.service';
-import { MessagingCommonModule } from 'src/modules/messaging/common/messaging-common.module';
+import { GoogleApiRefreshAccessTokenService } from 'src/modules/connected-account/refresh-tokens-manager/drivers/google/services/google-api-refresh-tokens.service';
 
 @Module({
-  imports: [MessagingCommonModule],
-  providers: [GoogleAPIRefreshAccessTokenService],
-  exports: [GoogleAPIRefreshAccessTokenService],
+  providers: [GoogleApiRefreshAccessTokenService],
+  exports: [GoogleApiRefreshAccessTokenService],
 })
-export class GoogleAPIRefreshAccessTokenModule {}
+export class GoogleApiRefreshAccessTokenModule {}

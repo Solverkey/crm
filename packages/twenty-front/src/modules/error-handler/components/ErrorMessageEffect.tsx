@@ -1,26 +1,31 @@
 import { useEffect } from 'react';
 
-import { SnackBarVariant } from '@/ui/feedback/snack-bar-manager/components/SnackBar';
-import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components/feedback';
 
 export const ErrorMessageEffect = () => {
-  const { enqueueSnackBar } = useSnackBar();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { enqueueToast } = useToast();
+  const [searchParams] = useSearchParams();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const errorMessage = searchParams.get('errorMessage');
 
   useEffect(() => {
     if (isDefined(errorMessage)) {
-      enqueueSnackBar(errorMessage, {
+      enqueueToast({
+        status: 'error',
+        children: errorMessage,
         dedupeKey: 'error-message-dedupe-key',
-        variant: SnackBarVariant.Error,
       });
       const newSearchParams = new URLSearchParams(searchParams);
       newSearchParams.delete('errorMessage');
-      setSearchParams(newSearchParams);
+      navigate(
+        { pathname, search: newSearchParams.toString(), hash },
+        { replace: true },
+      );
     }
-  }, [enqueueSnackBar, errorMessage, searchParams, setSearchParams]);
+  }, [enqueueToast, errorMessage, hash, navigate, pathname, searchParams]);
 
   return <></>;
 };

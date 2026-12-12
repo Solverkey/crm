@@ -1,11 +1,10 @@
 import { DateFormat } from '@/localization/constants/DateFormat';
 import { TimeFormat } from '@/localization/constants/TimeFormat';
-import { FieldDateDisplayFormat } from '@/object-record/record-field/types/FieldMetadata';
+import { FieldDateDisplayFormat } from '@/object-record/record-field/ui/types/FieldMetadata';
+import { DateDisplay } from '@/ui/field/display/components/DateDisplay';
 import { UserContext } from '@/users/contexts/UserContext';
-import { expect } from '@storybook/jest';
-import type { Meta, StoryObj } from '@storybook/react';
-import { within } from '@storybook/testing-library';
-import { DateDisplay } from '../DateDisplay';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 
 const meta: Meta<typeof DateDisplay> = {
   title: 'UI/Field/Display/DateDisplay',
@@ -40,5 +39,16 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     const dateElement = await canvas.findByText('1 May, 2025');
     expect(dateElement).toBeInTheDocument();
+
+    const dateRange = document.createRange();
+
+    dateRange.selectNodeContents(dateElement);
+
+    const textBounds = dateRange.getBoundingClientRect();
+    const displayBounds = dateElement.getBoundingClientRect();
+    const textCenter = textBounds.top + textBounds.height / 2;
+    const displayCenter = displayBounds.top + displayBounds.height / 2;
+
+    expect(Math.abs(textCenter - displayCenter)).toBeLessThanOrEqual(1);
   },
 };

@@ -1,6 +1,6 @@
-import { TableMetadata } from '@/ui/layout/table/types/TableMetadata';
+import { type TableMetadata } from '@/ui/layout/table/types/TableMetadata';
 import { msg } from '@lingui/core/macro';
-import { SettingsObjectTableItem } from '~/pages/settings/data-model/types/SettingsObjectTableItem';
+import { type SettingsObjectTableItem } from '~/pages/settings/data-model/types/SettingsObjectTableItem';
 
 export const GET_SETTINGS_OBJECT_TABLE_METADATA: TableMetadata<SettingsObjectTableItem> =
   {
@@ -13,7 +13,7 @@ export const GET_SETTINGS_OBJECT_TABLE_METADATA: TableMetadata<SettingsObjectTab
         align: 'left',
       },
       {
-        fieldLabel: msg`Type`,
+        fieldLabel: msg`App`,
         fieldName: 'objectTypeLabel',
         fieldType: 'string',
         align: 'left',
@@ -25,7 +25,7 @@ export const GET_SETTINGS_OBJECT_TABLE_METADATA: TableMetadata<SettingsObjectTab
         align: 'right',
       },
       {
-        fieldLabel: msg`Instances`,
+        fieldLabel: msg`Records`,
         fieldName: 'totalObjectCount',
         fieldType: 'number',
         align: 'right',
@@ -33,6 +33,6 @@ export const GET_SETTINGS_OBJECT_TABLE_METADATA: TableMetadata<SettingsObjectTab
     ],
     initialSort: {
       fieldName: 'labelPlural',
-      orderBy: 'AscNullsLast',
+      direction: 'asc',
     },
   };

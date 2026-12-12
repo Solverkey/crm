@@ -1,6 +1,3 @@
-import { Field, ObjectType } from '@nestjs/graphql';
-
-import { BeforeCreateOne, IDField } from '@ptc-org/nestjs-query-graphql';
 import { isDefined } from 'twenty-shared/utils';
 import {
   BeforeInsert,
@@ -8,6 +5,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -15,10 +13,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
-import { BeforeCreateOneAppToken } from 'src/engine/core-modules/app-token/hooks/before-create-one-app-token.hook';
-import { User } from 'src/engine/core-modules/user/user.entity';
-import { Workspace } from 'src/engine/core-modules/workspace/workspace.entity';
+import { UserEntity } from 'src/engine/core-modules/user/user.entity';
+import { type AuthProviderEnum } from 'src/engine/core-modules/workspace/types/workspace.type';
+import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 
 export enum AppTokenType {
   RefreshToken = 'REFRESH_TOKEN',
@@ -26,44 +23,59 @@ export enum AppTokenType {
   AuthorizationCode = 'AUTHORIZATION_CODE',
   PasswordResetToken = 'PASSWORD_RESET_TOKEN',
   InvitationToken = 'INVITATION_TOKEN',
-  OIDCCodeVerifier = 'OIDC_CODE_VERIFIER',
+  OnboardingInvitationToken = 'ONBOARDING_INVITATION_TOKEN',
   EmailVerificationToken = 'EMAIL_VERIFICATION_TOKEN',
+  EnterpriseValidityToken = 'ENTERPRISE_VALIDITY_TOKEN',
+  SsoExchangeToken = 'SSO_EXCHANGE_TOKEN',
+  TwoFactorAuthenticationRecoveryCode = 'TWO_FACTOR_AUTHENTICATION_RECOVERY_CODE',
+  TwoFactorAuthenticationBackupCode = 'TWO_FACTOR_AUTHENTICATION_BACKUP_CODE',
 }
 
 @Entity({ name: 'appToken', schema: 'core' })
-@ObjectType()
-@BeforeCreateOne(BeforeCreateOneAppToken)
-export class AppToken {
-  @IDField(() => UUIDScalarType)
+@Index('IDX_APP_TOKEN_USER_ID', ['userId'], { where: '"userId" IS NOT NULL' })
+@Index('IDX_APP_TOKEN_WORKSPACE_ID', ['workspaceId'], {
+  where: '"workspaceId" IS NOT NULL',
+})
+@Index('IDX_APP_TOKEN_TYPE_VALUE_SSO_EXCHANGE_UNIQUE', ['type', 'value'], {
+  unique: true,
+  where: `"type" = 'SSO_EXCHANGE_TOKEN' AND "deletedAt" IS NULL AND "revokedAt" IS NULL`,
+})
+@Index(
+  'IDX_APP_TOKEN_RECOVERY_CODE_PENDING_UNIQUE',
+  ['userId', 'workspaceId'],
+  {
+    unique: true,
+    where: `"type" = 'TWO_FACTOR_AUTHENTICATION_RECOVERY_CODE' AND "deletedAt" IS NULL AND "revokedAt" IS NULL`,
+  },
+)
+export class AppTokenEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ManyToOne(() => User, (user) => user.appTokens, {
+  @ManyToOne(() => UserEntity, (user) => user.appTokens, {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'userId' })
-  user: Relation<User>;
+  user: Relation<UserEntity>;
 
   @Column({ nullable: true })
   userId: string | null;
 
-  @ManyToOne(() => Workspace, (workspace) => workspace.appTokens, {
+  @ManyToOne(() => WorkspaceEntity, (workspace) => workspace.appTokens, {
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'workspaceId' })
-  workspace: Relation<Workspace>;
+  workspace: Relation<WorkspaceEntity>;
 
-  @Column({ nullable: true })
-  workspaceId: string;
+  @Column({ nullable: true, type: 'uuid' })
+  workspaceId: string | null;
 
-  @Field()
-  @Column({ nullable: false, type: 'text', default: AppTokenType.RefreshToken })
+  @Column({ nullable: false, type: 'text' })
   type: AppTokenType;
 
   @Column({ nullable: true, type: 'text' })
   value: string;
 
-  @Field()
   @Column({ type: 'timestamptz' })
   expiresAt: Date;
 
@@ -73,11 +85,9 @@ export class AppToken {
   @Column({ nullable: true, type: 'timestamptz' })
   revokedAt: Date | null;
 
-  @Field()
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  @Field()
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 
@@ -90,5 +100,16 @@ export class AppToken {
   }
 
   @Column({ nullable: true, type: 'jsonb' })
-  context: { email: string } | null;
+  context: {
+    email?: string;
+    roleId?: string;
+    redirectUri?: string;
+    clientId?: string;
+    codeChallenge?: string;
+    scope?: string;
+    resource?: string;
+    authProvider?: AuthProviderEnum;
+    issuedByUserId?: string;
+    twoFactorAuthenticationMethodId?: string;
+  } | null;
 }

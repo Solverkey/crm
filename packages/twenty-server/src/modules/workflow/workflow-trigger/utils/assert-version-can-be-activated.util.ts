@@ -1,27 +1,37 @@
+import { isString } from '@sniptt/guards';
+import { isPlainObject, isValidUuid } from 'twenty-shared/utils';
+import { msg } from '@lingui/core/macro';
+
 import {
   WorkflowVersionStatus,
-  WorkflowVersionWorkspaceEntity,
-} from 'src/modules/workflow/common/standard-objects/workflow-version.workspace-entity';
-import { WorkflowWorkspaceEntity } from 'src/modules/workflow/common/standard-objects/workflow.workspace-entity';
-import {
-  WorkflowAction,
-  WorkflowActionType,
-} from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
+  type WorkflowVersionEntity,
+} from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
+import { WorkflowActionType } from 'twenty-shared/workflow';
+import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
 import {
   WorkflowTriggerException,
   WorkflowTriggerExceptionCode,
 } from 'src/modules/workflow/workflow-trigger/exceptions/workflow-trigger.exception';
-import { WorkflowTriggerType } from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
+import {
+  type WorkflowTrigger,
+  WorkflowTriggerType,
+} from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
+import { assertWaitForEventStepIsValid } from 'src/modules/workflow/workflow-trigger/utils/assert-wait-for-event-step-is-valid.util';
 import { assertFormStepIsValid } from 'src/modules/workflow/workflow-trigger/utils/assert-form-step-is-valid.util';
 
-export function assertVersionCanBeActivated(
-  workflowVersion: WorkflowVersionWorkspaceEntity,
-  workflow: WorkflowWorkspaceEntity,
-) {
-  assertVersionIsValid(workflowVersion);
+type ActivatableWorkflowVersion = Pick<
+  WorkflowVersionEntity,
+  'id' | 'status' | 'steps'
+> & { trigger: WorkflowTrigger | null };
 
-  const isLastPublishedVersion =
-    workflow.lastPublishedVersionId === workflowVersion.id;
+export function assertVersionCanBeActivated({
+  workflowVersion,
+  isLastPublishedVersion,
+}: {
+  workflowVersion: ActivatableWorkflowVersion;
+  isLastPublishedVersion: boolean;
+}) {
+  assertVersionIsValid(workflowVersion);
 
   const isDraft = workflowVersion.status === WorkflowVersionStatus.DRAFT;
 
@@ -33,15 +43,21 @@ export function assertVersionCanBeActivated(
     throw new WorkflowTriggerException(
       'Cannot activate non-draft or non-last-published version',
       WorkflowTriggerExceptionCode.INVALID_INPUT,
+      {
+        userFriendlyMessage: msg`Cannot activate non-draft or non-last-published version`,
+      },
     );
   }
 }
 
-function assertVersionIsValid(workflowVersion: WorkflowVersionWorkspaceEntity) {
+function assertVersionIsValid(workflowVersion: ActivatableWorkflowVersion) {
   if (!workflowVersion.trigger) {
     throw new WorkflowTriggerException(
       'Workflow version does not contain trigger',
       WorkflowTriggerExceptionCode.INVALID_WORKFLOW_VERSION,
+      {
+        userFriendlyMessage: msg`Workflow version does not contain trigger`,
+      },
     );
   }
 
@@ -49,6 +65,9 @@ function assertVersionIsValid(workflowVersion: WorkflowVersionWorkspaceEntity) {
     throw new WorkflowTriggerException(
       'No trigger type provided',
       WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+      {
+        userFriendlyMessage: msg`No trigger type provided`,
+      },
     );
   }
 
@@ -56,6 +75,9 @@ function assertVersionIsValid(workflowVersion: WorkflowVersionWorkspaceEntity) {
     throw new WorkflowTriggerException(
       'No steps provided in workflow version',
       WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+      {
+        userFriendlyMessage: msg`No steps provided in workflow version`,
+      },
     );
   }
 
@@ -71,7 +93,7 @@ function assertVersionIsValid(workflowVersion: WorkflowVersionWorkspaceEntity) {
 
 function assertTriggerSettingsAreValid(
   triggerType: WorkflowTriggerType,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   settings: any,
 ) {
   switch (triggerType) {
@@ -84,20 +106,48 @@ function assertTriggerSettingsAreValid(
     case WorkflowTriggerType.CRON:
       assertCronTriggerSettingsAreValid(settings);
       break;
+    case WorkflowTriggerType.APP_EVENT:
+      assertAppEventTriggerSettingsAreValid(settings);
+      break;
     default:
       throw new WorkflowTriggerException(
         'Invalid trigger type for enabling workflow trigger',
         WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+        {
+          userFriendlyMessage: msg`Invalid trigger type for enabling workflow trigger`,
+        },
       );
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function assertAppEventTriggerSettingsAreValid(settings: unknown) {
+  const eventUniversalIdentifier = isPlainObject(settings)
+    ? settings.eventUniversalIdentifier
+    : undefined;
+
+  if (
+    !isString(eventUniversalIdentifier) ||
+    !isValidUuid(eventUniversalIdentifier)
+  ) {
+    throw new WorkflowTriggerException(
+      'No event for app event trigger',
+      WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+      {
+        userFriendlyMessage: msg`Choose the app event that starts the workflow`,
+      },
+    );
+  }
+}
+
+// oxlint-disable-next-line typescript/no-explicit-any
 function assertCronTriggerSettingsAreValid(settings: any) {
   if (!settings?.type) {
     throw new WorkflowTriggerException(
       'No setting type provided in cron trigger',
       WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+      {
+        userFriendlyMessage: msg`No setting type provided in cron trigger`,
+      },
     );
   }
   switch (settings.type) {
@@ -106,6 +156,9 @@ function assertCronTriggerSettingsAreValid(settings: any) {
         throw new WorkflowTriggerException(
           'No pattern provided in CUSTOM cron trigger',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`No pattern provided in CUSTOM cron trigger`,
+          },
         );
       }
 
@@ -117,24 +170,36 @@ function assertCronTriggerSettingsAreValid(settings: any) {
         throw new WorkflowTriggerException(
           'No schedule provided in cron trigger',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`No schedule provided in cron trigger`,
+          },
         );
       }
       if (settings.schedule.day <= 0) {
         throw new WorkflowTriggerException(
           'Invalid day value. Should be integer greater than 1',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid day value. Should be integer greater than 1`,
+          },
         );
       }
       if (settings.schedule.hour < 0 || settings.schedule.hour > 23) {
         throw new WorkflowTriggerException(
           'Invalid hour value. Should be integer between 0 and 23',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid hour value. Should be integer between 0 and 23`,
+          },
         );
       }
       if (settings.schedule.minute < 0 || settings.schedule.minute > 59) {
         throw new WorkflowTriggerException(
           'Invalid minute value. Should be integer between 0 and 59',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid minute value. Should be integer between 0 and 59`,
+          },
         );
       }
 
@@ -146,12 +211,18 @@ function assertCronTriggerSettingsAreValid(settings: any) {
         throw new WorkflowTriggerException(
           'No schedule provided in cron trigger',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid hour value. Should be integer greater than 1`,
+          },
         );
       }
       if (settings.schedule.hour <= 0) {
         throw new WorkflowTriggerException(
           'Invalid hour value. Should be integer greater than 1',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid hour value. Should be integer greater than 1`,
+          },
         );
       }
 
@@ -159,6 +230,9 @@ function assertCronTriggerSettingsAreValid(settings: any) {
         throw new WorkflowTriggerException(
           'Invalid minute value. Should be integer between 0 and 59',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid minute value. Should be integer between 0 and 59`,
+          },
         );
       }
 
@@ -170,13 +244,26 @@ function assertCronTriggerSettingsAreValid(settings: any) {
         throw new WorkflowTriggerException(
           'No schedule provided in cron trigger',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: msg`Invalid minute value. Should be integer greater than 1`,
+          },
         );
       }
 
-      if (settings.schedule.minute <= 0) {
+      if (settings.schedule.minute <= 0 || settings.schedule.minute > 60) {
+        const errorMessage =
+          settings.schedule.minute <= 0
+            ? msg`Invalid minute value. Should be integer greater than 1`
+            : msg`Minute value cannot exceed 60. For intervals greater than 60 minutes, use the "Hours" trigger type or a custom cron expression`;
+
         throw new WorkflowTriggerException(
-          'Invalid minute value. Should be integer greater than 1',
+          settings.schedule.minute <= 0
+            ? 'Invalid minute value. Should be integer greater than 1'
+            : 'Invalid minute value. Cannot exceed 60. For intervals greater than 60 minutes, use the "Hours" trigger type or a custom cron expression',
           WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+          {
+            userFriendlyMessage: errorMessage,
+          },
         );
       }
 
@@ -187,16 +274,22 @@ function assertCronTriggerSettingsAreValid(settings: any) {
       throw new WorkflowTriggerException(
         'Invalid setting type provided in cron trigger',
         WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+        {
+          userFriendlyMessage: msg`Invalid setting type provided in cron trigger`,
+        },
       );
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function assertDatabaseEventTriggerSettingsAreValid(settings: any) {
   if (!settings?.eventName) {
     throw new WorkflowTriggerException(
       'No event name provided in database event trigger',
       WorkflowTriggerExceptionCode.INVALID_WORKFLOW_TRIGGER,
+      {
+        userFriendlyMessage: msg`No event name provided in database event trigger`,
+      },
     );
   }
 }
@@ -205,6 +298,9 @@ function assertStepIsValid(step: WorkflowAction) {
   switch (step.type) {
     case WorkflowActionType.FORM:
       assertFormStepIsValid(step.settings);
+      break;
+    case WorkflowActionType.WAIT_FOR_EVENT:
+      assertWaitForEventStepIsValid(step.settings);
       break;
     default:
       break;

@@ -1,44 +1,33 @@
 import { SubMatchingSelectControlContainer } from '@/spreadsheet-import/steps/components/MatchColumnsStep/components/SubMatchingSelectControlContainer';
 
-import { SpreadsheetMatchedOptions } from '@/spreadsheet-import/types/SpreadsheetMatchedOptions';
-import { useTheme } from '@emotion/react';
-import styled from '@emotion/styled';
-import { IconChevronDown } from 'twenty-ui/display';
-
-const StyledIconChevronDown = styled(IconChevronDown)`
-  color: ${({ theme }) => theme.font.color.tertiary};
-`;
+import { type SpreadsheetMatchedOptions } from '@/spreadsheet-import/types/SpreadsheetMatchedOptions';
+import { styled } from '@linaria/react';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledLabel = styled.span`
-  color: ${({ theme }) => theme.font.color.primary};
-  font-weight: ${({ theme }) => theme.font.weight.regular};
-  font-size: ${({ theme }) => theme.font.size.md};
+  color: ${themeCssVariables.font.color.primary};
+  font-size: ${themeCssVariables.font.size.md};
+  font-weight: ${themeCssVariables.font.weight.regular};
 `;
 
 const StyledControlLabel = styled.div`
   align-items: center;
   display: flex;
-  gap: ${({ theme }) => theme.spacing(1)};
+  gap: ${themeCssVariables.spacing[1]};
 `;
 
-export type SubMatchingSelectRowLeftSelectProps<T> = {
-  option: SpreadsheetMatchedOptions<T> | Partial<SpreadsheetMatchedOptions<T>>;
+export type SubMatchingSelectRowLeftSelectProps = {
+  option: SpreadsheetMatchedOptions | Partial<SpreadsheetMatchedOptions>;
 };
 
-export const SubMatchingSelectRowLeftSelect = <T extends string>({
+export const SubMatchingSelectRowLeftSelect = ({
   option,
-}: SubMatchingSelectRowLeftSelectProps<T>) => {
-  const theme = useTheme();
-
+}: SubMatchingSelectRowLeftSelectProps) => {
   return (
     <SubMatchingSelectControlContainer cursor="default">
       <StyledControlLabel>
         <StyledLabel>{option.entry}</StyledLabel>
       </StyledControlLabel>
-      <StyledIconChevronDown
-        size={theme.font.size.md}
-        color={theme.font.color.tertiary}
-      />
     </SubMatchingSelectControlContainer>
   );
 };

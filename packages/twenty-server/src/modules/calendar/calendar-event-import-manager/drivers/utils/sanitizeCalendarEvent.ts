@@ -1,6 +1,6 @@
 import { isDefined } from 'twenty-shared/utils';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export const sanitizeCalendarEvent = <T extends Record<string, any>>(
   event: T,
   propertiesToSanitize: (keyof T)[],
@@ -23,5 +23,5 @@ export const sanitizeCalendarEvent = <T extends Record<string, any>>(
 };
 
 const sanitizeString = (value: string): string => {
-  return value.replace('\u0000', '');
+  return value.replace('\u0000', '').replace('\x00', '').replace('\x7f', '');
 };

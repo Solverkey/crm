@@ -19,7 +19,7 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'correct-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(productUpdatedPayload))
@@ -30,14 +30,13 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'correct-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(priceCreatedPayload))
       .expect(200)
       .then((res) => {
         expect(res.body.stripePriceId).toBeDefined();
-        expect(res.body.stripeMeterId).toBeDefined();
       });
   });
   it('should handle subscription.created webhook event', async () => {
@@ -52,7 +51,7 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'correct-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(subscriptionCreatedPayload))
@@ -64,7 +63,7 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'correct-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(entitlementUpdatedPayload))
@@ -84,7 +83,7 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'correct-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(entitlementUpdatedPayload))
@@ -103,7 +102,7 @@ describe('BillingController (integration)', () => {
 
     await client
       .post('/webhooks/stripe')
-      .set('Authorization', `Bearer ${ADMIN_ACCESS_TOKEN}`)
+      .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
       .set('stripe-signature', 'invalid-signature')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(entitlementUpdatedPayload))

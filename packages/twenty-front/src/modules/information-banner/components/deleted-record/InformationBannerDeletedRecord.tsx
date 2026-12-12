@@ -1,7 +1,8 @@
 import { InformationBanner } from '@/information-banner/components/InformationBanner';
 import { useRestoreManyRecords } from '@/object-record/hooks/useRestoreManyRecords';
-import styled from '@emotion/styled';
-import { IconRefresh } from 'twenty-ui/display';
+import { styled } from '@linaria/react';
+import { IconRefresh } from 'twenty-ui/icon';
+import { useLingui } from '@lingui/react/macro';
 
 const StyledInformationBannerDeletedRecord = styled.div`
   height: 40px;
@@ -19,6 +20,7 @@ export const InformationBannerDeletedRecord = ({
   recordId: string;
   objectNameSingular: string;
 }) => {
+  const { t } = useLingui();
   const { restoreManyRecords } = useRestoreManyRecords({
     objectNameSingular,
   });
@@ -26,9 +28,10 @@ export const InformationBannerDeletedRecord = ({
   return (
     <StyledInformationBannerDeletedRecord>
       <InformationBanner
-        variant="danger"
-        message={`This record has been deleted`}
-        buttonTitle="Restore"
+        componentInstanceId="information-banner-deleted-record"
+        status="error"
+        message={t`This record has been deleted`}
+        buttonTitle={t`Restore`}
         buttonIcon={IconRefresh}
         buttonOnClick={() => restoreManyRecords({ idsToRestore: [recordId] })}
       />

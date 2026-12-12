@@ -1,36 +1,90 @@
-import { OBJECT_SETTINGS_WIDTH } from '@/settings/data-model/constants/ObjectSettings';
-import { useIsMobile } from '@/ui/utilities/responsive/hooks/useIsMobile';
+import { SETTINGS_CONTENT_MAX_WIDTH } from '@/settings/constants/SettingsContentMaxWidth';
+import { useIsMobile } from 'twenty-ui/utilities';
+import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
+import { useWorkspaceSurfaceScopedComponentInstanceId } from '@/ui/layout/hooks/useWorkspaceSurfaceScopedComponentInstanceId';
 import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
-import styled from '@emotion/styled';
-import { ReactNode } from 'react';
-import { isDefined } from 'twenty-shared/utils';
+import { useScrollRestoration } from '@/ui/utilities/scroll/hooks/useScrollRestoration';
+import { styled } from '@linaria/react';
+import { type ReactNode } from 'react';
+import { matchPath, useLocation } from 'react-router-dom';
+import { SettingsPath } from 'twenty-shared/types';
+import { getSettingsPath, isDefined } from 'twenty-shared/utils';
+import { themeCssVariables } from 'twenty-ui/theme';
+
+const SETTINGS_PATHS_BY_LENGTH = Object.values(SettingsPath).sort(
+  (a, b) => b.length - a.length,
+);
+
+const getMatchingSettingsPath = (pathname: string) =>
+  SETTINGS_PATHS_BY_LENGTH.find((path) => {
+    const settingsPath = getSettingsPath(path);
+    const match = matchPath(settingsPath, pathname);
+
+    return isDefined(match);
+  });
 
 const StyledSettingsPageContainer = styled.div<{
   width?: number;
+  isMobile?: boolean;
+  isInSidePanel?: boolean;
+  overflow?: 'auto' | 'visible';
 }>`
+  --settings-page-container-padding-top: ${({ isInSidePanel }) =>
+    isInSidePanel
+      ? themeCssVariables.spacing[4]
+      : themeCssVariables.spacing[6]};
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(8)};
-  overflow: auto;
-  padding: ${({ theme }) => theme.spacing(6, 8, 8)};
-  width: ${({ width }) => {
+  gap: ${themeCssVariables.spacing[8]};
+  margin: 0 auto;
+  max-width: ${SETTINGS_CONTENT_MAX_WIDTH}px;
+  overflow: ${({ overflow = 'auto' }) => overflow};
+  padding: var(--settings-page-container-padding-top)
+    ${({ isInSidePanel }) =>
+      isInSidePanel
+        ? themeCssVariables.spacing[4]
+        : themeCssVariables.spacing[8]}
+    ${themeCssVariables.spacing[8]};
+  padding-bottom: ${themeCssVariables.spacing[20]};
+  width: ${({ width, isMobile }) => {
     if (isDefined(width)) {
       return width + 'px';
     }
-    if (useIsMobile()) {
+    if (isMobile) {
       return 'unset';
     }
-    return OBJECT_SETTINGS_WIDTH + 'px';
+    return '100%';
   }};
-  padding-bottom: ${({ theme }) => theme.spacing(20)};
 `;
 
 export const SettingsPageContainer = ({
   children,
+  overflow = 'auto',
 }: {
   children: ReactNode;
-}) => (
-  <ScrollWrapper componentInstanceId={'scroll-wrapper-settings-page-container'}>
-    <StyledSettingsPageContainer>{children}</StyledSettingsPageContainer>
-  </ScrollWrapper>
-);
+  overflow?: 'auto' | 'visible';
+}) => {
+  const isMobile = useIsMobile();
+  const workspaceSurface = useWorkspaceSurface();
+  const location = useLocation();
+  const settingsPath = getMatchingSettingsPath(location.pathname);
+
+  const componentInstanceId = useWorkspaceSurfaceScopedComponentInstanceId(
+    `scroll-wrapper-settings-page-container-${settingsPath}`,
+  );
+
+  useScrollRestoration(componentInstanceId);
+
+  return (
+    <ScrollWrapper componentInstanceId={componentInstanceId}>
+      <StyledSettingsPageContainer
+        isMobile={isMobile}
+        isInSidePanel={workspaceSurface.type === 'side-panel'}
+        overflow={overflow}
+      >
+        {children}
+      </StyledSettingsPageContainer>
+    </ScrollWrapper>
+  );
+};

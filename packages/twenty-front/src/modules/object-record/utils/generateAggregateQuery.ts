@@ -1,7 +1,7 @@
 import gql from 'graphql-tag';
 
-import { ObjectMetadataItem } from '@/object-metadata/types/ObjectMetadataItem';
-import { RecordGqlFields } from '@/object-record/graphql/types/RecordGqlFields';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { type RecordGqlFields } from 'twenty-shared/types';
 import { getAggregateQueryName } from '@/object-record/utils/getAggregateQueryName';
 import { capitalize } from 'twenty-shared/utils';
 
@@ -9,13 +9,10 @@ export const generateAggregateQuery = ({
   objectMetadataItem,
   recordGqlFields,
 }: {
-  objectMetadataItem: ObjectMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
   recordGqlFields: RecordGqlFields;
 }) => {
-  const selectedFields = Object.entries(recordGqlFields)
-    .filter(([_, shouldBeQueried]) => shouldBeQueried)
-    .map(([fieldName]) => fieldName)
-    .join('\n      ');
+  const selectedFields = Object.keys(recordGqlFields).join('\n      ');
 
   return gql`
     query ${getAggregateQueryName(objectMetadataItem.namePlural)}($filter: ${capitalize(

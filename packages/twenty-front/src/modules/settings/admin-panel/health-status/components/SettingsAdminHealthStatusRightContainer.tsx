@@ -1,18 +1,20 @@
-import { AdminPanelHealthServiceStatus } from '~/generated/graphql';
-import { Status } from 'twenty-ui/display';
+import { Status } from 'twenty-ui/primitives/data-display';
+import { AdminPanelHealthServiceStatus } from '~/generated-admin/graphql';
+import { useLingui } from '@lingui/react/macro';
 
 export const SettingsAdminHealthStatusRightContainer = ({
   status,
 }: {
   status: AdminPanelHealthServiceStatus;
 }) => {
+  const { t } = useLingui();
   return (
     <>
       {status === AdminPanelHealthServiceStatus.OPERATIONAL && (
-        <Status color="green" text="Operational" weight="medium" />
+        <Status color="green" weight="medium">{t`Operational`}</Status>
       )}
       {status === AdminPanelHealthServiceStatus.OUTAGE && (
-        <Status color="red" text="Outage" weight="medium" />
+        <Status color="red" weight="medium">{t`Outage`}</Status>
       )}
     </>
   );

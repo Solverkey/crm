@@ -1,9 +1,7 @@
-import { ContextStoreComponentInstanceContext } from '@/context-store/states/contexts/ContextStoreComponentInstanceContext';
-import { createComponentStateV2 } from '@/ui/utilities/state/component-state/utils/createComponentStateV2';
+import { createContextStoreComponentState } from '@/context-store/utils/createContextStoreComponentState';
 
 export const contextStoreCurrentObjectMetadataItemIdComponentState =
-  createComponentStateV2<string | undefined>({
+  createContextStoreComponentState({
     key: 'contextStoreCurrentObjectMetadataItemIdComponentState',
-    defaultValue: undefined,
-    componentInstanceContext: ContextStoreComponentInstanceContext,
+    fieldName: 'currentObjectMetadataItemId',
   });

@@ -1,11 +1,12 @@
-import styled from '@emotion/styled';
+import { styled } from '@linaria/react';
+import { RadioGroup } from 'twenty-ui/primitives/input';
 import { SettingsRadioCard } from '@/settings/components/SettingsRadioCard';
-import { IconComponent } from 'twenty-ui/display';
+import { type IconComponent } from 'twenty-ui/icon';
+import { themeCssVariables } from 'twenty-ui/theme';
 
 const StyledRadioCardContainer = styled.div`
-  display: flex;
   flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing(4)};
+  gap: ${themeCssVariables.spacing[4]};
 `;
 
 type SettingsRadioCardContainerProps = {
@@ -25,20 +26,21 @@ export const SettingsRadioCardContainer = ({
   onChange,
 }: SettingsRadioCardContainerProps) => {
   return (
-    <StyledRadioCardContainer role="radiogroup">
+    <RadioGroup
+      orientation="horizontal"
+      value={value}
+      onValueChange={onChange}
+      render={<StyledRadioCardContainer />}
+    >
       {options.map((option) => (
         <SettingsRadioCard
           key={option.value}
-          role="radio"
           value={option.value}
-          isSelected={value === option.value}
-          handleSelect={onChange}
           title={option.title}
           description={option.description}
           Icon={option.Icon}
-          ariaChecked={value === option.value}
         />
       ))}
-    </StyledRadioCardContainer>
+    </RadioGroup>
   );
 };

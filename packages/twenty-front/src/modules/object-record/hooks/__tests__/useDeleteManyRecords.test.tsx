@@ -2,7 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 
 import { getRecordFromCache } from '@/object-record/cache/utils/getRecordFromCache';
 import { updateRecordFromCache } from '@/object-record/cache/utils/updateRecordFromCache';
-import { computeDepthOneRecordGqlFieldsFromRecord } from '@/object-record/graphql/utils/computeDepthOneRecordGqlFieldsFromRecord';
+import { generateDepthRecordGqlFieldsFromRecord } from '@/object-record/graphql/record-gql-fields/utils/generateDepthRecordGqlFieldsFromRecord';
 import {
   personIds,
   personRecords,
@@ -12,12 +12,14 @@ import {
 } from '@/object-record/hooks/__mocks__/useDeleteManyRecords';
 import { useDeleteManyRecords } from '@/object-record/hooks/useDeleteManyRecords';
 import { useRefetchAggregateQueries } from '@/object-record/hooks/useRefetchAggregateQueries';
-import { ObjectRecord } from '@/object-record/types/ObjectRecord';
+import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { InMemoryCache } from '@apollo/client';
-import { MockedResponse } from '@apollo/client/testing';
+import { type MockedResponse } from '@apollo/client/testing';
 import { act } from 'react';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
-import { getMockPersonObjectMetadataItem } from '~/testing/mock-data/people';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
+
 const getDefaultMocks = (
   overrides?: Partial<MockedResponse>,
 ): MockedResponse[] => [
@@ -40,8 +42,8 @@ const mockRefetchAggregateQueries = jest.fn();
 (useRefetchAggregateQueries as jest.Mock).mockReturnValue({
   refetchAggregateQueries: mockRefetchAggregateQueries,
 });
-const objectMetadataItem = getMockPersonObjectMetadataItem();
-const objectMetadataItems = [objectMetadataItem];
+const objectMetadataItem = getMockObjectMetadataItemOrThrow('person');
+const objectMetadataItems = getTestEnrichedObjectMetadataItemsMock();
 const expectedCachedRecordsWithDeletedAt = personRecords.map(
   (personRecord) => ({
     ...personRecord,
@@ -60,7 +62,9 @@ describe('useDeleteManyRecords', () => {
         objectPermissionsByObjectMetadataId: {},
       });
       expect(cachedRecord).not.toBeNull();
-      if (cachedRecord === null) throw new Error('Should never occur');
+      if (cachedRecord === null) {
+        throw new Error('Should never occur');
+      }
       // TODO find a way to reverse assertion or be more strict
       expect(expectedRecord).toMatchObject(cachedRecord);
     });
@@ -117,9 +121,11 @@ describe('useDeleteManyRecords', () => {
           objectMetadataItem,
           objectMetadataItems,
           record,
-          recordGqlFields: computeDepthOneRecordGqlFieldsFromRecord({
+          recordGqlFields: generateDepthRecordGqlFieldsFromRecord({
+            objectMetadataItems: getTestEnrichedObjectMetadataItemsMock(),
             objectMetadataItem,
             record,
+            depth: 1,
           }),
           objectPermissionsByObjectMetadataId: {},
         }),
@@ -197,9 +203,7 @@ describe('useDeleteManyRecords', () => {
           });
           fail('Should have thrown an error');
         } catch (e) {
-          expect(e).toMatchInlineSnapshot(
-            `[ApolloError: Internal server error]`,
-          );
+          expect(e).toMatchInlineSnapshot(`[Error: Internal server error]`);
           assertCachedRecordsMatch(personRecords);
         }
       });

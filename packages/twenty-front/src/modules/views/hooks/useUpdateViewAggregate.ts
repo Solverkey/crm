@@ -1,46 +1,93 @@
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
-import { recordIndexKanbanAggregateOperationState } from '@/object-record/record-index/states/recordIndexKanbanAggregateOperationState';
-import { ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { useLoadRecordIndexStates } from '@/object-record/record-index/hooks/useLoadRecordIndexStates';
+import { RecordTableWidgetContext } from '@/object-record/record-table-widget/contexts/RecordTableWidgetContext';
+import { getViewPersistTarget } from '@/object-record/record-table-widget/utils/getViewPersistTarget';
+import { type ExtendedAggregateOperations } from '@/object-record/record-table/types/ExtendedAggregateOperations';
 import { convertExtendedAggregateOperationToAggregateOperation } from '@/object-record/utils/convertExtendedAggregateOperationToAggregateOperation';
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
-import { useUpdateView } from '@/views/hooks/useUpdateView';
-import { useCallback } from 'react';
-import { useSetRecoilState } from 'recoil';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { usePerformViewApiUpdate } from '@/views/hooks/internal/usePerformViewApiUpdate';
+import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
+import { useCallback, useContext } from 'react';
+import { isDefined } from 'twenty-shared/utils';
+import { type View as GqlView } from '~/generated-metadata/graphql';
 
 export const useUpdateViewAggregate = () => {
-  const currentViewId = useRecoilComponentValueV2(
+  const { canPersistChanges } = useCanPersistViewChanges();
+  const contextStoreCurrentViewId = useAtomComponentStateValue(
     contextStoreCurrentViewIdComponentState,
   );
-  const { updateView } = useUpdateView();
+  const { performViewApiUpdate } = usePerformViewApiUpdate();
+  const { loadRecordIndexStates } = useLoadRecordIndexStates();
 
-  const setRecordIndexKanbanAggregateOperationState = useSetRecoilState(
-    recordIndexKanbanAggregateOperationState,
-  );
+  const recordTableWidgetContext = useContext(RecordTableWidgetContext);
 
   const updateViewAggregate = useCallback(
-    ({
+    async ({
       kanbanAggregateOperationFieldMetadataId,
       kanbanAggregateOperation,
+      objectMetadataItem,
     }: {
       kanbanAggregateOperationFieldMetadataId: string | null;
       kanbanAggregateOperation: ExtendedAggregateOperations | null;
+      objectMetadataItem: EnrichedObjectMetadataItem;
     }) => {
-      const convertedKanbanAggregateOperation =
-        convertExtendedAggregateOperationToAggregateOperation(
-          kanbanAggregateOperation,
-        );
-      updateView({
-        id: currentViewId,
-        kanbanAggregateOperationFieldMetadataId,
-        kanbanAggregateOperation: convertedKanbanAggregateOperation,
+      const convertedKanbanAggregateOperation = isDefined(
+        kanbanAggregateOperation,
+      )
+        ? convertExtendedAggregateOperationToAggregateOperation(
+            kanbanAggregateOperation,
+          )
+        : null;
+
+      const persistTarget = getViewPersistTarget(recordTableWidgetContext);
+
+      if (persistTarget.target === 'none') {
+        return;
+      }
+
+      if (persistTarget.target === 'pageLayoutDraft') {
+        persistTarget.widgetContext.updateViewDraft({
+          kanbanAggregateOperationFieldMetadataId,
+          kanbanAggregateOperation: convertedKanbanAggregateOperation,
+        });
+        return;
+      }
+
+      if (!canPersistChanges) {
+        return;
+      }
+
+      if (!isDefined(contextStoreCurrentViewId)) {
+        return;
+      }
+
+      const updatedViewResult = await performViewApiUpdate({
+        id: contextStoreCurrentViewId,
+        input: {
+          kanbanAggregateOperationFieldMetadataId,
+          kanbanAggregateOperation: convertedKanbanAggregateOperation,
+        },
       });
 
-      setRecordIndexKanbanAggregateOperationState({
-        operation: kanbanAggregateOperation,
-        fieldMetadataId: kanbanAggregateOperationFieldMetadataId,
-      });
+      if (updatedViewResult.status === 'successful') {
+        const updatedView = updatedViewResult.response.data
+          ?.updateView as GqlView;
+
+        if (!isDefined(updatedView)) {
+          return;
+        }
+
+        loadRecordIndexStates(updatedView, objectMetadataItem);
+      }
     },
-    [currentViewId, updateView, setRecordIndexKanbanAggregateOperationState],
+    [
+      canPersistChanges,
+      contextStoreCurrentViewId,
+      performViewApiUpdate,
+      loadRecordIndexStates,
+      recordTableWidgetContext,
+    ],
   );
 
   return {

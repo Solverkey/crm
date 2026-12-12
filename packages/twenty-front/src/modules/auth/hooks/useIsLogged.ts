@@ -1,8 +1,5 @@
-import { useRecoilState } from 'recoil';
+import { isCookieAuthActiveState } from '@/auth/states/isCookieAuthActiveState';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 
-import { tokenPairState } from '../states/tokenPairState';
-
-export const useIsLogged = (): boolean => {
-  const [tokenPair] = useRecoilState(tokenPairState);
-  return !!tokenPair;
-};
+export const useIsLogged = (): boolean =>
+  useAtomStateValue(isCookieAuthActiveState);

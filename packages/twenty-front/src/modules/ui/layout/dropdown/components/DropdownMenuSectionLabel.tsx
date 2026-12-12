@@ -1,16 +1,15 @@
-import styled from '@emotion/styled';
+import { themeCssVariables } from 'twenty-ui/theme';
+import { styled } from '@linaria/react';
 
 const StyledDropdownMenuSectionLabel = styled.div`
-  background-color: ${({ theme }) => theme.background.transparent.lighter};
-  color: ${({ theme }) => theme.font.color.light};
-  min-height: 20px;
-  width: auto;
-  font-size: ${({ theme }) => theme.font.size.xxs};
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-left: ${({ theme }) => theme.spacing(1)};
+  box-sizing: border-box;
+  color: ${themeCssVariables.font.color.tertiary};
+  font-size: ${themeCssVariables.font.size.xs};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  line-height: ${themeCssVariables.text.lineHeight.md};
+  padding: ${themeCssVariables.spacing[2]} ${themeCssVariables.spacing[2]} 0;
   user-select: none;
+  width: 100%;
 `;
 
 export type DropdownMenuSectionLabelProps = {
@@ -21,6 +20,8 @@ export const DropdownMenuSectionLabel = ({
   label,
 }: DropdownMenuSectionLabelProps) => {
   return (
-    <StyledDropdownMenuSectionLabel>{label}</StyledDropdownMenuSectionLabel>
+    <StyledDropdownMenuSectionLabel data-dropdown-menu-section-label>
+      {label}
+    </StyledDropdownMenuSectionLabel>
   );
 };

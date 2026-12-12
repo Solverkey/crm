@@ -1,23 +1,31 @@
-import { objectMetadataItemsState } from '@/object-metadata/states/objectMetadataItemsState';
-import { useRecoilValue } from 'recoil';
-import { isDefined } from 'twenty-shared/utils';
+import { useCallback } from 'react';
 
-export const useGetFieldMetadataItemById = () => {
-  const objectMetadataItems = useRecoilValue(objectMetadataItemsState);
+import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
+import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
+import { getFieldMetadataItemByIdOrThrow } from '@/object-metadata/utils/getFieldMetadataItemByIdOrThrow';
+import { useStore } from 'jotai';
 
-  const getFieldMetadataItemById = (fieldMetadataId: string) => {
-    const fieldMetadataItem = objectMetadataItems
-      .flatMap((objectMetadataItem) => objectMetadataItem.fields)
-      .find((field) => field.id === fieldMetadataId);
+type GetFieldMetadataItemByIdOrThrowResult = {
+  fieldMetadataItem: FieldMetadataItem;
+  objectMetadataItem: EnrichedObjectMetadataItem;
+};
 
-    if (!isDefined(fieldMetadataItem)) {
-      throw new Error(
-        `Field metadata item not found for id ${fieldMetadataId}`,
-      );
-    }
+export const useGetFieldMetadataItemByIdOrThrow = () => {
+  const store = useStore();
+  const getFieldMetadataItemByIdOrThrowCallback = useCallback(
+    (fieldMetadataId: string): GetFieldMetadataItemByIdOrThrowResult => {
+      const objectMetadataItems = store.get(objectMetadataItemsSelector.atom);
 
-    return fieldMetadataItem;
+      return getFieldMetadataItemByIdOrThrow({
+        fieldMetadataId,
+        objectMetadataItems,
+      });
+    },
+    [store],
+  );
+
+  return {
+    getFieldMetadataItemByIdOrThrow: getFieldMetadataItemByIdOrThrowCallback,
   };
-
-  return { getFieldMetadataItemById };
 };

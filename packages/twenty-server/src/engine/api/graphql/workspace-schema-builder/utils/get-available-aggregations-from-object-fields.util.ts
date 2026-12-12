@@ -1,13 +1,11 @@
 import { GraphQLISODateTime } from '@nestjs/graphql';
 
-import { GraphQLFloat, GraphQLInt, GraphQLScalarType } from 'graphql';
+import { GraphQLFloat, GraphQLInt, type GraphQLScalarType } from 'graphql';
 import { FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION } from 'twenty-shared/constants';
-import { FieldMetadataType } from 'twenty-shared/types';
+import { AggregateOperations, FieldMetadataType } from 'twenty-shared/types';
 import { capitalize, isFieldMetadataDateKind } from 'twenty-shared/utils';
 
-import { FieldMetadataInterface } from 'src/engine/metadata-modules/field-metadata/interfaces/field-metadata.interface';
-
-import { AggregateOperations } from 'src/engine/api/graphql/graphql-query-runner/constants/aggregate-operations.constant';
+import { type OrmFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/orm-flat-field-metadata.type';
 import { getSubfieldsForAggregateOperation } from 'src/engine/twenty-orm/utils/get-subfields-for-aggregate-operation.util';
 
 export type AggregationField = {
@@ -21,7 +19,7 @@ export type AggregationField = {
 };
 
 export const getAvailableAggregationsFromObjectFields = (
-  fields: FieldMetadataInterface[],
+  fields: Pick<OrmFlatFieldMetadata, 'name' | 'type'>[],
 ): Record<string, AggregationField> => {
   return fields.reduce<Record<string, AggregationField>>(
     (acc, field) => {
@@ -146,6 +144,31 @@ export const getAvailableAggregationsFromObjectFields = (
             aggregateOperation: AggregateOperations.SUM,
           };
           break;
+        case FieldMetadataType.RATING:
+          acc[`min${capitalize(field.name)}`] = {
+            type: GraphQLFloat,
+            description: `Minimum rating contained in the field ${field.name}`,
+            fromField: field.name,
+            fromFieldType: field.type,
+            aggregateOperation: AggregateOperations.MIN,
+          };
+
+          acc[`max${capitalize(field.name)}`] = {
+            type: GraphQLFloat,
+            description: `Maximum rating contained in the field ${field.name}`,
+            fromField: field.name,
+            fromFieldType: field.type,
+            aggregateOperation: AggregateOperations.MAX,
+          };
+
+          acc[`avg${capitalize(field.name)}`] = {
+            type: GraphQLFloat,
+            description: `Average rating contained in the field ${field.name}`,
+            fromField: field.name,
+            fromFieldType: field.type,
+            aggregateOperation: AggregateOperations.AVG,
+          };
+          break;
         case FieldMetadataType.CURRENCY:
           acc[`min${capitalize(field.name)}AmountMicros`] = {
             type: GraphQLFloat,
@@ -162,6 +185,7 @@ export const getAvailableAggregationsFromObjectFields = (
             description: `Maximal amount contained in the field ${field.name}`,
             fromField: field.name,
             fromSubFields: getSubfieldsForAggregateOperation(field.type),
+            subFieldForNumericOperation: 'amountMicros',
             fromFieldType: field.type,
             aggregateOperation: AggregateOperations.MAX,
           };
@@ -171,6 +195,7 @@ export const getAvailableAggregationsFromObjectFields = (
             description: `Sum of amounts contained in the field ${field.name}`,
             fromField: field.name,
             fromSubFields: getSubfieldsForAggregateOperation(field.type),
+            subFieldForNumericOperation: 'amountMicros',
             fromFieldType: field.type,
             aggregateOperation: AggregateOperations.SUM,
           };
@@ -180,6 +205,7 @@ export const getAvailableAggregationsFromObjectFields = (
             description: `Average amount contained in the field ${field.name}`,
             fromField: field.name,
             fromSubFields: getSubfieldsForAggregateOperation(field.type),
+            subFieldForNumericOperation: 'amountMicros',
             fromFieldType: field.type,
             aggregateOperation: AggregateOperations.AVG,
           };

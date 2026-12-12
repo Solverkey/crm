@@ -1,12 +1,13 @@
-import { useRecoilComponentValueV2 } from '@/ui/utilities/state/component-state/hooks/useRecoilComponentValueV2';
+import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { flowComponentState } from '@/workflow/states/flowComponentState';
 import { isDefined } from 'twenty-shared/utils';
+import { doNotTranslate } from 'twenty-shared/i18n';
 
 export const useFlowOrThrow = () => {
-  const flow = useRecoilComponentValueV2(flowComponentState);
+  const flow = useAtomComponentStateValue(flowComponentState);
 
   if (!isDefined(flow)) {
-    throw new Error('Expected the flow to be defined');
+    throw new Error(doNotTranslate('Expected the flow to be defined'));
   }
 
   return flow;

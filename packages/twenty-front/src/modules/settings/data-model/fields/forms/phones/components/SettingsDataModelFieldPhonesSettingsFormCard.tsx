@@ -1,45 +1,73 @@
-import styled from '@emotion/styled';
+import { SettingsPreviewCard } from '@/settings/components/SettingsPreviewCard';
 
-import { FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
-
-import { SettingsDataModelPreviewFormCard } from '@/settings/data-model/components/SettingsDataModelPreviewFormCard';
-
-import { SettingsDataModelFieldPhonesForm } from '@/settings/data-model/fields/forms/phones/components/SettingsDataModelFieldPhonesForm';
+import { SettingsCardSeparator } from '@/settings/components/SettingsCardSeparator';
+import { SettingsDataModelFieldIsUniqueForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldIsUniqueForm';
+import { SettingsDataModelFieldMaxValuesForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldMaxValuesForm';
+import { SettingsDataModelFieldOnClickActionForm } from '@/settings/data-model/fields/forms/components/SettingsDataModelFieldOnClickActionForm';
 import {
-  SettingsDataModelFieldPreviewCard,
-  SettingsDataModelFieldPreviewCardProps,
-} from '@/settings/data-model/fields/preview/components/SettingsDataModelFieldPreviewCard';
+  SettingsDataModelFieldPhonesForm,
+  type SettingsDataModelFieldPhonesFormValues,
+} from '@/settings/data-model/fields/forms/phones/components/SettingsDataModelFieldPhonesForm';
+import { SettingsDataModelFieldPreviewWidget } from '@/settings/data-model/fields/preview/components/SettingsDataModelFieldPreviewWidget';
+import { useFormContext } from 'react-hook-form';
+import { FieldMetadataType } from 'twenty-shared/types';
+import { type SettingsDataModelFieldEditFormValues } from '@/settings/data-model/types/SettingsDataModelFieldEditFormValues';
 
 type SettingsDataModelFieldPhonesSettingsFormCardProps = {
   disabled?: boolean;
-  fieldMetadataItem: Pick<
-    FieldMetadataItem,
-    'icon' | 'label' | 'type' | 'defaultValue'
-  >;
-} & Pick<SettingsDataModelFieldPreviewCardProps, 'objectMetadataItem'>;
-
-const StyledFieldPreviewCard = styled(SettingsDataModelFieldPreviewCard)`
-  flex: 1 1 100%;
-`;
+  existingFieldMetadataId: string;
+  objectNameSingular: string;
+};
 
 export const SettingsDataModelFieldPhonesSettingsFormCard = ({
   disabled,
-  fieldMetadataItem,
-  objectMetadataItem,
+  existingFieldMetadataId,
+  objectNameSingular,
 }: SettingsDataModelFieldPhonesSettingsFormCardProps) => {
+  const { watch } = useFormContext<
+    SettingsDataModelFieldPhonesFormValues &
+      SettingsDataModelFieldEditFormValues
+  >();
+
   return (
-    <SettingsDataModelPreviewFormCard
+    <SettingsPreviewCard
       preview={
-        <StyledFieldPreviewCard
-          fieldMetadataItem={fieldMetadataItem}
-          objectMetadataItem={objectMetadataItem}
+        <SettingsDataModelFieldPreviewWidget
+          fieldMetadataItem={{
+            type: FieldMetadataType.PHONES,
+            label: watch('label'),
+            icon: watch('icon'),
+            settings: watch('settings') ?? null,
+          }}
+          objectNameSingular={objectNameSingular}
         />
       }
-      form={
-        <SettingsDataModelFieldPhonesForm
-          disabled={disabled}
-          fieldMetadataItem={fieldMetadataItem}
-        />
+      content={
+        <>
+          <SettingsDataModelFieldPhonesForm
+            disabled={disabled}
+            existingFieldMetadataId={existingFieldMetadataId}
+          />
+          <SettingsCardSeparator />
+          <SettingsDataModelFieldMaxValuesForm
+            disabled={disabled}
+            existingFieldMetadataId={existingFieldMetadataId}
+            fieldType={FieldMetadataType.PHONES}
+          />
+          <SettingsCardSeparator />
+          <SettingsDataModelFieldOnClickActionForm
+            disabled={disabled}
+            existingFieldMetadataId={existingFieldMetadataId}
+            fieldType={FieldMetadataType.PHONES}
+          />
+          <SettingsCardSeparator />
+          <SettingsDataModelFieldIsUniqueForm
+            fieldType={FieldMetadataType.PHONES}
+            existingFieldMetadataId={existingFieldMetadataId}
+            objectNameSingular={objectNameSingular}
+            disabled={disabled}
+          />
+        </>
       }
     />
   );

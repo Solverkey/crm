@@ -1,22 +1,22 @@
-import { Meta, StoryObj } from '@storybook/react';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 
-import { ComponentWithRecoilScopeDecorator } from '~/testing/decorators/ComponentWithRecoilScopeDecorator';
-import { SnackBarDecorator } from '~/testing/decorators/SnackBarDecorator';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
 
+import { SpreadsheetImportStepperContainer } from '@/spreadsheet-import/steps/components/SpreadsheetImportStepperContainer';
 import { stepBarInternalState } from '@/ui/navigation/step-bar/states/stepBarInternalState';
-import { I18nFrontDecorator } from '~/testing/decorators/I18nFrontDecorator';
-import { SpreadsheetImportStepperContainer } from '../SpreadsheetImportStepperContainer';
+import { ContextStoreDecorator } from '~/testing/decorators/ContextStoreDecorator';
+import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
 
 const meta: Meta<typeof SpreadsheetImportStepperContainer> = {
   title: 'Modules/SpreadsheetImport/Steps',
   component: SpreadsheetImportStepperContainer,
   decorators: [
-    ComponentWithRecoilScopeDecorator,
-    SnackBarDecorator,
-    I18nFrontDecorator,
+    ToastDecorator,
+    ObjectMetadataItemsDecorator,
+    ContextStoreDecorator,
   ],
   parameters: {
-    initialRecoilState: {
+    initialState: {
       [stepBarInternalState.key]: { activeStep: 0 },
     },
   },

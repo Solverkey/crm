@@ -1,6 +1,9 @@
 **/**/.env
 .DS_Store
 /.idea
+.claude/*
+!.claude/settings.json
+!.claude/skills/
 **/**/node_modules/
 .cache
 
@@ -9,6 +12,9 @@
 
 .nx/installation
 .nx/cache
+.nx/workspace-data
+.nx/nxw.js
+.nx/migrate-runs
 
 .pnp.*
 .yarn/*
@@ -26,7 +32,7 @@ coverage
 dist
 storybook-static
 *.tsbuildinfo
-.eslintcache
+.oxlintcache
 .nyc_output
 test-results/
 dump.rdb
@@ -46,3 +52,22 @@ dump.rdb
 .react-email/
 
 mcp.json
+/.junie/
+/.agents/plugins/marketplace.json
+TRANSLATION_QA_REPORT.md
+.playwright-mcp/
+.playwright-cli/
+output/playwright/
+screenshots/
+!**/public/screenshots/
+!**/assets/screenshots/
+
+# local graphify knowledge-graph output (never commit)
+**/graphify-out/
+
+# Local scratch scripts
+/.verify*.mjs
+/.shot*.mjs
+/.diag*.mjs
+/.compare*.mjs
+/.narrow*.mjs

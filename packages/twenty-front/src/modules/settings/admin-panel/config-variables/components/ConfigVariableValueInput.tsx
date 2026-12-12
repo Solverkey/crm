@@ -1,17 +1,17 @@
 import { useLingui } from '@lingui/react/macro';
 
 import { isConfigVariablesInDbEnabledState } from '@/client-config/states/isConfigVariablesInDbEnabledState';
-import { TextInputV2 } from '@/ui/input/components/TextInputV2';
-import styled from '@emotion/styled';
-import { useRecoilValue } from 'recoil';
-import { ConfigVariableValue } from 'twenty-shared/types';
-import { ConfigVariable } from '~/generated/graphql';
+import { TextInput } from '@/ui/input/components/TextInput';
+import { styled } from '@linaria/react';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { type ConfigVariableValue } from 'twenty-shared/types';
+import { type ConfigVariable } from '~/generated-admin/graphql';
 import { ConfigVariableDatabaseInput } from './ConfigVariableDatabaseInput';
 
 type ConfigVariableValueInputProps = {
   variable: ConfigVariable;
   value: ConfigVariableValue;
-  onChange: (value: string | number | boolean | string[] | null) => void;
+  onChange: (value: ConfigVariableValue) => void;
   disabled?: boolean;
 };
 
@@ -26,7 +26,7 @@ export const ConfigVariableValueInput = ({
   disabled,
 }: ConfigVariableValueInputProps) => {
   const { t } = useLingui();
-  const isConfigVariablesInDbEnabled = useRecoilValue(
+  const isConfigVariablesInDbEnabled = useAtomStateValue(
     isConfigVariablesInDbEnabledState,
   );
 
@@ -41,16 +41,15 @@ export const ConfigVariableValueInput = ({
           options={variable.options}
           disabled={disabled}
           placeholder={
-            disabled ? 'Undefined' : t`Enter a value to store in database`
+            disabled
+              ? t`Undefined`
+              : variable.isSensitive
+                ? t`Enter a new secret value`
+                : t`Enter a value to store in database`
           }
         />
       ) : (
-        <TextInputV2
-          value={String(value)}
-          disabled
-          label={t`Value`}
-          fullWidth
-        />
+        <TextInput value={String(value)} disabled label={t`Value`} fullWidth />
       )}
     </StyledValueContainer>
   );

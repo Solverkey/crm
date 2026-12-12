@@ -1,34 +1,43 @@
-import { Meta, StoryObj } from '@storybook/react';
+import { type Meta, type StoryObj } from '@storybook/react-vite';
 import { HttpResponse, graphql } from 'msw';
 
-import { TimelineActivities } from '@/activities/timeline-activities/components/TimelineActivities';
+import { TimelineCard } from '@/activities/timeline-activities/components/TimelineCard';
 import { TimelineActivityContext } from '@/activities/timeline-activities/contexts/TimelineActivityContext';
-import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
-import { SnackBarDecorator } from '~/testing/decorators/SnackBarDecorator';
-import { mockedTimelineActivities } from '~/testing/mock-data/timeline-activities';
+import { LayoutRenderingProvider } from '@/ui/layout/contexts/LayoutRenderingContext';
+import { StandardObjectNameSingular } from 'twenty-shared/types';
 import { ComponentDecorator } from 'twenty-ui/testing';
+import { PageLayoutType } from '~/generated-metadata/graphql';
+import { MemoryRouterDecorator } from '~/testing/decorators/MemoryRouterDecorator';
+import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
+import { mockedTimelineActivityRecords } from '~/testing/mock-data/generated/data/timelineActivities/mock-timelineActivities-data';
 
-const meta: Meta<typeof TimelineActivities> = {
-  title: 'Modules/TimelineActivities/TimelineActivities',
-  component: TimelineActivities,
+const meta: Meta<typeof TimelineCard> = {
+  title: 'Modules/TimelineActivities/TimelineCard',
+  component: TimelineCard,
   decorators: [
+    MemoryRouterDecorator,
     ComponentDecorator,
     ObjectMetadataItemsDecorator,
-    SnackBarDecorator,
+    ToastDecorator,
     (Story) => {
       return (
-        <TimelineActivityContext.Provider value={{ recordId: 'mock-id' }}>
-          <Story />
-        </TimelineActivityContext.Provider>
+        <LayoutRenderingProvider
+          value={{
+            targetRecordIdentifier: {
+              id: '1',
+              targetObjectNameSingular: StandardObjectNameSingular.Company,
+            },
+            layoutType: PageLayoutType.RECORD_PAGE,
+          }}
+        >
+          <TimelineActivityContext.Provider value={{ recordId: 'mock-id' }}>
+            <Story />
+          </TimelineActivityContext.Provider>
+        </LayoutRenderingProvider>
       );
     },
   ],
-  args: {
-    targetableObject: {
-      id: '1',
-      targetObjectNameSingular: 'company',
-    },
-  },
   parameters: {
     msw: {
       handlers: [
@@ -51,9 +60,9 @@ const meta: Meta<typeof TimelineActivities> = {
           return HttpResponse.json({
             data: {
               timelineActivities: {
-                edges: mockedTimelineActivities.map((activity) => ({
-                  node: activity,
-                  cursor: activity.id,
+                edges: mockedTimelineActivityRecords.map((record) => ({
+                  node: record,
+                  cursor: record.id,
                 })),
                 pageInfo: {
                   hasNextPage: false,
@@ -71,6 +80,6 @@ const meta: Meta<typeof TimelineActivities> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof TimelineActivities>;
+type Story = StoryObj<typeof TimelineCard>;
 
 export const Default: Story = {};

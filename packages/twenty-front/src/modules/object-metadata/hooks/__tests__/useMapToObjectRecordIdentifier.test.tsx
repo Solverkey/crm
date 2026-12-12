@@ -13,6 +13,7 @@ describe('useMapToObjectRecordIdentifier', () => {
       () => {
         const { mapToObjectRecordIdentifier } = useMapToObjectRecordIdentifier({
           objectNameSingular: 'person',
+          allowRequestsToTwentyIcons: true,
         });
 
         return mapToObjectRecordIdentifier({
@@ -30,7 +31,7 @@ describe('useMapToObjectRecordIdentifier', () => {
       id: 'id',
       name: 'Sheldon Cooper',
       avatarUrl: '',
-      avatarType: 'rounded',
+      avatarShape: 'circle',
       linkToShowPage: '/object/person/id',
     });
   });

@@ -1,5 +1,5 @@
-import { WorkflowDiagram } from '@/workflow/workflow-diagram/types/WorkflowDiagram';
-import { mergeWorkflowDiagrams } from '../mergeWorkflowDiagrams';
+import { type WorkflowDiagram } from '@/workflow/workflow-diagram/types/WorkflowDiagram';
+import { mergeWorkflowDiagrams } from '@/workflow/workflow-diagram/utils/mergeWorkflowDiagrams';
 
 it('Preserves the properties defined in the previous version but not in the next one', () => {
   const previousDiagram: WorkflowDiagram = {
@@ -9,6 +9,8 @@ it('Preserves the properties defined in the previous version but not in the next
           nodeType: 'action',
           name: '',
           actionType: 'CODE',
+          hasNextStepIds: false,
+          stepId: '',
         },
         id: '1',
         position: { x: 0, y: 0 },
@@ -24,6 +26,8 @@ it('Preserves the properties defined in the previous version but not in the next
           nodeType: 'action',
           name: '',
           actionType: 'CODE',
+          hasNextStepIds: false,
+          stepId: '',
         },
         id: '1',
         position: { x: 0, y: 0 },
@@ -40,8 +44,10 @@ it('Preserves the properties defined in the previous version but not in the next
     {
       "data": {
         "actionType": "CODE",
+        "hasNextStepIds": false,
         "name": "",
         "nodeType": "action",
+        "stepId": "",
       },
       "id": "1",
       "position": {
@@ -63,6 +69,8 @@ it('Replaces duplicated properties with the next value', () => {
           nodeType: 'action',
           name: '',
           actionType: 'CODE',
+          hasNextStepIds: false,
+          stepId: '',
         },
         id: '1',
         position: { x: 0, y: 0 },
@@ -77,6 +85,8 @@ it('Replaces duplicated properties with the next value', () => {
           nodeType: 'action',
           name: '2',
           actionType: 'CODE',
+          hasNextStepIds: false,
+          stepId: '',
         },
         id: '1',
         position: { x: 0, y: 0 },
@@ -93,15 +103,16 @@ it('Replaces duplicated properties with the next value', () => {
     {
       "data": {
         "actionType": "CODE",
+        "hasNextStepIds": false,
         "name": "2",
         "nodeType": "action",
+        "stepId": "",
       },
       "id": "1",
       "position": {
         "x": 0,
         "y": 0,
       },
-      "selected": undefined,
     },
   ],
 }
