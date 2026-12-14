@@ -77,7 +77,7 @@ Ubicación **Circular Universe** (`0ef54cb9-…`): activa, con WhatsApp y salien
 
 | Canal | Campaña | Estado | Qué falta (solo desde el panel de SKAI) |
 |---|---|---|---|
-| WhatsApp | `2953130d-5164-47c1-9f02-5fa195cd8b28` — plantilla `skai_campaign_message_with_name` (`nombre`, `mensaje`) | Borrador | Asignar el número de pruebas **+34 941 71 02 28** a la ubicación (pestaña *WhatsApp*); después, publicar y activar. |
+| WhatsApp | `2953130d-5164-47c1-9f02-5fa195cd8b28` — plantilla `skai_campaign_message_with_name` (`nombre`, `mensaje`) | Publicada y activa | Nada. Sale por el número de pruebas **+34 941 71 02 28**; cuando haya número definitivo, se cambia en la ubicación. Probada de punta a punta desde Twenty el 14/12/2026. |
 | Correo | `2177173e-95eb-4b14-a995-7f93df2df9f2` — asunto `{{asunto}}`, cuerpo `{{mensaje}}` | Borrador | El dominio compartido `holasoyskai.com` no vale para campañas: dar de alta y verificar un dominio propio de Solverkey, cambiarlo en la ubicación y en la campaña, y publicar. |
 | Llamada | `ddd535ff-9599-48c6-b2a2-6ebef06d2a05` | Publicada y activa | Asignar a la ubicación un número con troncal de salida (pestaña *Voz*). |
 
