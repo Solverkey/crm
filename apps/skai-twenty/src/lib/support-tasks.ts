@@ -85,6 +85,26 @@ const addTechnicians = async (taskId: string, memberIds: string[]) => {
   }
 };
 
+// Vínculos estándar de la tarea («Relaciones»): el ticket, su cuenta y su
+// solicitante. Así la tarea sale en la pestaña «Tareas» de los tres. Si el
+// ticket cambia de cuenta o de solicitante, el vínculo se corrige en el sitio:
+// el rol de la app no puede borrar vínculos de tareas (403), pero sí editarlos.
+export const linkTargets = async (taskId: string, ticket: Row) => {
+  const wanted: Record<string, string | null> = {
+    targetTicketId: ticket.id,
+    targetCompanyId: relationId(ticket, 'company') ?? null,
+    targetPersonId: relationId(ticket, 'requester') ?? null,
+  };
+  const current = await listRecords<Row>('taskTargets', { filter: `taskId[eq]:${taskId}`, limit: 50 });
+  for (const [key, id] of Object.entries(wanted)) {
+    const existing = current.filter((target) => target[key]);
+    if (existing.some((target) => target[key] === id)) continue;
+    const [stale] = existing;
+    if (stale) await updateRecord('taskTargets', stale.id, { [key]: id });
+    else if (id) await createRecord('taskTargets', { taskId, [key]: id });
+  }
+};
+
 // Crea la tarea del ticket si no tiene ya una abierta. Si la tiene, le añade
 // los técnicos que falten (por ejemplo, al cambiar la categoría).
 export const ensureResolutionTask = async (ticket: Row, options: { reopened?: boolean } = {}) => {
@@ -96,6 +116,7 @@ export const ensureResolutionTask = async (ticket: Row, options: { reopened?: bo
   const [open] = await openTasksOf(ticket.id);
   if (open) {
     await addTechnicians(open.id, technicians);
+    await linkTargets(open.id, ticket);
     return { taskId: open.id, created: false };
   }
 
@@ -123,8 +144,7 @@ export const ensureResolutionTask = async (ticket: Row, options: { reopened?: bo
 
   await addTechnicians(task.id, technicians);
   // Vínculos estándar: la tarea aparece en la pestaña «Tareas» del ticket y de la cuenta.
-  await createRecord('taskTargets', { taskId: task.id, targetTicketId: ticket.id });
-  if (company?.id) await createRecord('taskTargets', { taskId: task.id, targetCompanyId: company.id });
+  await linkTargets(task.id, ticket);
 
   return { taskId: task.id, created: true, technicians: technicians.length };
 };

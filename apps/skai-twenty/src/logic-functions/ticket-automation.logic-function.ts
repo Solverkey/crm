@@ -7,7 +7,13 @@ import type {
 
 import { FN, OBJ } from 'src/constants/ids';
 import { queueTicketNotification } from 'src/lib/notify';
-import { assignOpenTasks, closeOpenTasks, ensureResolutionTask } from 'src/lib/support-tasks';
+import {
+  assignOpenTasks,
+  closeOpenTasks,
+  ensureResolutionTask,
+  linkTargets,
+  openTasksOf,
+} from 'src/lib/support-tasks';
 import {
   addHours,
   computePriority,
@@ -190,6 +196,9 @@ const handler = async (event: Event) => {
     tasks = await ensureResolutionTask(ticket);
   } else if (isOpenStatus(status) && changed('assignee') && relationId(ticket, 'assignee')) {
     await assignOpenTasks(after.id, relationId(ticket, 'assignee') as string);
+  }
+  if (!isCreate && isOpenStatus(status) && (changed('company') || changed('requester') || 'companyId' in patch)) {
+    for (const task of await openTasksOf(after.id)) await linkTargets(task.id, ticket);
   }
 
   return { ticketId: after.id, patch, tasks };

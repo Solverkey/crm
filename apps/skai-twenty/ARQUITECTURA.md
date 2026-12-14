@@ -177,7 +177,7 @@ Los artículos marcados *Internos* o asociados a otra cuenta nunca salen por el 
   - al reabrirlo (título «Reabierto · …»);
   - al ponerle categoría si no tenía tarea.
 - La tarea se ofrece a los técnicos de la categoría y, si el ticket ya tiene técnico, también a él. Si solo hay un técnico, queda asignada a él; si hay varios, la primera persona que la pone *En curso* se la queda.
-- La tarea vence cuando vence el SLA de resolución. Se vincula al ticket y a la cuenta, así que aparece en su pestaña *Tareas*.
+- La tarea vence cuando vence el SLA de resolución. Se vincula (en *Relaciones*) al ticket, a su cuenta y a su contacto solicitante, así que aparece en la pestaña *Tareas* de los tres. Si el ticket cambia de cuenta o de solicitante, el vínculo se corrige en el sitio: el rol de la app no puede borrar vínculos de tareas, pero sí editarlos.
 - Si el ticket se resuelve o se cierra por otra vía, sus tareas pendientes se cierran con la nota «Resuelto desde el ticket».
 - Si cambia la categoría, se añaden a la tarea los técnicos que falten. Si se asigna el ticket a mano, la tarea sin asignar pasa a esa persona.
 - La regla de validación «Tarea de ticket con solución» solo actúa en los espacios con validaciones activadas (plan Organization). Mientras tanto lo controla `task-automation`.
