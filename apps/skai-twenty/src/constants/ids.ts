@@ -202,3 +202,13 @@ export const WIDGET = {
   ASSET_TICKETS: '4e522518-0be6-4b07-9829-3c6f3878b3d4',
   ASSET_KB: 'c892810f-676c-49e6-9f62-a2277ae90194',
 } as const;
+
+// Panel «Conversación SKAI» y sus comandos en las fichas de Contacto y Cuenta.
+export const FRONT = {
+  SKAI_CONVERSATION: 'adc36430-8338-4bf4-b1b1-de0d8a0adca1',
+} as const;
+
+export const CMD = {
+  PERSON_SKAI_CONVERSATION: '2a997367-7707-43cc-8ced-f3db730c8e61',
+  COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
+} as const;

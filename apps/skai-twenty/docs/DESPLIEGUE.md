@@ -90,6 +90,16 @@ Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty.
 
 ## 5. Enviar desde Twenty
 
+**Desde la ficha de un contacto o de una cuenta (lo habitual):** botón **SKAI** arriba a la derecha, junto a los de correo (o `Cmd+K` → *Iniciar conversación con SKAI*). Se abre un panel lateral:
+- en una cuenta, eliges a cuál de sus contactos escribir;
+- eliges canal: **WhatsApp**, **Llamada** o **Correo**;
+- el teléfono o correo sale de la ficha del contacto y puedes cambiarlo solo para ese envío;
+- escribes el mensaje (en llamada, qué debe transmitir el agente) y pulsas *Enviar WhatsApp / Llamar / Enviar correo con SKAI*.
+
+El panel crea la *Comunicación SKAI* en *Enviar*, espera a que SKAI la acepte y muestra el resultado (o el motivo del error). Debajo salen las últimas comunicaciones de ese contacto o cuenta. A partir de ahí la conversación la lleva el agente de SKAI. Recarga la página (F5) la primera vez para que aparezca el botón.
+
+**A mano, desde la lista:**
+
 1. En *Comunicaciones SKAI* (menú *Soporte SKAI*; la vista *Envíos con error o pendientes* muestra lo que falta), o desde la ficha de un contacto o ticket, crea un registro con canal, contacto y mensaje. El destino se saca del contacto si no se pone.
 2. Cambia el estado a **Enviar**. En segundos pasa a *Enviado* (o a *Fallido* con el motivo).
 3. Cada 5 minutos se actualiza la entrega y el resultado (*Entregado* o *Completado*).

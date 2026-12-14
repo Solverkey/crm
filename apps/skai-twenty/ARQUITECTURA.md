@@ -54,6 +54,8 @@ Campos inversos que la app añade a objetos existentes:
 
 Fichas: la app añade una pestaña **Soporte** a las fichas de Cuenta (Tickets, Comunicaciones SKAI, Documentación de la cuenta), Contacto (Tickets, Comunicaciones SKAI) y Activo (Tickets, Documentación). Al añadir desde esas tablas, el registro nuevo ya sale vinculado.
 
+Botón **SKAI** (comando fijado *Iniciar conversación con SKAI*) en las fichas de Contacto y Cuenta: abre el componente `skai-conversation` en el panel lateral. Crea una Comunicación SKAI en *Enviar* con el usuario conectado (canal, contacto, cuenta, mensaje y destino si se cambia) y espera a que `skai-send` la lance. La clave de SKAI nunca llega al navegador.
+
 **Matriz de prioridad** (como GLPI):
 
 | Urgencia \ Impacto | Bajo | Medio | Alto |
