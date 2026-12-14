@@ -12,7 +12,24 @@ import {
   relationId,
   updateRecord,
 } from 'src/lib/twenty';
+import {
+  assetLabel,
+  assetSummary,
+  loadCompanyAssets,
+  rankAssets,
+  resolveAsset,
+  searchTerms,
+  type CompanyAsset,
+} from 'src/mcp/assets';
 import { callerName, type Caller } from 'src/mcp/identity';
+import {
+  ARTICLE_TYPE_LABELS,
+  canRead,
+  excerpt,
+  findArticles,
+  knownIssuesFor,
+  scoreText,
+} from 'src/mcp/knowledge';
 
 type Row = Record<string, any>;
 
@@ -63,17 +80,6 @@ const findTicket = async (reference: string | undefined, caller: Caller) => {
   return { ticket };
 };
 
-const words = (text: string) =>
-  Array.from(
-    new Set(
-      filterText(text)
-        .toLowerCase()
-        .split(/\s+/)
-        .filter((w) => w.length > 3)
-        .slice(0, 6),
-    ),
-  );
-
 // Twenty separa prefijo y número; para España (+34) se guarda como el resto del CRM.
 const splitPhone = (e164: string) =>
   e164.startsWith('+34') && e164.length === 12
@@ -88,7 +94,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'identificar_usuario',
     say: 'Un momento, compruebo sus datos.',
     description:
-      'Identifica a quien llama o escribe por su número de teléfono y dice su nombre, su empresa y cuántos tickets abiertos tiene. Úsala al principio de la conversación.',
+      'Identifica a quien llama o escribe por su número de teléfono: su nombre, su empresa, sus tickets abiertos, los servicios y equipos que tiene contratados y los avisos de servicio que le afectan (incidencias generales en curso). Úsala al principio de la conversación.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: async (_args, caller) => {
       if (!caller.person) {
@@ -99,23 +105,153 @@ export const TOOLS: ToolDefinition[] = [
           data: { identified: false },
         };
       }
-      const open = await listRecords<Row>('tickets', {
-        filter: `and(requesterId[eq]:"${caller.person.id}",status[in]:["NEW","ASSIGNED","IN_PROGRESS","WAITING_CUSTOMER","WAITING_THIRD_PARTY"])`,
-        limit: 20,
-      });
-      return {
-        text: `Es ${callerName(caller) || 'un contacto sin nombre'}${
-          caller.companyName ? `, de ${caller.companyName}` : ''
+      const [open, assets] = await Promise.all([
+        listRecords<Row>('tickets', {
+          filter: `and(requesterId[eq]:"${caller.person.id}",status[in]:["NEW","ASSIGNED","IN_PROGRESS","WAITING_CUSTOMER","WAITING_THIRD_PARTY"])`,
+          limit: 20,
+        }),
+        loadCompanyAssets(caller),
+      ]);
+      const issues = await knownIssuesFor(caller, assets);
+      const shown = [...assets].sort((a, b) => Number(b.isCallerLine) - Number(a.isCallerLine)).slice(0, 8);
+      const lines = [
+        `Es ${callerName(caller) || 'un contacto sin nombre'}${
+          caller.companyName ? `, de ${caller.companyName}` : ', sin empresa asociada'
         }. Tiene ${open.length} ticket(s) abierto(s)${
-          open.length ? `: ${open.map((t) => t.reference).join(', ')}` : ''
+          open.length ? `: ${open.map((t) => `${t.reference} «${t.name}»`).join(', ')}` : ''
         }.`,
+        assets.length
+          ? `Servicios y equipos de su empresa (${assets.length}): ${shown.map(assetLabel).join('; ')}${
+              assets.length > shown.length ? `; y ${assets.length - shown.length} más (usa buscar_activos)` : ''
+            }.`
+          : caller.companyId
+            ? 'Su empresa no tiene activos registrados.'
+            : '',
+        ...issues.map(
+          (i) => `AVISO DE SERVICIO EN CURSO «${i.name}»: ${String(i.content ?? '').slice(0, 400)}`,
+        ),
+      ].filter(Boolean);
+      return {
+        text: lines.join('\n'),
         data: {
           identified: true,
           name: callerName(caller),
           company: caller.companyName ?? null,
           openTickets: open.map((t) => ({ reference: t.reference, subject: t.name, status: t.status })),
+          assets: shown.map(assetSummary),
+          totalAssets: assets.length,
+          serviceNotices: issues.map((i) => ({ id: i.id, title: i.name })),
         },
         contactExternalId: caller.person.id,
+      };
+    },
+  },
+  {
+    name: 'buscar_activos',
+    say: 'Miro qué tiene contratado.',
+    description:
+      'Busca entre los servicios y equipos (activos) de la empresa de quien llama el que corresponde al problema que describe: centralita, fibra, una línea móvil, un equipo… Devuelve los candidatos más probables con su id. Confirma con la persona cuál es antes de usarlo.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        descripcion: {
+          type: 'string',
+          description:
+            'Lo que dice del equipo o servicio afectado, con sus palabras: «la centralita de la oficina de Logroño», «el móvil de Juan», «la fibra», un número de serie o de teléfono…',
+        },
+      },
+      additionalProperties: false,
+    },
+    run: async (args, caller) => {
+      if (!caller.person) return NOT_IDENTIFIED;
+      if (!caller.companyId) {
+        return { text: 'Este contacto no tiene empresa asociada, así que no hay activos que consultar.', data: { assets: [] } };
+      }
+      const assets = await loadCompanyAssets(caller);
+      if (assets.length === 0) {
+        return { text: 'Su empresa no tiene activos registrados. Abre el ticket sin activo y descríbelo bien.', data: { assets: [] } };
+      }
+      const description = String(args.descripcion ?? '').trim();
+      const ranked = description ? rankAssets(assets, description) : [];
+      const candidates = (ranked.length ? ranked.map((r) => r.item) : assets).slice(0, description ? 5 : 15);
+      const header = !description
+        ? `Activos de la empresa (${assets.length}):`
+        : ranked.length
+          ? ranked.length === 1 || ranked[0].score > ranked[1].score + 1
+            ? 'Lo más probable es este activo (confírmalo con la persona):'
+            : 'Puede ser alguno de estos (pregúntale cuál):'
+          : `No encuentro ninguno que encaje con «${description}». Estos son los de su empresa:`;
+      return {
+        text: [header, ...candidates.map((c, i) => `${i + 1}. ${assetLabel(c)} [id ${c.id}]`)].join('\n'),
+        data: { assets: candidates.map(assetSummary), total: assets.length },
+      };
+    },
+  },
+  {
+    name: 'ficha_activo',
+    say: 'Consulto la ficha de ese equipo.',
+    description:
+      'Datos de un activo de la empresa de quien llama: producto, sede, tickets abiertos sobre él, cómo se resolvieron sus incidencias anteriores, avisos de servicio y la documentación (manuales, procedimientos) que tiene. Úsala cuando ya sabes de qué activo se trata.',
+    inputSchema: {
+      type: 'object',
+      properties: { activo_id: { type: 'string', description: 'El id que devolvió buscar_activos o identificar_usuario.' } },
+      required: ['activo_id'],
+      additionalProperties: false,
+    },
+    run: async (args, caller) => {
+      if (!caller.person) return NOT_IDENTIFIED;
+      const assets = await loadCompanyAssets(caller);
+      const item = resolveAsset(assets, args.activo_id);
+      if (!item) return { text: 'No encuentro ese activo entre los de su empresa. Usa buscar_activos.', isError: true };
+      const { asset, product } = item;
+      const productId = relationId(asset, 'product');
+      const [open, solved, docs, issues] = await Promise.all([
+        listRecords<Row>('tickets', {
+          filter: `and(assetId[eq]:"${item.id}",status[in]:["NEW","ASSIGNED","IN_PROGRESS","WAITING_CUSTOMER","WAITING_THIRD_PARTY"])`,
+          limit: 5,
+        }),
+        listRecords<Row>('tickets', {
+          filter: `and(assetId[eq]:"${item.id}",status[in]:["RESOLVED","CLOSED"],resolution[is]:NOT_NULL)`,
+          order_by: 'resolvedAt[DescNullsLast]',
+          limit: 3,
+        }),
+        listRecords<Row>('kbArticles', {
+          filter: `and(status[eq]:"PUBLISHED",visibility[eq]:"PUBLIC",${
+            productId ? `or(assetId[eq]:"${item.id}",productId[eq]:"${productId}")` : `assetId[eq]:"${item.id}"`
+          })`,
+          limit: 15,
+        }),
+        knownIssuesFor(caller, assets),
+      ]);
+      const readable = docs.filter((d) => canRead(d, caller, assets));
+      const notices = issues.filter(
+        (i) => relationId(i, 'asset') === item.id || (productId && relationId(i, 'product') === productId),
+      );
+      const lines = [
+        `ACTIVO: ${assetLabel(item)}`,
+        product ? `Producto: ${product.name}${product.supplier ? ` (proveedor ${product.supplier})` : ''}${product.description ? `. ${String(product.description).slice(0, 300)}` : ''}` : '',
+        asset.description ? `Descripción: ${String(asset.description).slice(0, 400)}` : '',
+        asset.startDate ? `En servicio desde ${String(asset.startDate).slice(0, 10)}.` : '',
+        ...notices.map((n) => `AVISO DE SERVICIO EN CURSO «${n.name}»: ${String(n.content ?? '').slice(0, 400)}`),
+        open.length
+          ? `Tickets abiertos sobre este activo: ${open.map((t) => `${t.reference} «${t.name}» (${STATUS_LABELS[t.status] ?? t.status})`).join('; ')}. Si es lo mismo, añade la información a ese ticket en vez de abrir otro.`
+          : 'No tiene tickets abiertos.',
+        ...solved.map(
+          (t) => `INCIDENCIA ANTERIOR ${t.reference} «${t.name}» se resolvió así: ${String(t.resolution).slice(0, 500)}`,
+        ),
+        readable.length
+          ? `Documentación disponible (léela con leer_articulo): ${readable
+              .map((d) => `${ARTICLE_TYPE_LABELS[d.articleType] ?? 'ARTÍCULO'} «${d.name}» [id ${d.id}]`)
+              .join('; ')}`
+          : 'No tiene documentación propia.',
+      ].filter(Boolean);
+      return {
+        text: lines.join('\n'),
+        data: {
+          asset: assetSummary(item),
+          openTickets: open.map((t) => ({ reference: t.reference, subject: t.name, status: t.status })),
+          documents: readable.map((d) => ({ id: d.id, title: d.name, type: d.articleType })),
+        },
       };
     },
   },
@@ -123,7 +259,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'buscar_soluciones',
     say: 'Déjeme buscar en la base de conocimiento.',
     description:
-      'Busca en la base de conocimiento (preguntas frecuentes y procedimientos publicados) y en cómo se resolvieron incidencias parecidas de la empresa de quien llama. Úsala antes de abrir un ticket para intentar resolver la duda.',
+      'Busca cómo resolver el problema en la documentación de soporte (preguntas frecuentes, soluciones conocidas, manuales y procedimientos publicados) y en cómo se resolvieron incidencias parecidas en su empresa. Si ya sabes el activo afectado, pásalo para priorizar su documentación. Úsala antes de abrir un ticket.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -131,65 +267,106 @@ export const TOOLS: ToolDefinition[] = [
           type: 'string',
           description: 'El problema o la pregunta, con las palabras clave (p. ej. «centralita no recibe llamadas»).',
         },
+        activo_id: { type: 'string', description: 'Opcional: id del activo afectado.' },
       },
       required: ['consulta'],
       additionalProperties: false,
     },
     run: async (args, caller) => {
-      const terms = words(String(args.consulta ?? ''));
+      const query = String(args.consulta ?? '');
+      const terms = searchTerms(query);
       if (terms.length === 0) return { text: 'Necesito alguna palabra clave para buscar.', isError: true };
 
-      const scope = caller.companyId
-        ? `or(companyId[is]:NULL,companyId[eq]:"${caller.companyId}")`
-        : 'companyId[is]:NULL';
+      const assets = await loadCompanyAssets(caller);
+      const focus = resolveAsset(assets, args.activo_id);
       const anyTerm = (fields: string[]) =>
         `or(${terms.flatMap((t) => fields.map((f) => `${f}[ilike]:"%${t}%"`)).join(',')})`;
 
-      const articles = await listRecords<Row>('kbArticles', {
-        filter: `and(status[eq]:"PUBLISHED",visibility[eq]:"PUBLIC",${scope},${anyTerm(['name', 'content', 'keywords'])})`,
-        limit: 25,
-      });
-      const solved = caller.companyId
-        ? await listRecords<Row>('tickets', {
-            filter: `and(companyId[eq]:"${caller.companyId}",status[in]:["RESOLVED","CLOSED"],resolution[is]:NOT_NULL,${anyTerm(['name', 'description', 'resolution'])})`,
-            order_by: 'resolvedAt[DescNullsLast]',
-            limit: 15,
-          })
-        : [];
+      const [articles, solved] = await Promise.all([
+        findArticles(caller, assets, query, focus),
+        caller.companyId
+          ? listRecords<Row>('tickets', {
+              filter: `and(companyId[eq]:"${caller.companyId}",status[in]:["RESOLVED","CLOSED"],resolution[is]:NOT_NULL,${
+                focus ? `or(assetId[eq]:"${focus.id}",${anyTerm(['name', 'description', 'resolution'])})` : anyTerm(['name', 'description', 'resolution'])
+              })`,
+              order_by: 'resolvedAt[DescNullsLast]',
+              limit: 20,
+            })
+          : Promise.resolve([] as Row[]),
+      ]);
 
-      const score = (text: string) => terms.filter((t) => text.toLowerCase().includes(t)).length;
-      const topArticles = articles
-        .map((a) => ({ a, s: score(`${a.name} ${a.keywords} ${a.content}`) }))
-        .sort((x, y) => y.s - x.s)
-        .slice(0, 3);
+      const topArticles = articles.slice(0, 3).map(({ article }) => article);
       const topTickets = solved
-        .filter((t) => (t.resolution ?? '').trim().length > 0)
-        .map((t) => ({ t, s: score(`${t.name} ${t.description} ${t.resolution}`) }))
+        .filter((t) => String(t.resolution ?? '').trim().length > 0)
+        .map((t) => ({
+          t,
+          s: scoreText(terms, `${t.name} ${t.description} ${t.resolution}`) + (focus && relationId(t, 'asset') === focus.id ? 3 : 0),
+        }))
+        .filter(({ s }) => s > 0)
         .sort((x, y) => y.s - x.s)
-        .slice(0, 2);
+        .slice(0, 2)
+        .map(({ t }) => t);
 
-      for (const { a } of topArticles) {
+      for (const a of topArticles) {
         await updateRecord('kbArticles', a.id, { useCount: (Number(a.useCount) || 0) + 1 }).catch(() => undefined);
       }
 
       if (topArticles.length === 0 && topTickets.length === 0) {
         return {
-          text: 'No hay nada en la base de conocimiento sobre esto. Si no puedes resolverlo con preguntas básicas, ofrece abrir un ticket.',
+          text: 'No hay nada en la documentación sobre esto. Si no puedes resolverlo con preguntas básicas, ofrece abrir un ticket.',
           data: { articles: [], tickets: [] },
         };
       }
       const parts = [
-        ...topArticles.map(({ a }) => `ARTÍCULO «${a.name}»: ${String(a.content ?? '').slice(0, 1200)}`),
+        ...topArticles.map(
+          (a) =>
+            `${ARTICLE_TYPE_LABELS[a.articleType] ?? 'ARTÍCULO'} «${a.name}» [id ${a.id}]: ${excerpt(a.content, terms, a.articleType === 'MANUAL' ? 1500 : 1200)}`,
+        ),
         ...topTickets.map(
-          ({ t }) => `CASO RESUELTO ${t.reference} «${t.name}»: ${String(t.resolution ?? '').slice(0, 800)}`,
+          (t) => `CASO RESUELTO ${t.reference} «${t.name}»: ${String(t.resolution ?? '').slice(0, 800)}`,
         ),
       ];
       return {
         text: parts.join('\n\n'),
         data: {
-          articles: topArticles.map(({ a }) => ({ id: a.id, title: a.name })),
-          tickets: topTickets.map(({ t }) => ({ reference: t.reference, subject: t.name })),
+          articles: topArticles.map((a) => ({ id: a.id, title: a.name, type: a.articleType })),
+          tickets: topTickets.map((t) => ({ reference: t.reference, subject: t.name })),
         },
+      };
+    },
+  },
+  {
+    name: 'leer_articulo',
+    say: 'Lo consulto en el manual.',
+    description:
+      'Lee un manual, procedimiento o artículo de la documentación por su id. Con «apartado» devuelve solo las partes que hablan de eso (útil en manuales largos). Úsala para guiar paso a paso.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        articulo_id: { type: 'string' },
+        apartado: { type: 'string', description: 'Opcional: de qué parte se trata (p. ej. «desvío de llamadas», «reiniciar»).' },
+      },
+      required: ['articulo_id'],
+      additionalProperties: false,
+    },
+    run: async (args, caller) => {
+      const id = String(args.articulo_id ?? '').trim();
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { text: 'Ese id de artículo no es válido.', isError: true };
+      const [article] = await listRecords<Row>('kbArticles', { filter: `id[eq]:"${id}"`, limit: 1 });
+      const assets = article ? await loadCompanyAssets(caller) : [];
+      if (!article || !canRead(article, caller, assets)) {
+        return { text: 'No tengo acceso a ese artículo.', isError: true };
+      }
+      const section = String(args.apartado ?? '').trim();
+      const content = section
+        ? excerpt(article.content, searchTerms(section), 3000)
+        : String(article.content ?? '').slice(0, 4000);
+      await updateRecord('kbArticles', article.id, { useCount: (Number(article.useCount) || 0) + 1 }).catch(() => undefined);
+      return {
+        text: `${ARTICLE_TYPE_LABELS[article.articleType] ?? 'ARTÍCULO'} «${article.name}»:\n${content}${
+          !section && String(article.content ?? '').length > 4000 ? '\n[… sigue; pide un apartado concreto]' : ''
+        }`,
+        data: { id: article.id, title: article.name, type: article.articleType },
       };
     },
   },
@@ -197,7 +374,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'crear_ticket',
     say: 'Perfecto, le abro el ticket ahora mismo.',
     description:
-      'Abre un ticket de soporte. Antes confirma con la persona el asunto y la descripción. Devuelve la referencia, que debes decirle.',
+      'Abre un ticket de soporte, enlazado al activo afectado si se sabe. Antes confirma con la persona el asunto y la descripción, e incluye en la descripción lo que ya habéis probado. Devuelve la referencia, que debes decirle.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -212,6 +389,10 @@ export const TOOLS: ToolDefinition[] = [
         nombre_contacto: { type: 'string', description: 'Solo si no está identificado: nombre de quien llama.' },
         empresa_contacto: { type: 'string', description: 'Solo si no está identificado: su empresa.' },
         email_contacto: { type: 'string', description: 'Solo si no está identificado: un correo para avisarle.' },
+        activo_id: {
+          type: 'string',
+          description: 'Id del activo afectado (de buscar_activos), si la persona ha confirmado cuál es.',
+        },
       },
       required: ['asunto', 'descripcion'],
       additionalProperties: false,
@@ -243,6 +424,12 @@ export const TOOLS: ToolDefinition[] = [
         );
       }
 
+      let asset: CompanyAsset | undefined;
+      if (args.activo_id && caller.companyId) {
+        asset = resolveAsset(await loadCompanyAssets(caller), args.activo_id);
+        if (!asset) notes.push(`El cliente indicó el activo «${args.activo_id}», que no se encontró entre los de su empresa.`);
+      }
+
       const ticket = await createRecord<Row>('tickets', {
         name: subject,
         description: [description, ...notes].join('\n\n'),
@@ -252,6 +439,7 @@ export const TOOLS: ToolDefinition[] = [
         channel: caller.channel,
         requesterId: requesterId ?? null,
         companyId: caller.companyId ?? null,
+        assetId: asset?.id ?? null,
       });
 
       // La referencia la pone la automatización al crear; se espera un instante.
@@ -263,9 +451,9 @@ export const TOOLS: ToolDefinition[] = [
 
       return {
         text: reference
-          ? `Ticket ${reference} abierto. Dile la referencia (${reference}) y que un técnico lo revisará; le avisaremos de las novedades.`
+          ? `Ticket ${reference} abierto${asset ? ` sobre ${assetLabel(asset)}` : ''}. Dile la referencia (${reference}) y que un técnico lo revisará; le avisaremos de las novedades.`
           : 'Ticket abierto. La referencia aún se está generando: dile que la recibirá en el aviso de confirmación.',
-        data: { reference: reference ?? null, id: ticket?.id },
+        data: { reference: reference ?? null, id: ticket?.id, assetId: asset?.id ?? null },
         contactExternalId: requesterId,
       };
     },

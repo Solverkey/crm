@@ -26,7 +26,7 @@ Ver también:
 | **Ticket** | `ticket` | ver detalle abajo | Cuenta, Solicitante (Persona), Activo, Técnico (miembro), Categoría, Artículo KB, Seguimientos, Comunicaciones SKAI |
 | **Seguimiento** | `ticketFollowup` | `body`; `kind` (Respuesta pública, Nota interna, Mensaje del cliente, Solución, Sistema); `source` (Técnico, Cliente, SKAI, Sistema); `timeSpentMinutes`; `notifiedAt` | Ticket (se borra con él) |
 | **Categoría** | `ticketCategory` | `description`; `responseHours` y `resolutionHours` (SLA propio, si se rellenan) | Tickets, Artículos |
-| **Artículo KB** | `kbArticle` | `content`; `keywords`; `status` (Borrador, Publicado, Archivado); `visibility` (Público = lo ve SKAI, Interno); `useCount` | Categoría, Cuenta (si es exclusivo de un cliente), Tickets |
+| **Artículo KB** | `kbArticle` | `articleType` (Pregunta frecuente, Solución conocida, Manual, Procedimiento, Aviso de servicio); `content`; `keywords`; `sourceUrl` (documento original); `status` (Borrador, Publicado, Archivado); `visibility` (Público = lo ve SKAI, Interno); `useCount` | Categoría, Cuenta (si es exclusivo de un cliente), Producto del catálogo, Activo concreto, Tickets |
 | **Comunicación SKAI** | `skaiMessage` | ver detalle abajo | Persona, Cuenta, Ticket |
 
 Detalle de los campos clave:
@@ -45,8 +45,11 @@ Detalle de los campos clave:
 Campos inversos que la app añade a objetos existentes:
 - Cuenta: Tickets, Artículos KB y Comunicaciones SKAI.
 - Persona: Tickets y Comunicaciones SKAI.
-- Activo: Tickets.
+- Activo: Tickets y Documentación.
+- Producto del catálogo: Manuales y artículos.
 - Miembro del workspace: Tickets asignados.
+
+Fichas: la app añade una pestaña **Soporte** a las fichas de Cuenta (Tickets, Comunicaciones SKAI, Documentación de la cuenta), Contacto (Tickets, Comunicaciones SKAI) y Activo (Tickets, Documentación). Al añadir desde esas tablas, el registro nuevo ya sale vinculado.
 
 **Matriz de prioridad** (como GLPI):
 
@@ -135,14 +138,19 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
 
   | Tool | Qué hace |
   |---|---|
-  | `identificar_usuario` | Quién es y cuántos tickets abiertos tiene |
-  | `buscar_soluciones` | Artículos KB publicados y públicos (generales o de su cuenta) + tickets resueltos de su empresa |
-  | `crear_ticket` | Abre el ticket (crea el contacto si el número es nuevo y da su nombre) y devuelve la referencia |
+  | `identificar_usuario` | Quién es, su empresa, tickets abiertos, servicios y equipos de la empresa (primero la línea desde la que llama) y avisos de servicio en curso que le afecten |
+  | `buscar_activos` | Con la descripción del problema, qué servicio o equipo de su empresa es el afectado (ordenados por encaje) |
+  | `ficha_activo` | Un activo: producto, tickets abiertos, cómo se resolvieron los últimos, documentación y avisos |
+  | `buscar_soluciones` | FAQs, soluciones y manuales publicados y públicos (generales, de su cuenta, de su producto o de su activo) + tickets resueltos de su empresa; devuelve el fragmento relevante |
+  | `leer_articulo` | Texto de un artículo o el apartado de un manual que interese («no da tono») |
+  | `crear_ticket` | Abre el ticket enlazado al activo (`activo_id`, validado contra su empresa); crea el contacto si el número es nuevo y da su nombre; devuelve la referencia |
   | `mis_tickets` | Suyos o de su empresa, abiertos o recientes |
   | `estado_ticket` | Estado, técnico, prioridad y solución |
   | `anadir_comentario` | Mensaje del cliente (reabre si estaba pendiente de él o resuelto) |
   | `valorar_ticket` | Satisfacción 1–5 y cierre si confirma la solución |
 
+- **Privacidad de activos:** al agente solo le llegan nombre, alias, tipo, producto y sede. Nunca IP, MAC, SIM, notas, tarifas ni números completos (una línea se nombra como «acabada en 222»).
+- **Flujo previsto:** `identificar_usuario` → `buscar_activos` / `ficha_activo` → `buscar_soluciones` / `leer_articulo` → si no se resuelve, `crear_ticket` con el activo.
 - **Metadatos SKAI:** cada tool lleva `_meta["es.solverkey.skai/say"]`, la frase que se dice por voz mientras espera. Cada resultado devuelve `_meta["es.solverkey.skai/contact"].external_id`, el id de la Persona en Twenty.
 
 ## 6. Base de conocimiento
@@ -150,7 +158,9 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
 | Contenido | Dónde vive | Cómo lo consulta SKAI |
 |---|---|---|
 | FAQs generales (PDF, web) | KB propia del agente en SKAI | Directamente |
-| Artículos de soporte y soluciones de incidencias | Twenty: *Artículos KB* publicados y públicos | En vivo, con `buscar_soluciones` |
+| FAQs y soluciones conocidas | Twenty: *Artículos KB* de tipo FAQ / Solución, publicados y públicos | En vivo, con `buscar_soluciones` |
+| Manuales y procedimientos (por producto o por activo) | Twenty: vista *Manuales y procedimientos*; el texto en `content` y el PDF original en `sourceUrl` | `buscar_soluciones` da el fragmento; `leer_articulo` el apartado |
+| Avisos de servicio (cortes, mantenimientos) | Twenty: vista *Avisos de servicio activos* (tipo Aviso, publicado) | Salen solos en `identificar_usuario` y `ficha_activo` a los clientes afectados |
 | Historial de incidencias de la empresa | Twenty: tickets resueltos | En vivo, con `buscar_soluciones` |
 
 Los artículos marcados *Internos* o asociados a otra cuenta nunca salen por el MCP.

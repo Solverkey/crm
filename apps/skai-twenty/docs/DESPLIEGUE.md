@@ -69,7 +69,19 @@ Variables que manda Twenty en cada envío:
 - **Correo:** asunto `{{asunto}}` y cuerpo con `{{mensaje}}`.
 - **Llamada:** instrucciones del tipo *«Llamas de parte de Solverkey a {{nombre}} para comunicarle: {{mensaje}}. Si tiene dudas sobre el ticket {{referencia}}, resuélvelas»*.
 
-Cada campaña necesita una **base de consentimiento**, que decide Solverkey (por ejemplo, la ejecución del contrato de soporte). Después se activa y se copia su id a la variable de Twenty.
+Cada campaña necesita una **base de consentimiento**. Para soporte, Solverkey ha fijado *cliente existente* (`existing_customer`). Después se activa y se copia su id a la variable de Twenty.
+
+### Estado en producción (14/12/2026)
+
+Ubicación **Circular Universe** (`0ef54cb9-…`): activa, con WhatsApp y salientes habilitados y remitente de correo «Soporte Solverkey» `soporte@`.
+
+| Canal | Campaña | Estado | Qué falta (solo desde el panel de SKAI) |
+|---|---|---|---|
+| WhatsApp | `2953130d-5164-47c1-9f02-5fa195cd8b28` — plantilla `skai_campaign_message_with_name` (`nombre`, `mensaje`) | Borrador | Asignar el número de pruebas **+34 941 71 02 28** a la ubicación (pestaña *WhatsApp*); después, publicar y activar. |
+| Correo | `2177173e-95eb-4b14-a995-7f93df2df9f2` — asunto `{{asunto}}`, cuerpo `{{mensaje}}` | Borrador | El dominio compartido `holasoyskai.com` no vale para campañas: dar de alta y verificar un dominio propio de Solverkey, cambiarlo en la ubicación y en la campaña, y publicar. |
+| Llamada | `ddd535ff-9599-48c6-b2a2-6ebef06d2a05` | Publicada y activa | Asignar a la ubicación un número con troncal de salida (pestaña *Voz*). |
+
+Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty. `SKAI_AUTO_NOTIFY` sigue en `false` hasta que haya un canal que salga.
 
 ## 5. Enviar desde Twenty
 
@@ -86,7 +98,7 @@ Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SK
 2. En SKAI → *Agentes → Soporte IT → Config → Spoke*:
    - **URL MCP:** `https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp`
    - **Token estático:** la API key del paso 1.
-   - Pulsa **Verificar**: debe listar 7 tools.
+   - Pulsa **Verificar**: debe listar 10 tools.
 3. Prueba desde el chat de prueba de SKAI, simulando WhatsApp con el teléfono de un contacto que exista en Twenty.
 
 Si se cambia de máquina o de dominio, solo cambia la URL.
@@ -106,6 +118,9 @@ curl -s -X POST https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp \
 - **Artículos KB** (menú *Soporte SKAI*, vista *Artículos publicados*): SKAI solo ve los que están en estado *Publicado* con visibilidad *Pública*.
   - Si el artículo tiene cuenta, solo lo ve esa cuenta.
   - Pon en *Palabras clave* los términos que diría un cliente («no hay tono», «no carga», «wifi lento»).
+- **Tipo de artículo:** *Pregunta frecuente*, *Solución conocida*, *Manual*, *Procedimiento* o *Aviso de servicio*.
+- **Manuales** (vista *Manuales y procedimientos*): pega el texto del manual en *Contenido*, con títulos por apartado («Desvío de llamadas», «Reinicio»…), y el PDF en *Documento original*. Asócialo a un **Producto** del catálogo (sirve para todos los clientes que lo tienen) o a un **Activo** concreto. El agente lee solo el apartado que necesita.
+- **Avisos de servicio** (vista *Avisos de servicio activos*): tipo *Aviso de servicio*, publicado y público. Sin cuenta ni producto afecta a todos; con cuenta, producto o activo, solo a esos clientes. El agente lo dice al empezar y evita tickets repetidos. Archívalo cuando se resuelva.
 - Un ticket resuelto con una buena *Resolución* también sirve como solución, pero solo para los contactos de esa empresa.
 - Las FAQs generales (PDF, web) pueden ir además en la base de conocimiento propia del agente en SKAI.
 
@@ -125,3 +140,7 @@ En la ficha del ticket se añaden **Seguimientos**:
 | *Solución* | Resuelve el ticket |
 
 Prioridad, SLA, referencia y cuenta se calculan solos: no hace falta rellenarlos.
+
+Las fichas de **Cuenta**, **Contacto** y **Activo** tienen una pestaña **Soporte** con sus tickets, comunicaciones SKAI y documentación. Lo que se crea desde ahí ya sale vinculado.
+
+El módulo antiguo (objetos *Ticket/Caso*, *Mensajes*, *Preguntas frecuentes* y *Acciones SKAI* de la app Custom, las pestañas «Tickets» y «SKAI», el menú «Soporte», el enlace «Campañas SKAI» y la app «Borradores SKAI») se borró el 14/12/2026, después de una copia de la base de datos en Railway («Antes de borrar el soporte antiguo»).

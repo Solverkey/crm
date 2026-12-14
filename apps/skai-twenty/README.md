@@ -3,7 +3,7 @@
 App de Twenty que añade:
 - **Helpdesk tipo GLPI**: tickets con prioridad por matriz, SLA, seguimientos, categorías y base de conocimiento.
 - **Comunicaciones por SKAI**: WhatsApp, correo y llamada con campañas a demanda.
-- **Servidor MCP** para que el agente de SKAI *Soporte IT* atienda, abra y consulte tickets.
+- **Servidor MCP** para que el agente de SKAI *Soporte IT* identifique al cliente y su servicio afectado, le guíe con FAQs, manuales y avisos, y abra y consulte tickets.
 - **Herencia automática** de cuenta, contacto, oportunidad, presupuesto y pedido.
 
 | Documento | Contenido |

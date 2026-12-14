@@ -34,15 +34,17 @@ Cada punto lleva su estado.
 5. **Duplicados de soporte.**
    - `supportMessage` y `skaiDispatch` guardan lo mismo: canal, destino, campaignId, launchId e idempotencyKey.
    - `supportCase`, `supportMessage` y `supportFaq` quedan sustituidos por *Ticket*, *Seguimiento*, *Comunicación SKAI* y *Artículo KB* de la app.
-   - Todos sus datos son de prueba (`[PRUEBA]`).
-6. Existe una logic function `new-tool` sin código fuente (restos de una prueba).
-7. Hay vistas de prueba en el menú: «Tickets de prueba» y «FAQ de prueba».
+   - Todos sus datos eran de prueba (`[PRUEBA]`).
+   - ✅ **Borrados el 14/12/2026** con tu visto bueno, tras una copia («Antes de borrar el soporte antiguo»).
+6. ✅ Borrada la logic function `new-tool` (era la plantilla de ejemplo).
+7. ✅ Borradas las vistas de prueba («Tickets de prueba», «FAQ de prueba»), con el resto de vistas del módulo antiguo.
 
-**Propuesta de limpieza.** Requiere tu visto bueno, porque borra datos y campos:
-- archivar o borrar `supportCase`, `supportMessage`, `supportFaq`, `skaiDispatch` y sus vistas, menús y pestañas («Tickets» y «SKAI» en Cuenta y Persona);
-- desinstalar la app «Borradores SKAI».
-
-Los datos de prueba no merece la pena migrarlos.
+**Limpieza hecha (14/12/2026).**
+- Borrados `supportCase`, `supportMessage`, `supportFaq` y `skaiDispatch`, con sus vistas, menús, campos inversos y pestañas («Tickets» y «SKAI» en Cuenta y Persona, «Conversación»), y los widgets «Historial SKAI» y «Acciones SKAI».
+- Borrados el menú «Soporte» y el enlace «Campañas SKAI».
+- Desinstalada la app «Borradores SKAI».
+- Su lugar lo ocupa la pestaña **Soporte** de la app en Cuenta, Contacto y Activo, y la carpeta **Soporte SKAI** dentro de la sección *Workspace* del menú.
+- Queda una cuenta «[PRUEBA] Oficina de demostración» con un contacto, anterior a este trabajo: bórrala si ya no la usas.
 
 ## 3. Herencia de relaciones
 
@@ -56,10 +58,10 @@ Los datos de prueba no merece la pena migrarlos.
 | # | Hallazgo | Estado |
 |---|---|---|
 | 4.1 | La pestaña SKAI («Preparar acción SKAI → Crear borrador») solo guardaba un registro; no enviaba nada. | ✅ Sustituida por *Comunicaciones SKAI*: estado **Enviar** → lanza la campaña y sigue la entrega. |
-| 4.2 | La clave de API de SKAI no tiene el permiso `campaigns:launch` (responde 403 `insufficient_scope`). | ⏳ Hay que concederlo en SKAI. |
-| 4.3 | Agente *Soporte IT*: sin prompt, sin base de conocimiento, sin spoke y modelo gemma-4-31b. | ⏳ Prompt listo en `docs/PROMPT-SOPORTE-IT.md`; falta aplicarlo y conectar el spoke. |
-| 4.4 | Su ubicación «Circular Universe» está **en desarrollo, desactivada**, sin canales ni salientes. El WhatsApp de Solverkey (+34 941 54 05 40) está en la ubicación de *Centralita*. | ⏳ Decidir qué ubicación y qué agente envían y atienden. |
-| 4.5 | *Soporte IT* no tiene campañas a demanda. | ⏳ Crear 3 (WhatsApp, correo y llamada) cuando esté 4.4 y la base de consentimiento. |
+| 4.2 | La clave de API de SKAI no tenía el permiso `campaigns:launch`. | ✅ Clave nueva guardada en Twenty (`SKAI_API_KEY`). |
+| 4.3 | Agente *Soporte IT*: sin prompt, sin base de conocimiento, sin spoke y modelo gemma-4-31b. | ✅ Prompt aplicado (`docs/PROMPT-SOPORTE-IT.md`) y spoke conectado (10 tools). ⏳ Valorar un modelo más capaz para llamar a herramientas encadenadas. |
+| 4.4 | Su ubicación «Circular Universe» estaba desactivada, sin canales ni salientes. | ✅ Activada, con WhatsApp, salientes y remitente de correo. ⏳ Asignar en el panel el WhatsApp de pruebas +34 941 71 02 28 y un número de voz con salida. |
+| 4.5 | *Soporte IT* no tenía campañas a demanda. | ✅ Creadas las 3 (consentimiento: cliente existente) y sus ids en Twenty. Llamada publicada; WhatsApp y correo en borrador hasta 4.4 y un dominio de correo propio (ver DESPLIEGUE §4). |
 
 ## 5. Pruebas hechas en producción (14/12/2026)
 
@@ -78,6 +80,16 @@ Todos los registros de prueba se borraron después.
   - Un ticket de otra persona no es visible.
 - **Envío SKAI en seco.** Sin clave, queda en *Fallido* con el motivo y no sale nada.
 - **Herencia.** Un pedido creado solo con el presupuesto recibe cuenta, oportunidad y contacto. Un activo creado solo con ese pedido recibe presupuesto y cuenta.
+
+### Segunda ronda: activos, manuales y avisos (14/12/2026)
+
+Con una cuenta, un contacto (teléfono 600111222), dos activos (fibra y centralita), un manual, un aviso y una FAQ interna, todos `[PRUEBA]` y ya borrados:
+- `identificar_usuario` reconoce al contacto, su empresa, sus 2 activos y el aviso de corte de fibra.
+- «No me entran llamadas en el teléfono de la oficina» → `buscar_activos` pone la centralita primero.
+- `ficha_activo` lista el manual; `buscar_soluciones` devuelve el fragmento «Desvío de llamadas»; `leer_articulo` con apartado «no da tono» devuelve la sección de reinicio.
+- La FAQ interna no sale («No tengo acceso a ese artículo»).
+- `crear_ticket` con `activo_id` abre TCK-000001 en P1 con cuenta, activo y canal teléfono.
+- 11 pruebas unitarias (`src/mcp/__tests__/assets.test.ts`) en verde.
 
 ## 6. Otras recomendaciones
 

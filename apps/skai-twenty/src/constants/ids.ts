@@ -65,6 +65,10 @@ export const KB_F = {
   CATEGORY: '35568ba6-cb32-4603-9be4-6735c7f99431',
   COMPANY: '87392211-84ed-4944-90b1-2e5bc15bd06a',
   TICKETS: '69c002f8-6ffe-47f1-baac-2a19be1af091',
+  ARTICLE_TYPE: 'fba9bc28-533b-4a46-aaed-4da09f925718',
+  SOURCE_URL: '3bd507fa-e3bc-4c9c-a3f3-c05ea0618705',
+  PRODUCT: 'e999d818-61bc-4983-9abf-8009bd0394a8',
+  ASSET: '3a0bb9cf-8c24-44cd-95ce-cb6ce0137d39',
 } as const;
 
 export const MSG_F = {
@@ -95,6 +99,8 @@ export const REV = {
   COMPANY_KB_ARTICLES: 'bde3c124-66ff-4495-bf0a-1e1ccf156e24',
   PERSON_SKAI_MESSAGES: '1a8442a2-7e02-4360-839c-cc489e507930',
   COMPANY_SKAI_MESSAGES: '32c3fb1f-3d26-41bb-83f9-012688a092bf',
+  PRODUCT_KB_ARTICLES: '3c051f72-afae-489b-91b4-93f02feb464d',
+  ASSET_KB_ARTICLES: 'ca51381d-2bc8-4f65-b03e-2fea5ace0efb',
 } as const;
 
 export const FN = {
@@ -129,6 +135,8 @@ export const NAV = {
   CATEGORIES: '5330787d-8de3-4c3e-9e44-ba5e6f220671',
   MESSAGES: 'fa82deb2-fe26-4463-b621-cfcdbfe050c6',
   FOLLOWUPS: '6fc0ab33-51f3-4a14-94f0-ae256e01ba35',
+  MANUALS: 'e7dc7e81-fd96-4649-86de-75391cd06750',
+  KNOWN_ISSUES: '4dace7e9-079d-4cea-bf06-4dfe3e909c38',
 } as const;
 
 export const VIEW = {
@@ -136,4 +144,23 @@ export const VIEW = {
   TICKETS_KANBAN: '3eabd505-85a5-4448-b1cb-7cb27a48ef77',
   PUBLISHED_KB: '248602a1-3543-421a-9869-2e85b52609ba',
   PENDING_MESSAGES: '97e5aa7c-a695-4bc2-b661-678ab21a4395',
+  MANUALS: 'b041bb05-abc1-409b-8e96-f24394c0331a',
+  KNOWN_ISSUES: 'c93a9e02-8bb5-4bf9-aff9-09fa3df37300',
+} as const;
+
+// Pestañas "Soporte" que la app añade a las fichas de Cuenta, Contacto y Activo.
+export const TAB = {
+  COMPANY_SUPPORT: '7eaefbc1-f266-4fe9-9aa0-bcd0519e3fa0',
+  PERSON_SUPPORT: '2dc5b5c2-a02a-4337-8170-6c7111908224',
+  ASSET_SUPPORT: '3de482cf-4079-4035-b79e-8a7ee3e027c9',
+} as const;
+
+export const WIDGET = {
+  COMPANY_TICKETS: 'cb398ad9-72e9-498a-9a94-837db067d3df',
+  COMPANY_MESSAGES: '0468fab7-7680-4880-a21f-5bb2e0098127',
+  COMPANY_KB: 'f4854dc8-8fdd-404c-96e9-34f2f86963c9',
+  PERSON_TICKETS: 'd8237e36-cd88-4439-8c51-d176acdaa316',
+  PERSON_MESSAGES: '37fcf83e-c471-4526-bb27-82b7ea46fd59',
+  ASSET_TICKETS: '4e522518-0be6-4b07-9829-3c6f3878b3d4',
+  ASSET_KB: 'c892810f-676c-49e6-9f62-a2277ae90194',
 } as const;

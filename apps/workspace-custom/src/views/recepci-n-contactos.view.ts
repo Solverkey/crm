@@ -28,13 +28,6 @@ export default defineView({
       size: 165,
     },
     {
-      universalIdentifier: '471c71f5-b0e0-4b5f-8923-b143cb344625',
-      fieldMetadataUniversalIdentifier: '1003fcef-18ae-474a-9cd7-33c6117a43be',
-      position: 6,
-      isVisible: true,
-      size: 165,
-    },
-    {
       universalIdentifier: '5a62558e-8e86-4bf9-8e79-832c963026da',
       fieldMetadataUniversalIdentifier: '20202020-e2f3-448e-b34c-2d625f0025fd',
       position: 1,

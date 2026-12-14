@@ -45,7 +45,7 @@ const handleOne = async (request: JsonRpcRequest, headers: SkaiHeaders) => {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'twenty-soporte', title: `${APP_DISPLAY_NAME} · Soporte`, version: '1.0.0' },
         instructions:
-          'Herramientas de soporte técnico del CRM: identifica a quien llama por su teléfono, busca soluciones, abre tickets y consulta su estado. Solo se ven los tickets de quien llama o de su empresa.',
+          'Herramientas de soporte técnico del CRM. Flujo: identificar_usuario (quién es, su empresa, lo que tiene contratado y avisos de servicio) → buscar_activos / ficha_activo (qué equipo o servicio falla y su historial) → buscar_soluciones / leer_articulo (FAQ, manuales, procedimientos, casos resueltos) → si no se resuelve, crear_ticket con el activo. Solo se ven los datos de quien llama y de su empresa.',
       });
     }
     case 'ping':

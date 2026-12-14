@@ -66,6 +66,13 @@ export default defineView({
       isVisible: true,
       size: 240,
     },
+    {
+      universalIdentifier: '92a8d8db-6aa8-44f4-9575-ee74c4823375',
+      fieldMetadataUniversalIdentifier: KB_F.ARTICLE_TYPE,
+      position: 6,
+      isVisible: true,
+      size: 150,
+    },
   ],
   filters: [
     {

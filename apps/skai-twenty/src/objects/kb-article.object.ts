@@ -8,6 +8,10 @@ import {
 } from 'twenty-sdk/define';
 
 import { CATEGORY_F, KB_F, OBJ, REV, TICKET_F } from 'src/constants/ids';
+import {
+  ASSET_OBJECT_UNIVERSAL_IDENTIFIER,
+  CATALOG_PRODUCT_OBJECT_UNIVERSAL_IDENTIFIER,
+} from 'src/constants/workspace-objects';
 import { selectOptions } from 'src/utils/select-options';
 
 export default defineObject({
@@ -17,7 +21,7 @@ export default defineObject({
   labelSingular: 'Artículo de conocimiento',
   labelPlural: 'Base de conocimiento',
   description:
-    'Preguntas frecuentes, procedimientos y soluciones conocidas. Los publicados y visibles para clientes los consulta el agente de soporte de SKAI.',
+    'Preguntas frecuentes, soluciones, manuales, procedimientos y avisos de servicio. Los publicados y visibles para clientes los consulta el agente de soporte de SKAI.',
   icon: 'IconBook',
   color: 'green',
   fields: [
@@ -100,6 +104,59 @@ export default defineObject({
       relationTargetObjectMetadataUniversalIdentifier:
         STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.company.universalIdentifier,
       relationTargetFieldMetadataUniversalIdentifier: REV.COMPANY_KB_ARTICLES,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: KB_F.ARTICLE_TYPE,
+      name: 'articleType',
+      type: FieldType.SELECT,
+      label: 'Tipo',
+      description:
+        'Aviso de servicio: incidencia general en curso; el agente la menciona al identificar a los clientes afectados. Archívalo cuando se resuelva.',
+      icon: 'IconCategory',
+      defaultValue: "'FAQ'",
+      options: selectOptions([
+        ['FAQ', 'Pregunta frecuente', 'blue'],
+        ['SOLUTION', 'Solución conocida', 'green'],
+        ['MANUAL', 'Manual', 'purple'],
+        ['PROCEDURE', 'Procedimiento', 'turquoise'],
+        ['KNOWN_ISSUE', 'Aviso de servicio', 'red'],
+      ]),
+    },
+    {
+      universalIdentifier: KB_F.SOURCE_URL,
+      name: 'sourceUrl',
+      type: FieldType.LINKS,
+      label: 'Documento original',
+      description: 'Enlace al PDF o la web del fabricante. El agente solo lee el texto de «Contenido».',
+      icon: 'IconLink',
+    },
+    {
+      universalIdentifier: KB_F.PRODUCT,
+      name: 'product',
+      type: FieldType.RELATION,
+      label: 'Producto',
+      description: 'Producto del catálogo al que se refiere: se ofrece a todos los clientes que tienen un activo de ese producto.',
+      icon: 'IconPackage',
+      relationTargetObjectMetadataUniversalIdentifier: CATALOG_PRODUCT_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier: REV.PRODUCT_KB_ARTICLES,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: KB_F.ASSET,
+      name: 'asset',
+      type: FieldType.RELATION,
+      label: 'Activo concreto',
+      description: 'Documentación de un activo concreto (p. ej. la configuración de la centralita de un cliente).',
+      icon: 'IconBox',
+      relationTargetObjectMetadataUniversalIdentifier: ASSET_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier: REV.ASSET_KB_ARTICLES,
       universalSettings: {
         relationType: RelationType.MANY_TO_ONE,
         onDelete: OnDeleteAction.SET_NULL,
