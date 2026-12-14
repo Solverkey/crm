@@ -1,0 +1,127 @@
+# Despliegue y configuración de SKAI para Twenty
+
+## 1. Requisitos en Railway (servicios *Twenty* y *Twenty Worker*)
+
+| Variable | Valor | Por qué |
+|---|---|---|
+| `LOGIC_FUNCTION_TYPE` | `LOCAL` | Sin ella **no se ejecuta ninguna** logic function. Ni automatizaciones, ni MCP, ni envíos. |
+
+Antes de cada `apply` en producción, crea una copia de Postgres. Conviene además tener copias programadas.
+
+## 2. Instalar o actualizar la app
+
+```bash
+cd apps/skai-twenty
+yarn install
+```
+
+```bash
+npx twenty remote add prod https://twenty-production-c1f0d3b9.up.railway.app
+```
+
+`twenty remote add` pide una API key de Twenty con rol de administrador.
+
+```bash
+npx twenty app build
+```
+
+```bash
+npx twenty app plan --remote prod
+```
+
+```bash
+npx twenty app apply --remote prod
+```
+
+`plan` muestra el diff (objetos, campos, funciones). La primera vez, `apply` necesita `--create`.
+
+## 3. Variables de la app
+
+Se editan en Twenty → *Ajustes → Aplicaciones → SKAI para Twenty → Variables*.
+
+| Variable | Qué poner |
+|---|---|
+| `SKAI_API_KEY` (secreta) | Clave `skapi_…` de la empresa en SKAI, con `campaigns:read` **y** `campaigns:launch` |
+| `SKAI_AGENT_ID` | Agente dueño de las campañas. Por defecto, Soporte IT. |
+| `SKAI_CAMPAIGN_WHATSAPP` | Id de la campaña a demanda de WhatsApp |
+| `SKAI_CAMPAIGN_EMAIL` | Id de la campaña a demanda de correo |
+| `SKAI_CAMPAIGN_VOICE` | Id de la campaña a demanda de llamada |
+| `SKAI_DEFAULT_CHANNEL` | `WHATSAPP`, `EMAIL` o `VOICE`: el canal de los avisos de tickets |
+| `SKAI_AUTO_NOTIFY` | `true` para avisar al cliente al abrir, responder y resolver. Empieza en `false`. |
+| `DEFAULT_CALLING_CODE` | `+34` |
+| `SKAI_API_URL` | No tocar: `https://app.holasoyskai.com/api/v1` |
+
+## 4. Campañas a demanda en SKAI
+
+Se crea **una por canal**, en el agente de `SKAI_AGENT_ID`, en una ubicación **activa** con ese canal (número de WhatsApp, dominio de correo, línea de salida).
+
+Variables que manda Twenty en cada envío:
+
+| Variable | Contenido |
+|---|---|
+| `nombre`, `apellidos` | Del contacto |
+| `empresa` | Cuenta |
+| `mensaje` | Texto de la comunicación |
+| `asunto` | Asunto (correo) |
+| `referencia`, `ticket` | Referencia y título del ticket, si lo hay |
+
+- **WhatsApp:** plantilla aprobada por Meta con `{{nombre}}` y `{{mensaje}}`. Fuera de la ventana de 24 h solo se pueden mandar plantillas.
+- **Correo:** asunto `{{asunto}}` y cuerpo con `{{mensaje}}`.
+- **Llamada:** instrucciones del tipo *«Llamas de parte de Solverkey a {{nombre}} para comunicarle: {{mensaje}}. Si tiene dudas sobre el ticket {{referencia}}, resuélvelas»*.
+
+Cada campaña necesita una **base de consentimiento**, que decide Solverkey (por ejemplo, la ejecución del contrato de soporte). Después se activa y se copia su id a la variable de Twenty.
+
+## 5. Enviar desde Twenty
+
+1. En *Comunicaciones SKAI* (menú *Soporte SKAI*; la vista *Envíos con error o pendientes* muestra lo que falta), o desde la ficha de un contacto o ticket, crea un registro con canal, contacto y mensaje. El destino se saca del contacto si no se pone.
+2. Cambia el estado a **Enviar**. En segundos pasa a *Enviado* (o a *Fallido* con el motivo).
+3. Cada 5 minutos se actualiza la entrega y el resultado (*Entregado* o *Completado*).
+
+Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SKAI recibe la misma `Idempotency-Key`. Para reenviar, duplica el registro.
+
+## 6. Conectar el MCP al agente Soporte IT
+
+1. En Twenty → *Ajustes → APIs y webhooks*, crea una API key llamada **«SKAI Soporte IT»**, sin caducidad o con una larga.
+   - El MCP lee y escribe con los permisos de la app, no con los de la key. La key solo autentica.
+2. En SKAI → *Agentes → Soporte IT → Config → Spoke*:
+   - **URL MCP:** `https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp`
+   - **Token estático:** la API key del paso 1.
+   - Pulsa **Verificar**: debe listar 7 tools.
+3. Prueba desde el chat de prueba de SKAI, simulando WhatsApp con el teléfono de un contacto que exista en Twenty.
+
+Si se cambia de máquina o de dominio, solo cambia la URL.
+
+### Prueba manual con curl
+
+```bash
+curl -s -X POST https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp \
+  -H "Authorization: Bearer $TWENTY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Caller-Phone: +34600000000' -H 'X-Channel: whatsapp' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"identificar_usuario","arguments":{}}}'
+```
+
+## 7. Base de conocimiento
+
+- **Artículos KB** (menú *Soporte SKAI*, vista *Artículos publicados*): SKAI solo ve los que están en estado *Publicado* con visibilidad *Pública*.
+  - Si el artículo tiene cuenta, solo lo ve esa cuenta.
+  - Pon en *Palabras clave* los términos que diría un cliente («no hay tono», «no carga», «wifi lento»).
+- Un ticket resuelto con una buena *Resolución* también sirve como solución, pero solo para los contactos de esa empresa.
+- Las FAQs generales (PDF, web) pueden ir además en la base de conocimiento propia del agente en SKAI.
+
+## 8. Operación diaria (técnicos)
+
+| Vista | Para qué |
+|---|---|
+| **Tickets abiertos** | Ordenados por vencimiento del SLA |
+| **Tablero de tickets** | Kanban por estado |
+
+En la ficha del ticket se añaden **Seguimientos**:
+
+| Tipo | Efecto |
+|---|---|
+| *Respuesta pública* | La ve y se le avisa al cliente |
+| *Nota interna* | No sale del equipo |
+| *Solución* | Resuelve el ticket |
+
+Prioridad, SLA, referencia y cuenta se calculan solos: no hace falta rellenarlos.

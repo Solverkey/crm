@@ -1,50 +1,28 @@
-# My Twenty App
+# SKAI para Twenty
 
-Describe your app in one or two sentences.
+App de Twenty que añade:
+- **Helpdesk tipo GLPI**: tickets con prioridad por matriz, SLA, seguimientos, categorías y base de conocimiento.
+- **Comunicaciones por SKAI**: WhatsApp, correo y llamada con campañas a demanda.
+- **Servidor MCP** para que el agente de SKAI *Soporte IT* atienda, abra y consulte tickets.
+- **Herencia automática** de cuenta, contacto, oportunidad, presupuesto y pedido.
 
-## Features
+| Documento | Contenido |
+|---|---|
+| [ARQUITECTURA.md](ARQUITECTURA.md) | Diseño: modelo, lógica, MCP |
+| [REVISION.md](REVISION.md) | Revisión del CRM montado y pendientes |
+| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Instalación y configuración (Twenty, SKAI, spoke) |
+| [docs/PROMPT-SOPORTE-IT.md](docs/PROMPT-SOPORTE-IT.md) | Prompt del agente |
 
-List the top things your app does, for example:
+Desarrollo y comandos: ver [SETUP.md](SETUP.md).
 
-- Feature one
-- Feature two
-- Feature three
+```bash
+yarn install
+```
 
-## Getting started
+```bash
+npx twenty app build
+```
 
-Setup instructions live in [SETUP.md](SETUP.md).
-
-## Publishing
-
-The `Publish` workflow (`.github/workflows/publish.yml`) publishes to npm with
-provenance using
-[npm trusted publishing](https://docs.npmjs.com/trusted-publishers).
-
-### One-time setup
-
-On npmjs.com, register this repository as a trusted publisher for the package.
-Select `publish.yml` as the workflow.
-
-### Release a version
-
-1. Bump the version in `package.json`.
-2. Push the matching version tag, or run `Publish` manually from the Actions
-   tab:
-
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-Publishing with provenance is also how you prove ownership when claiming your
-app in a Twenty marketplace.
-
-## Changelog
-
-Notable changes are documented in [CHANGELOG.md](CHANGELOG.md).
-
-## Learn more
-
-- [Twenty Apps documentation](https://docs.twenty.com/developers/extend/apps/getting-started/quick-start)
-- [Twenty CLI reference](https://docs.twenty.com/developers/extend/apps/operations/cli)
-- [Discord](https://discord.gg/cx5n4Jzs57)
+```bash
+npx twenty app apply --remote prod
+```
