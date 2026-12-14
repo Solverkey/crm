@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '4b76ba24-4541-4594-84ab-f4de67c26436',
+  name: 'Comercial · Agenda',
+  objectUniversalIdentifier: 'cd4788e3-fbcb-4deb-a794-c5ffd8218a96',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 25,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '18dfc223-7ee1-4364-b4cf-90e299749246',
+      fieldMetadataUniversalIdentifier: 'e3451299-592f-43b1-a6cc-43b5bb3798e7',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '234e8f1d-7435-4c51-94c4-5fed6c56f9bc',
+      fieldMetadataUniversalIdentifier: 'c3c0bdef-41a6-5633-9aad-36fd32b8d58e',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '4aeffb14-7a9c-4545-996c-1ce710358e0e',
+      fieldMetadataUniversalIdentifier: 'fe29350c-ed6a-4b54-8a81-78c80ee4572e',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '877217de-4778-4ebe-9460-99a704b4ac83',
+      fieldMetadataUniversalIdentifier: '538dda68-a46d-407c-bdb1-9dee3ff8e101',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'b9f32f21-7122-4320-bd16-cee38506dd5f',
+      fieldMetadataUniversalIdentifier: 'e703b23f-3ace-4d34-86fb-167e8c113542',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'bcd52eb4-88c2-4b48-8405-bb8a17372173',
+      fieldMetadataUniversalIdentifier: '0ce6d941-8cd1-4ddd-b057-3df6bbbb559b',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd406e71f-6506-448a-b94f-309f98a163ea',
+      fieldMetadataUniversalIdentifier: '905d73ff-e94c-4df4-94f6-6dd36d9676d1',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'fffec3f9-16b8-4d0b-86cf-67fea3606158',
+      fieldMetadataUniversalIdentifier: '44cd58d2-38ee-497b-bf4b-839a908392d2',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

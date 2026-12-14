@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'b3c12701-c7fa-4aa4-90fe-dcfd5dd61dc7',
+  name: 'Administración · Cobros',
+  objectUniversalIdentifier: 'd1d0f6ab-9e49-4fda-bd90-8bd812d312f9',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 13,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '0427bc2d-da3f-4659-9aba-47ac792effbd',
+      fieldMetadataUniversalIdentifier: '165ab0ca-86ef-4e64-b537-e0af8f3fe828',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '09b9d29c-364c-4322-91ef-126f4c329287',
+      fieldMetadataUniversalIdentifier: '24a34652-0a38-5a7d-a14b-78a1400928f2',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '29bb5d62-aad2-4ab0-a0b7-a7a1485ee408',
+      fieldMetadataUniversalIdentifier: '615e44a8-e1d9-4a39-a7e2-886a52e58d5a',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '605c5c3b-d6e4-43c8-a409-ee00366fe943',
+      fieldMetadataUniversalIdentifier: '4506fe10-a453-44bf-9f73-641fc2253a22',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '612a8ab5-00cb-4418-81f2-1137f3bf7809',
+      fieldMetadataUniversalIdentifier: 'b04ac15f-7995-4cb5-91ea-3cbcb53bdcde',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '73481118-6861-4ade-a4a3-d5f19c347b74',
+      fieldMetadataUniversalIdentifier: 'e72cbc9a-4973-4ffc-945d-41685ad5f6d3',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'a914fea1-99d4-4505-a5f0-9c466e8e7c06',
+      fieldMetadataUniversalIdentifier: '1c1c14f1-b1df-4102-ba27-48af9e1992aa',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'b1bb9fd6-c08b-408b-9f5f-1e5dac50c8f9',
+      fieldMetadataUniversalIdentifier: 'cb657249-dd34-40df-89e8-a55026566ab3',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

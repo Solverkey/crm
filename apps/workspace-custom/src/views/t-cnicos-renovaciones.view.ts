@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '3b63859b-cc3c-4e75-ac60-aef6fba15189',
+  name: 'Técnicos · Renovaciones',
+  objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 15,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '296d4e0b-4355-4354-8612-903dde4dbd3b',
+      fieldMetadataUniversalIdentifier: '4cb6dbcb-5e1b-4586-85f2-974d5d64c0d5',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '46bea00f-1c71-4864-b779-7c140343a61c',
+      fieldMetadataUniversalIdentifier: '9157881c-8c6a-4ad1-b71d-e9717af09b89',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '4a9b5ba4-3325-44e8-b5da-fdca338f77bc',
+      fieldMetadataUniversalIdentifier: 'fa163e7e-8b5d-4ec1-aec7-b608b910909d',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '5d596b25-fbaf-400f-9252-0d9fd1921fbd',
+      fieldMetadataUniversalIdentifier: '5108c0e5-76be-49bc-a622-31b924d28fa0',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '62f00975-384c-492c-ba7f-535e184fc3ad',
+      fieldMetadataUniversalIdentifier: '3648ba29-95d1-47a9-9b51-615374c09ea5',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '674612b9-2ff4-472a-bc6e-699d27b2a2a4',
+      fieldMetadataUniversalIdentifier: 'd73afb36-f952-441c-97d8-59a0f549981c',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '8e8751ed-5320-4ed9-b785-2ae12ff56d23',
+      fieldMetadataUniversalIdentifier: 'c7c12e75-8c41-501d-940c-96f3cccf1d25',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: 'c8ba70f0-3986-4105-9a2c-08fc6404a25f',
+      fieldMetadataUniversalIdentifier: '6c5b3cde-1b1b-4afd-a063-20452faed0ec',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

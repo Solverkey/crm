@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '4c4e1a31-059a-483e-96f5-cf95ddbf626e',
+  name: 'Técnicos · Sedes',
+  objectUniversalIdentifier: '6730dd0d-3cde-45bd-a928-c643485ccdf0',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 16,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '1233a65d-5b66-4a1c-a300-f8ffcb338c3e',
+      fieldMetadataUniversalIdentifier: 'e88fb6bf-e3e7-5836-8182-2d5b965da407',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '127b3d65-ab31-4a79-9c55-1af6459eb9dd',
+      fieldMetadataUniversalIdentifier: '4ae6644b-9453-4540-b960-8f1dc10836f7',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '17907dd4-1c87-4469-8d5b-e678d78a2492',
+      fieldMetadataUniversalIdentifier: '851c58ff-012f-4cb0-8fa3-5b374aacafaa',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '640f8daa-1ef6-497a-a845-ad2d2a574910',
+      fieldMetadataUniversalIdentifier: '0a0b09bb-626b-4b1d-ac29-a31d2cbfe1f5',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '8bd9ee0d-ed11-4f7e-9d98-c09c6ab00f7c',
+      fieldMetadataUniversalIdentifier: '37f6d65b-7bdd-4dfb-be7e-fe9d0165d03e',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'b4fdfaa8-3c87-48c0-9935-a8d57294b940',
+      fieldMetadataUniversalIdentifier: '82b05b32-d573-4ccb-bc7f-92d17541bdd9',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'c3911d2c-6421-40b7-8cc6-b307ee4c7992',
+      fieldMetadataUniversalIdentifier: '5e0acc0e-99ea-47a8-9f0a-229f65d44568',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'e2e17f63-4845-490f-aed5-dea7b18842e4',
+      fieldMetadataUniversalIdentifier: '68d54a69-3d62-4121-9d7c-066bcc2c7d86',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'fb31ea2e-6af8-4fa6-bf8a-09c960f715f9',
+  name: 'Recepción · Llamadas',
+  objectUniversalIdentifier: '22478f00-e7e3-44ce-83fb-cead91c0140f',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 24,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '027ed9d4-e995-49fd-85b7-b36532f26554',
+      fieldMetadataUniversalIdentifier: '70ef685d-3bd1-51a1-8f37-a7402cb766cd',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '1970d8a0-82c4-413e-8a0a-3e524e3c5ce4',
+      fieldMetadataUniversalIdentifier: 'cd67e3d0-4f5d-4326-8eed-9b69c16317bb',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '400c692e-e9bf-40bc-b27d-260a12ea4581',
+      fieldMetadataUniversalIdentifier: '40176d44-61e0-4269-93bb-82cf976a4935',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '44c9e652-b878-4567-ab01-d638fbab0d24',
+      fieldMetadataUniversalIdentifier: 'b3b7b7ad-29dd-40ba-bc04-fef757d55d81',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '99c3225b-c487-4b7c-8bab-6dd9ea86fbcb',
+      fieldMetadataUniversalIdentifier: '9b9af73a-8cf8-45ab-9d48-15b32430c4d8',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'ca90ba28-5095-472a-8bf1-0ca54df60130',
+      fieldMetadataUniversalIdentifier: '2df02461-5d37-422f-b051-d249127577c0',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd109707b-9a85-436d-95bb-67df993c47d3',
+      fieldMetadataUniversalIdentifier: '108c4ab0-5818-448a-b565-e978bf23ad00',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'e64de660-62e7-4daa-858d-d79e98c2f2fc',
+      fieldMetadataUniversalIdentifier: '3ad5405b-8b79-46ee-b557-4534659b1da1',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

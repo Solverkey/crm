@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '11528724-a2ec-4799-a8c0-199fa1d1ada9',
+  name: 'Operaciones · Entregas',
+  objectUniversalIdentifier: 'd1d0f6ab-9e49-4fda-bd90-8bd812d312f9',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 12,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '1f3bee41-c0af-4c4d-ae9a-cee91c7b71bf',
+      fieldMetadataUniversalIdentifier: '88589be3-8918-4886-a5e2-d69d2f6aeb79',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '3aeb7930-5a26-47f4-8962-c306f30e3e75',
+      fieldMetadataUniversalIdentifier: '4506fe10-a453-44bf-9f73-641fc2253a22',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '4cc73fbd-14ae-4581-b2b7-7b2dc03a4c06',
+      fieldMetadataUniversalIdentifier: '24a34652-0a38-5a7d-a14b-78a1400928f2',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '7b2ea3d1-5d59-4235-84eb-11f782de6a61',
+      fieldMetadataUniversalIdentifier: '6fa9279d-d680-4c85-a8b2-08253c49e125',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '8168fda3-aad3-467c-9862-ba02ccc1b181',
+      fieldMetadataUniversalIdentifier: '165ab0ca-86ef-4e64-b537-e0af8f3fe828',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'bbd78a13-7c77-4a23-b58c-3f6a709fd208',
+      fieldMetadataUniversalIdentifier: 'b04ac15f-7995-4cb5-91ea-3cbcb53bdcde',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd875cfa6-abe7-4475-90c1-4872f4c9fc2f',
+      fieldMetadataUniversalIdentifier: '117d5ae5-7603-4458-af0d-f893ddadde25',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd8c993de-e36d-448b-91eb-fc952979bb59',
+      fieldMetadataUniversalIdentifier: '46ce008a-c08e-4a77-973b-0f48e4720b4c',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

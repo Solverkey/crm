@@ -1,12 +1,6 @@
 export const APP_DISPLAY_NAME = 'SKAI para Twenty';
-export const APP_DESCRIPTION = 'Soporte técnico (tickets) y comunicaciones SKAI (WhatsApp, correo, llamada) integradas en Twenty';
+export const APP_DESCRIPTION =
+  'Soporte técnico (tickets), base de conocimiento y comunicaciones SKAI (WhatsApp, correo, llamada) integradas en Twenty, con endpoint MCP para el agente de soporte de SKAI.';
 export const APPLICATION_UNIVERSAL_IDENTIFIER = 'e7f97154-0e6a-4b6a-b130-a0420b842be7';
 export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER = '499c6a7a-40db-453c-93ef-9a73e1eb6451';
 export const HEALTH_CHECK_UNIVERSAL_IDENTIFIER = '9b6c172b-7cb5-4d44-a778-062cf76f9532';
-export const MAIN_PAGE_FRONT_COMPONENT_UNIVERSAL_IDENTIFIER =
-  'aea50521-42c4-4b6f-a470-ac48c2908724';
-export const MAIN_PAGE_LAYOUT_UNIVERSAL_IDENTIFIER = '9948b599-046f-4a6f-8980-f04c2ced68b1';
-export const MAIN_PAGE_LAYOUT_TAB_UNIVERSAL_IDENTIFIER = 'd2e6529f-97c4-4797-abac-941ea95d3772';
-export const MAIN_PAGE_WIDGET_UNIVERSAL_IDENTIFIER = '5d0cd550-227b-43c2-ac57-8e9036c0e5ea';
-export const MAIN_PAGE_NAVIGATION_MENU_ITEM_UNIVERSAL_IDENTIFIER =
-  '0c619d0e-fa8a-4f11-854d-6bad79a79cb6';

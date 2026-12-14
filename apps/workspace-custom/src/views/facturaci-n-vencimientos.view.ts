@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'b94d4c27-50ee-4e45-8fa3-6a4c21799bcb',
+  name: 'Facturación · Vencimientos',
+  objectUniversalIdentifier: '28c125be-9e01-4135-9792-ee5405bfb012',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 14,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '0fc72116-36ca-4a74-a4ef-432941107d9b',
+      fieldMetadataUniversalIdentifier: 'b1bdf086-52a0-56e0-b4df-d2e1e50b08cc',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '43d11114-d64e-4584-8e82-62ebaff358f5',
+      fieldMetadataUniversalIdentifier: '782da574-25a8-4631-a2cf-39c1e3ae5d58',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '62c65655-2a14-4af6-9281-8e99ecdd265f',
+      fieldMetadataUniversalIdentifier: '9374a050-c08d-4706-b2d4-28feeff54dcf',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '75ecbd93-138d-4a76-ab85-cd91832bb8ac',
+      fieldMetadataUniversalIdentifier: 'caae4c19-fc1a-4706-8ff2-39ce4591049b',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '78573478-32fa-4a1a-a5e6-b97827590683',
+      fieldMetadataUniversalIdentifier: '39584e68-967f-4806-83e0-a4b44a8941fa',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'acab8d33-b448-4a22-863e-f9fb2375aee2',
+      fieldMetadataUniversalIdentifier: '89b6d513-2ee5-426c-b4cd-50daeddb2127',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'c9ee2ac6-ccfc-4c9d-9af9-e662bc8e24bd',
+      fieldMetadataUniversalIdentifier: '0e54669d-a037-436e-ac03-c5acba9eea23',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'c9f37eaf-07bd-4122-9a27-9270e5986199',
+      fieldMetadataUniversalIdentifier: '4f5a23e1-3529-4620-ad36-1db3f563bf56',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

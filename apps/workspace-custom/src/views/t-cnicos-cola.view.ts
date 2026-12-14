@@ -1,0 +1,66 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '68f09865-8ec8-4103-a99c-917b144d4b16',
+  name: 'Técnicos · Cola',
+  objectUniversalIdentifier: 'd4b106a0-8b93-49e0-aa39-24bf7bb793a5',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 18,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '0c8a6409-fe65-4ad2-9028-edb87ee3f06a',
+      fieldMetadataUniversalIdentifier: '57b56ab8-3645-487b-b7b0-9e6d626e8fd3',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '0d6c74c0-6e03-414a-b4da-48e0324b4626',
+      fieldMetadataUniversalIdentifier: '41175949-6dfd-4f65-8c8f-4fa388d41bce',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '559ac15c-b1a3-4e65-8953-f24d0e4aa235',
+      fieldMetadataUniversalIdentifier: '19ebce19-1393-4541-91a2-b19345a667f4',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '655213d2-5218-4a9c-8abd-9cb003ab97d9',
+      fieldMetadataUniversalIdentifier: '72f8f9c7-19c6-5dc3-a89a-a17597c049e5',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '6ef70302-1a32-4b6c-94b3-5149446710da',
+      fieldMetadataUniversalIdentifier: 'c7deadb5-8c5a-4dce-9214-d640bc1b63cc',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '7806b859-fd21-4928-ad36-f2ade74180c6',
+      fieldMetadataUniversalIdentifier: '306aa658-823b-4c32-bb90-a2b9fea7ffaf',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '8a905948-7f97-49bc-9939-11db01692f17',
+      fieldMetadataUniversalIdentifier: '9a52f5b3-432b-4e3d-8a94-0fc30c896130',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});
