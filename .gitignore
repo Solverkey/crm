@@ -45,4 +45,4 @@ dump.rdb
 .crowdin.yml
 .react-email/
 
-mcp.json
+mcp.json__pycache__/
