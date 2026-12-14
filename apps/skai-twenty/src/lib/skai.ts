@@ -141,6 +141,15 @@ export const listCampaigns = (config: SkaiConfig) =>
     `/agents/${config.agentId}/campaigns?type=on_demand&limit=100`,
   );
 
+// SKAI rechaza con launch_duplicate (409) la misma campaña al mismo destino en ~2 minutos
+// e indica en el mensaje cuántos segundos esperar. Devuelve esos segundos, o undefined.
+export const duplicateWaitSeconds = (response: SkaiResponse<unknown>) => {
+  const error = response.body?.error;
+  if (error?.code !== 'launch_duplicate') return undefined;
+  const match = /(\d+)\s*segundo/i.exec(error.message ?? '');
+  return match ? Number(match[1]) : 120;
+};
+
 export const describeSkaiError = (response: SkaiResponse<unknown>) => {
   const error = response.body?.error;
   if (!error) return `HTTP ${response.status}`;

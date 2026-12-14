@@ -77,7 +77,7 @@ Si la categoría tiene horas propias, mandan las de la categoría.
 |---|---|---|
 | `ticket-automation` | Ticket creado o actualizado | Ver detalle abajo. Solo escribe lo que cambia, así que no entra en bucle. |
 | `followup-automation` | Seguimiento creado | Ver detalle abajo. |
-| `skai-send` | Comunicación pasa a **Enviar** | Valida configuración y campaña, saca el destino de la persona si falta (móvil E.164 o email) y lanza `POST /agents/{agent}/campaigns/{id}/launches` con `Idempotency-Key`. Pasa a *Enviado* con `launchId`, o a *Fallido* con el motivo. |
+| `skai-send` | Comunicación pasa a **Enviar** | Valida configuración y campaña, saca el destino de la persona si falta (móvil E.164 o email) y lanza `POST /agents/{agent}/campaigns/{id}/launches` con `Idempotency-Key`. Si SKAI responde `launch_duplicate` (misma campaña al mismo número en ~2 min), espera los segundos que indica y reintenta una vez con otra clave. Pasa a *Enviado* con `launchId`, o a *Fallido* con el motivo. |
 | `skai-sync` | Cron cada 5 min | Consulta los envíos de los últimos 7 días que siguen en curso y actualiza estado, entrega y resultado. |
 | `sla-monitor` | Cron cada 10 min | Marca los tickets abiertos *En riesgo* (queda menos del 25 % del plazo) o *Incumplido*. |
 | `mcp-support` | `POST /s/skai/mcp` | Servidor MCP para SKAI (§5). |
@@ -131,7 +131,8 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
 - **Endpoint:** `POST https://<twenty>/s/skai/mcp`.
   - Funciona en modo stateless: JSON-RPC 2.0, versión MCP 2025-06-18.
   - Autenticación: `Authorization: Bearer <API key de Twenty>`, que valida el propio Twenty.
-- **Identidad:** sale **solo** de la cabecera `X-Caller-Phone`, que pone el hub de SKAI. Se busca por los últimos 9 dígitos y, si hay varias fichas, se prefiere la que tiene cuenta.
+- **Identidad:** sale **solo** de la cabecera `X-Caller-Phone`, que pone el hub de SKAI. Se busca por los últimos 9 dígitos.
+  - Si las fichas de ese número son de **varias empresas**, ninguna tool da datos: devuelven `needsCompany` con la lista de empresas, y el agente vuelve a llamar con el argumento opcional `empresa` (id o nombre aproximado, que se compara por palabras). Todas las tools aceptan ese argumento.
   - Quien llama solo ve sus tickets y los de su empresa.
   - «No existe» y «no es tuyo» dan la misma respuesta.
 - **Tools:**

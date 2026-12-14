@@ -5,6 +5,7 @@ import { FN, OBJ } from 'src/constants/ids';
 import { isEmail, primaryE164, toE164 } from 'src/lib/phone';
 import {
   describeSkaiError,
+  duplicateWaitSeconds,
   idempotencyKeyFor,
   launchCampaign,
   skaiConfig,
@@ -13,6 +14,9 @@ import {
 import { errorMessage, getRecord, relationId, updateRecord } from 'src/lib/twenty';
 
 type Row = Record<string, any>;
+
+const MAX_DUPLICATE_WAIT_SECONDS = 125;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const fail = (id: string, message: string) =>
   updateRecord('skaiMessages', id, { status: 'FAILED', errorMessage: message.slice(0, 1000) });
@@ -89,7 +93,16 @@ const handler = async (event: DatabaseEventPayload<ObjectRecordUpdateEvent<Row>>
     );
 
     const request = { campaignId, destination, variables, reference: message.id };
-    const response = await launchCampaign(config, request, idempotencyKeyFor(message.id, request));
+    const key = idempotencyKeyFor(message.id, request);
+    let response = await launchCampaign(config, request, key);
+    // Dos avisos seguidos al mismo número (p. ej. alta y primera respuesta del técnico):
+    // SKAI pide esperar unos segundos. Se espera y se reintenta una vez con otra clave,
+    // porque con la misma SKAI devolvería el mismo rechazo.
+    const wait = duplicateWaitSeconds(response);
+    if (wait !== undefined && wait <= MAX_DUPLICATE_WAIT_SECONDS) {
+      await sleep((wait + 3) * 1000);
+      response = await launchCampaign(config, request, `${key}-r1`);
+    }
 
     if (!response.ok) {
       await fail(message.id, describeSkaiError(response));
@@ -117,7 +130,7 @@ export default defineLogicFunction({
   universalIdentifier: FN.SKAI_SEND,
   name: 'skai-send',
   description: 'Lanza por una campaña a demanda de SKAI las comunicaciones que pasan a «Enviar».',
-  timeoutSeconds: 30,
+  timeoutSeconds: 150,
   handler,
   eventTriggerSettings: {
     on: 'recordEvent',

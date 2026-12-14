@@ -17,6 +17,7 @@ export default defineObject({
       universalIdentifier: CATEGORY_F.DESCRIPTION,
       name: 'description',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 4 },
       label: 'Descripción',
       icon: 'IconFileDescription',
     },

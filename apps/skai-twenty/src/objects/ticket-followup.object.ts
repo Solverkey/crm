@@ -24,6 +24,7 @@ export default defineObject({
       universalIdentifier: FOLLOWUP_F.BODY,
       name: 'body',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 12 },
       label: 'Contenido',
       icon: 'IconAlignLeft',
       isSearchable: true,

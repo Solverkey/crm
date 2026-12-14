@@ -46,6 +46,7 @@ export default defineObject({
       universalIdentifier: MSG_F.BODY,
       name: 'body',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 8 },
       label: 'Mensaje',
       description:
         'Texto que rellena {{mensaje}} en la campaña. En llamada es lo que el agente debe transmitir.',
@@ -122,6 +123,7 @@ export default defineObject({
       universalIdentifier: MSG_F.OUTCOME,
       name: 'outcome',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 3 },
       label: 'Resultado de la conversación',
       icon: 'IconFlag',
       disabledFieldPermissionActions: ['canUpdateFieldValue'],
@@ -130,6 +132,7 @@ export default defineObject({
       universalIdentifier: MSG_F.ERROR_MESSAGE,
       name: 'errorMessage',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 4 },
       label: 'Error',
       icon: 'IconAlertTriangle',
       disabledFieldPermissionActions: ['canUpdateFieldValue'],

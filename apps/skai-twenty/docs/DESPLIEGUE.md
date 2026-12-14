@@ -94,7 +94,9 @@ Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty.
 2. Cambia el estado a **Enviar**. En segundos pasa a *Enviado* (o a *Fallido* con el motivo).
 3. Cada 5 minutos se actualiza la entrega y el resultado (*Entregado* o *Completado*).
 
-Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SKAI recibe la misma `Idempotency-Key`. Para reenviar, duplica el registro.
+Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SKAI recibe la misma `Idempotency-Key`. Para reenviar, duplica el registro. Un mensaje *Fallido* sí se puede volver a poner en *Enviar*.
+
+SKAI no lanza la misma campaña al mismo número dos veces en unos 2 minutos (`launch_duplicate`) y dice cuántos segundos esperar. Pasa, por ejemplo, si el técnico responde justo después de abrirse el ticket. El envío espera esos segundos y reintenta una vez él solo (como mucho unos 2 minutos), así que el aviso puede tardar un poco en salir.
 
 ## 6. Conectar el MCP al agente Soporte IT
 
@@ -107,6 +109,8 @@ Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SK
 3. Prueba desde el chat de prueba de SKAI, simulando WhatsApp con el teléfono de un contacto que exista en Twenty.
 
 Si se cambia de máquina o de dominio, solo cambia la URL.
+
+Si un número está en contactos de **varias empresas**, el MCP no da datos de ninguna hasta saber cuál: responde con la lista de empresas, el agente pregunta y repite la llamada con el argumento `empresa` (vale el nombre aproximado, «la clínica», o el id). Con un solo contacto o una sola empresa no pregunta nada.
 
 ### Prueba manual con curl
 
@@ -129,6 +133,8 @@ curl -s -X POST https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp \
 - Un ticket resuelto con una buena *Resolución* también sirve como solución, pero solo para los contactos de esa empresa.
 - Las FAQs generales (PDF, web) pueden ir además en la base de conocimiento propia del agente en SKAI.
 
+Los campos de texto largo (*Contenido*, *Descripción*, *Resolución*, *Mensaje*, *Resumen*…) se muestran en la ficha con varias líneas (ajuste `displayedMaxRows` del campo); en las tablas siguen en una línea.
+
 ## 8. Operación diaria (técnicos)
 
 | Vista | Para qué |
@@ -149,3 +155,22 @@ Prioridad, SLA, referencia y cuenta se calculan solos: no hace falta rellenarlos
 Las fichas de **Cuenta**, **Contacto** y **Activo** tienen una pestaña **Soporte** con sus tickets, comunicaciones SKAI y documentación. Lo que se crea desde ahí ya sale vinculado.
 
 El módulo antiguo (objetos *Ticket/Caso*, *Mensajes*, *Preguntas frecuentes* y *Acciones SKAI* de la app Custom, las pestañas «Tickets» y «SKAI», el menú «Soporte», el enlace «Campañas SKAI» y la app «Borradores SKAI») se borró el 14/12/2026, después de una copia de la base de datos en Railway («Antes de borrar el soporte antiguo»).
+
+## 9. Entorno de demostración
+
+`scripts/demo.py` monta una demo completa sobre producción, marcada con el prefijo **[DEMO]**:
+
+- 3 cuentas: *[DEMO] Clínica Dental Sonrisas*, *[DEMO] Asesoría Rioja Gestión* y *[DEMO] Restaurante El Puerto*.
+- En las tres, un contacto con el teléfono de prueba indicado (sirve para probar la pregunta «¿de qué empresa llamas?»). El resto de contactos van sin teléfono y con correos `@example.com`, así que no se les puede avisar.
+- 16 activos (centralita, fibra, router, WiFi, móvil, Microsoft 365, firewall, TPV…).
+- 12 artículos (manuales, FAQs, procedimientos, una solución conocida, un aviso de servicio activo y un artículo interno). Todos están ligados a cuentas [DEMO], así que ningún cliente real los ve.
+- 9 tickets en todos los estados, con seguimientos. Se crean sin aviso al cliente.
+- Las 6 categorías de ticket (Telefonía, Conectividad…) se crean si faltan y se quedan, porque son configuración real.
+
+```bash
+cd apps/skai-twenty
+python3 scripts/demo.py crear --telefono 600000000 --nombre Nombre --apellidos "Apellidos"
+python3 scripts/demo.py borrar
+```
+
+`borrar` elimina todo lo que cuelga de las cuentas [DEMO], también los tickets y comunicaciones creados después durante las pruebas. Necesita la API de Twenty accesible (proxy o `TWENTY_API_KEY`).

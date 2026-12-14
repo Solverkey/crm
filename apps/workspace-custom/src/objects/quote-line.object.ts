@@ -287,7 +287,9 @@ export default defineObject({
       isSearchable: false,
       isAuditLogged: true,
       isLabelSyncedWithName: false,
-      universalSettings: null,
+      universalSettings: {
+        displayedMaxRows: 3,
+      },
       formula: null,
     },
     {

@@ -4,8 +4,8 @@ import { Response, type RoutePayload } from 'twenty-sdk/logic-function';
 import { APP_DISPLAY_NAME } from 'src/constants/universal-identifiers';
 import { FN } from 'src/constants/ids';
 import { errorMessage } from 'src/lib/twenty';
-import { resolveCaller, type SkaiHeaders } from 'src/mcp/identity';
-import { TOOLS } from 'src/mcp/tools';
+import { resolveCaller, type CompanyOption, type SkaiHeaders } from 'src/mcp/identity';
+import { TOOLS, type ToolResult } from 'src/mcp/tools';
 
 // Servidor MCP (Streamable HTTP, sin sesión, respuestas JSON) para el agente
 // «Soporte IT» de SKAI. En SKAI se configura como «spoke» del agente:
@@ -45,7 +45,7 @@ const handleOne = async (request: JsonRpcRequest, headers: SkaiHeaders) => {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'twenty-soporte', title: `${APP_DISPLAY_NAME} · Soporte`, version: '1.0.0' },
         instructions:
-          'Herramientas de soporte técnico del CRM. Flujo: identificar_usuario (quién es, su empresa, lo que tiene contratado y avisos de servicio) → buscar_activos / ficha_activo (qué equipo o servicio falla y su historial) → buscar_soluciones / leer_articulo (FAQ, manuales, procedimientos, casos resueltos) → si no se resuelve, crear_ticket con el activo. Solo se ven los datos de quien llama y de su empresa.',
+          'Herramientas de soporte técnico del CRM. Flujo: identificar_usuario (quién es, su empresa, lo que tiene contratado y avisos de servicio) → buscar_activos / ficha_activo (qué equipo o servicio falla y su historial) → buscar_soluciones / leer_articulo (FAQ, manuales, procedimientos, casos resueltos) → si no se resuelve, crear_ticket con el activo. Solo se ven los datos de quien llama y de su empresa. Si el número está en varias empresas, identificar_usuario pide elegir: pregunta y pasa empresa en todas las herramientas.',
       });
     }
     case 'ping':
@@ -55,7 +55,7 @@ const handleOne = async (request: JsonRpcRequest, headers: SkaiHeaders) => {
         tools: TOOLS.map((tool) => ({
           name: tool.name,
           description: tool.description,
-          inputSchema: tool.inputSchema,
+          inputSchema: withCompanyArgument(tool.inputSchema),
           _meta: { [SAY_META_KEY]: tool.say },
         })),
       });
@@ -63,8 +63,11 @@ const handleOne = async (request: JsonRpcRequest, headers: SkaiHeaders) => {
       const tool = TOOLS.find((t) => t.name === params?.name);
       if (!tool) return failure(id, -32602, `Herramienta desconocida: ${params?.name}`);
       try {
-        const caller = await resolveCaller(headers);
-        const output = await tool.run(params?.arguments ?? {}, caller);
+        const args = params?.arguments ?? {};
+        const caller = await resolveCaller(headers, args.empresa);
+        const output = caller.companyOptions
+          ? askForCompany(caller.companyOptions, args.empresa)
+          : await tool.run(args, caller);
         const contactId = output.contactExternalId ?? caller.person?.id;
         return result(id, {
           content: [{ type: 'text', text: output.text }],
@@ -90,6 +93,31 @@ const handleOne = async (request: JsonRpcRequest, headers: SkaiHeaders) => {
       return failure(id, -32601, `Método no soportado: ${method}`);
   }
 };
+
+// Todas las tools aceptan `empresa` para cuando el mismo número está en
+// contactos de varias empresas (por ejemplo, alguien que gestiona varias).
+const COMPANY_ARGUMENT = {
+  type: 'string',
+  description:
+    'Solo si identificar_usuario te ha pedido elegir: la empresa desde la que llama, tal como la dijo o como aparece en la lista. Pásala en todas las herramientas siguientes.',
+};
+
+const withCompanyArgument = (schema: Record<string, any>) => ({
+  ...schema,
+  properties: { ...(schema.properties ?? {}), empresa: COMPANY_ARGUMENT },
+});
+
+const askForCompany = (options: CompanyOption[], given: unknown): ToolResult => ({
+  text:
+    (typeof given === 'string' && given.trim()
+      ? `«${given}» no coincide con ninguna de sus empresas. `
+      : '') +
+    `Este número está en contactos de ${options.length} empresas: ${options
+      .map((o) => o.companyName || '(sin nombre)')
+      .join(', ')}. Pregúntale de cuál llama y vuelve a llamar a la herramienta con el argumento empresa. Hasta entonces no des datos de ninguna.`,
+  data: { needsCompany: true, companies: options.map((o) => o.companyName) },
+  isError: false,
+});
 
 const handler = async (event: RoutePayload) => {
   if (event.requestContext.http.method !== 'POST') {

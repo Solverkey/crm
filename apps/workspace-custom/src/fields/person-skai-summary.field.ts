@@ -14,6 +14,8 @@ export default defineField({
   isAuditLogged: true,
   isLabelSyncedWithName: false,
   objectUniversalIdentifier: '20202020-e674-48e5-a542-72570eee7213',
-  universalSettings: null,
+  universalSettings: {
+    displayedMaxRows: 8,
+  },
   formula: null,
 });

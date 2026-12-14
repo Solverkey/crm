@@ -29,6 +29,7 @@ export default defineObject({
       universalIdentifier: KB_F.CONTENT,
       name: 'content',
       type: FieldType.TEXT,
+      universalSettings: { displayedMaxRows: 25 },
       label: 'Contenido',
       description: 'La respuesta o el procedimiento, paso a paso.',
       icon: 'IconAlignLeft',
