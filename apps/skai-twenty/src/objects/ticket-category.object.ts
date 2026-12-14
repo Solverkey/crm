@@ -1,6 +1,6 @@
 import { defineObject, FieldType, NumberDataType, RelationType } from 'twenty-sdk/define';
 
-import { CATEGORY_F, KB_F, OBJ, TICKET_F } from 'src/constants/ids';
+import { CAT_TECH_F, CATEGORY_F, KB_F, OBJ, TICKET_F } from 'src/constants/ids';
 
 export default defineObject({
   universalIdentifier: OBJ.CATEGORY,
@@ -13,6 +13,21 @@ export default defineObject({
   icon: 'IconTags',
   color: 'gray',
   fields: [
+    {
+      universalIdentifier: CATEGORY_F.TECHNICIANS,
+      name: 'technicians',
+      type: FieldType.RELATION,
+      label: 'Técnicos',
+      description:
+        'Usuarios que reciben la tarea de cada ticket nuevo de esta categoría. La resuelve cualquiera de ellos.',
+      icon: 'IconUserCog',
+      relationTargetObjectMetadataUniversalIdentifier: OBJ.CATEGORY_TECHNICIAN,
+      relationTargetFieldMetadataUniversalIdentifier: CAT_TECH_F.CATEGORY,
+      universalSettings: {
+        relationType: RelationType.ONE_TO_MANY,
+        junctionTargetFieldUniversalIdentifier: CAT_TECH_F.MEMBER,
+      },
+    },
     {
       universalIdentifier: CATEGORY_F.DESCRIPTION,
       name: 'description',

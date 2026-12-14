@@ -7,6 +7,7 @@ import type {
 
 import { FN, OBJ } from 'src/constants/ids';
 import { queueTicketNotification } from 'src/lib/notify';
+import { assignOpenTasks, closeOpenTasks, ensureResolutionTask } from 'src/lib/support-tasks';
 import {
   addHours,
   computePriority,
@@ -175,14 +176,30 @@ const handler = async (event: Event) => {
     });
   }
 
-  return { ticketId: after.id, patch };
+  // Tareas para los técnicos de la categoría.
+  const wasOpen = isCreate || isOpenStatus(before.status);
+  const statusChanged = changed('status') && before.status !== status;
+  let tasks: unknown;
+  if (isCreate && isOpenStatus(status)) {
+    tasks = await ensureResolutionTask(ticket);
+  } else if (statusChanged && wasOpen && !isOpenStatus(status)) {
+    tasks = { closed: await closeOpenTasks(after.id, `Resuelto desde el ticket (${status === 'CLOSED' ? 'cerrado' : 'resuelto'}).`) };
+  } else if (statusChanged && !wasOpen && isOpenStatus(status)) {
+    tasks = await ensureResolutionTask(ticket, { reopened: true });
+  } else if (isOpenStatus(status) && changed('category') && relationId(ticket, 'category')) {
+    tasks = await ensureResolutionTask(ticket);
+  } else if (isOpenStatus(status) && changed('assignee') && relationId(ticket, 'assignee')) {
+    await assignOpenTasks(after.id, relationId(ticket, 'assignee') as string);
+  }
+
+  return { ticketId: after.id, patch, tasks };
 };
 
 export default defineLogicFunction({
   universalIdentifier: FN.TICKET_AUTOMATION,
   name: 'ticket-automation',
   description:
-    'Numera los tickets, calcula prioridad y SLA, hereda la cuenta, gestiona fechas de resolución/cierre y encola los avisos SKAI.',
+    'Numera los tickets, calcula prioridad y SLA, hereda la cuenta, gestiona fechas de resolución/cierre, crea la tarea para los técnicos de la categoría y encola los avisos SKAI.',
   timeoutSeconds: 30,
   handler,
   eventTriggerSettings: {

@@ -368,7 +368,12 @@ def cmd_borrar(_args):
     t_ids = ",".join(f'"{t["id"]}"' for t in tickets_)
     people = find("people", f"companyId[in]:[{in_ids}]")
     p_ids = ",".join(f'"{p["id"]}"' for p in people)
+    tasks_ = find("tasks", f"ticketId[in]:[{t_ids}]") if t_ids else []
+    k_ids = ",".join(f'"{t["id"]}"' for t in tasks_)
     groups = [
+        ("taskTargets", find("taskTargets", f"taskId[in]:[{k_ids}]") if k_ids else []),
+        ("taskTechnicians", find("taskTechnicians", f"taskId[in]:[{k_ids}]") if k_ids else []),
+        ("tasks", tasks_),
         ("ticketFollowups", find("ticketFollowups", f"ticketId[in]:[{t_ids}]") if t_ids else []),
         ("skaiMessages", find("skaiMessages", f"or(companyId[in]:[{in_ids}]{f',ticketId[in]:[{t_ids}]' if t_ids else ''}{f',personId[in]:[{p_ids}]' if p_ids else ''})")),
         ("tickets", tickets_),

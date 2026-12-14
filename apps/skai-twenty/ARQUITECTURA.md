@@ -28,6 +28,9 @@ Ver también:
 | **Categoría** | `ticketCategory` | `description`; `responseHours` y `resolutionHours` (SLA propio, si se rellenan) | Tickets, Artículos |
 | **Artículo KB** | `kbArticle` | `articleType` (Pregunta frecuente, Solución conocida, Manual, Procedimiento, Aviso de servicio); `content`; `keywords`; `sourceUrl` (documento original); `status` (Borrador, Publicado, Archivado); `visibility` (Público = lo ve SKAI, Interno); `useCount` | Categoría, Cuenta (si es exclusivo de un cliente), Producto del catálogo, Activo concreto, Tickets |
 | **Comunicación SKAI** | `skaiMessage` | ver detalle abajo | Persona, Cuenta, Ticket |
+| **Técnico de categoría** | `categoryTechnician` | tabla intermedia | Categoría ↔ miembro del workspace. En la categoría se ve como el campo «Técnicos» (varios a varios). |
+| **Técnico de tarea** | `taskTechnician` | tabla intermedia | Tarea ↔ miembro. En la tarea se ve como «Técnicos». |
+| **Tarea** (estándar, ampliada) | `task` | la app añade `ticket` (Ticket que resuelve), `technicians`, `resolution` (Solución), `completedBy`, `completedAt` | Las tareas sin ticket son tareas normales y no cambian. El ticket gana `resolvedBy` (Resuelto por) y `resolutionTasks`. |
 
 Detalle de los campos clave:
 - **Ticket**
@@ -78,6 +81,7 @@ Si la categoría tiene horas propias, mandan las de la categoría.
 | `ticket-automation` | Ticket creado o actualizado | Ver detalle abajo. Solo escribe lo que cambia, así que no entra en bucle. |
 | `followup-automation` | Seguimiento creado | Ver detalle abajo. |
 | `skai-send` | Comunicación pasa a **Enviar** | Valida configuración y campaña, saca el destino de la persona si falta (móvil E.164 o email) y lanza `POST /agents/{agent}/campaigns/{id}/launches` con `Idempotency-Key`. Si SKAI responde `launch_duplicate` (misma campaña al mismo número en ~2 min), espera los segundos que indica y reintenta una vez con otra clave. Pasa a *Enviado* con `launchId`, o a *Fallido* con el motivo. |
+| `task-automation` | Tarea cambia de estado | *En curso*: quien la empieza se la queda (y el ticket, si no tenía técnico). *Hecha*: registra quién y cuándo; si es de un ticket abierto, pone *Resuelto por* y crea un seguimiento de *Solución* con el texto de la tarea, que resuelve el ticket y avisa al cliente. Una tarea de ticket marcada como hecha sin solución vuelve a *En curso*. |
 | `skai-sync` | Cron cada 5 min | Consulta los envíos de los últimos 7 días que siguen en curso y actualiza estado, entrega y resultado. |
 | `sla-monitor` | Cron cada 10 min | Marca los tickets abiertos *En riesgo* (queda menos del 25 % del plazo) o *Incumplido*. |
 | `mcp-support` | `POST /s/skai/mcp` | Servidor MCP para SKAI (§5). |
@@ -165,3 +169,15 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
 | Historial de incidencias de la empresa | Twenty: tickets resueltos | En vivo, con `buscar_soluciones` |
 
 Los artículos marcados *Internos* o asociados a otra cuenta nunca salen por el MCP.
+
+## 7. Tareas de soporte
+
+- Cada ticket abierto tiene una tarea de resolución, que crea `ticket-automation`:
+  - al crear el ticket;
+  - al reabrirlo (título «Reabierto · …»);
+  - al ponerle categoría si no tenía tarea.
+- La tarea se ofrece a los técnicos de la categoría y, si el ticket ya tiene técnico, también a él. Si solo hay un técnico, queda asignada a él; si hay varios, la primera persona que la pone *En curso* se la queda.
+- La tarea vence cuando vence el SLA de resolución. Se vincula al ticket y a la cuenta, así que aparece en su pestaña *Tareas*.
+- Si el ticket se resuelve o se cierra por otra vía, sus tareas pendientes se cierran con la nota «Resuelto desde el ticket».
+- Si cambia la categoría, se añaden a la tarea los técnicos que falten. Si se asigna el ticket a mano, la tarea sin asignar pasa a esa persona.
+- La regla de validación «Tarea de ticket con solución» solo actúa en los espacios con validaciones activadas (plan Organization). Mientras tanto lo controla `task-automation`.

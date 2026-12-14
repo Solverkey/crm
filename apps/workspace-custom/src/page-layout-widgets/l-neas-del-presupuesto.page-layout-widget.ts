@@ -18,7 +18,6 @@ export default definePageLayoutWidget({
     configurationType: 'FIELD',
     fieldMetadataId: '57ad068a-c761-465c-99b5-2731b69b2b4e',
     fieldDisplayMode: 'TABLE',
-    viewId: '523f0760-0b98-5cde-b877-e005c9e1f2b2',
-    isUIEditable: true,
+    viewId: '9500365d-2b0b-4c71-9833-e16cf86922ae',
   },
 });

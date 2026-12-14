@@ -6,6 +6,9 @@ export const OBJ = {
   CATEGORY: 'cb4bac39-19ab-4138-ac7f-7660ee1be0d0',
   KB_ARTICLE: '4760900c-c04e-45de-af1d-b8b2d174a596',
   SKAI_MESSAGE: 'bed6613c-6b73-4492-9a79-a92f5db6d8e7',
+  // Tablas intermedias (varios a varios con los miembros del workspace).
+  CATEGORY_TECHNICIAN: 'db59a0ab-f284-4ab9-b807-bbfed88dac96',
+  TASK_TECHNICIAN: '6e030fad-1fa1-4457-91f1-9c747be281b4',
 } as const;
 
 export const TICKET_F = {
@@ -37,6 +40,8 @@ export const TICKET_F = {
   KB_ARTICLE: '9c429c34-ac2a-43d4-82b4-df9082b95548',
   FOLLOWUPS: '0c537d25-7b78-4250-bf2d-8e6c0cd587cd',
   SKAI_MESSAGES: 'cc21824f-33e9-4619-be6e-5bfa908f31bd',
+  RESOLVED_BY: '21f1003a-7532-401e-b7d7-02c906730f8b',
+  TASKS: '211477c8-195d-458f-a9b4-52fe1dd824a6',
 } as const;
 
 export const FOLLOWUP_F = {
@@ -54,6 +59,28 @@ export const CATEGORY_F = {
   RESOLUTION_HOURS: 'a65b69d3-e895-4cb8-986a-0c46d4d51dd5',
   TICKETS: '13e23796-49ed-477a-853b-7b01e1c7021b',
   KB_ARTICLES: 'e7099d95-4d44-4ebe-aff3-30a1f00d234a',
+  TECHNICIANS: '778aefc9-1ebd-4e3a-8ee4-5ce138418d94',
+} as const;
+
+// Técnico de una categoría (categoría ↔ miembro del workspace).
+export const CAT_TECH_F = {
+  CATEGORY: '3c946297-5a69-44cc-845d-49e121dbe3b2',
+  MEMBER: '36d4b1ae-7f8f-4c26-80b7-981b70ddd701',
+} as const;
+
+// Técnico de una tarea (tarea ↔ miembro del workspace).
+export const TASK_TECH_F = {
+  TASK: '3aab86ee-8d21-4338-935b-79dc567b024d',
+  MEMBER: '225a18ce-54b4-4bb8-be0f-f3410d62fd9f',
+} as const;
+
+// Campos que la app añade a la Tarea estándar de Twenty.
+export const TASK_F = {
+  TICKET: 'a3c9410f-85da-48e7-879a-cd7050332bec',
+  TECHNICIANS: 'f7314fc5-7895-4bea-adbd-094312779292',
+  RESOLUTION: 'ba60cec5-0035-47a9-9671-54d8753c6643',
+  COMPLETED_BY: 'c19eca91-7d58-4f4b-b0fc-c6be2e9a7cb3',
+  COMPLETED_AT: 'bf396b9c-3d3b-48d6-be49-0db1fff56189',
 } as const;
 
 export const KB_F = {
@@ -101,6 +128,10 @@ export const REV = {
   COMPANY_SKAI_MESSAGES: '32c3fb1f-3d26-41bb-83f9-012688a092bf',
   PRODUCT_KB_ARTICLES: '3c051f72-afae-489b-91b4-93f02feb464d',
   ASSET_KB_ARTICLES: 'ca51381d-2bc8-4f65-b03e-2fea5ace0efb',
+  MEMBER_CATEGORIES: 'd88c4722-d1ce-4ac2-b23c-247f056a498f',
+  MEMBER_SUPPORT_TASKS: 'c2f3a08b-357a-47c6-b69b-bc97d974d0db',
+  MEMBER_COMPLETED_TASKS: '516b6d9d-4bb5-4b06-b838-9023a4fb41f5',
+  MEMBER_RESOLVED_TICKETS: 'c577bc21-f14e-4f7b-a9e0-94e28d29680b',
 } as const;
 
 export const FN = {
@@ -111,6 +142,7 @@ export const FN = {
   SLA_CRON: 'e92e1f21-74e5-4989-a81b-b70d08d064e2',
   MCP_ROUTE: 'bae67d99-4e31-4fd0-b073-e6111cfcf383',
   INHERIT_BASE: '2d0dd8a4-296a-4f75-bff3-3a78045ced8a',
+  TASK_AUTOMATION: '309350ad-596b-461e-ad56-dce9d26c05ff',
 } as const;
 
 export const VAR = {
@@ -137,6 +169,7 @@ export const NAV = {
   FOLLOWUPS: '6fc0ab33-51f3-4a14-94f0-ae256e01ba35',
   MANUALS: 'e7dc7e81-fd96-4649-86de-75391cd06750',
   KNOWN_ISSUES: '4dace7e9-079d-4cea-bf06-4dfe3e909c38',
+  SUPPORT_TASKS: '7e5068c7-6b87-4f9c-9e36-eaa1fda6bb9a',
 } as const;
 
 export const VIEW = {
@@ -146,6 +179,11 @@ export const VIEW = {
   PENDING_MESSAGES: '97e5aa7c-a695-4bc2-b661-678ab21a4395',
   MANUALS: 'b041bb05-abc1-409b-8e96-f24394c0331a',
   KNOWN_ISSUES: 'c93a9e02-8bb5-4bf9-aff9-09fa3df37300',
+  SUPPORT_TASKS: 'c400ba39-12ee-4392-b395-ff182606805d',
+} as const;
+
+export const RULE = {
+  TASK_NEEDS_RESOLUTION: 'e915770e-4029-438c-b8a9-c6d408338fcf',
 } as const;
 
 // Pestañas "Soporte" que la app añade a las fichas de Cuenta, Contacto y Activo.

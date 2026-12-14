@@ -7,7 +7,7 @@ import {
   STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
-import { OBJ, REV, TICKET_F, FOLLOWUP_F, MSG_F, CATEGORY_F, KB_F } from 'src/constants/ids';
+import { OBJ, REV, TICKET_F, FOLLOWUP_F, MSG_F, CATEGORY_F, KB_F, TASK_F } from 'src/constants/ids';
 import { ASSET_OBJECT_UNIVERSAL_IDENTIFIER } from 'src/constants/workspace-objects';
 import { selectOptions } from 'src/utils/select-options';
 
@@ -342,6 +342,33 @@ export default defineObject({
       icon: 'IconSend',
       relationTargetObjectMetadataUniversalIdentifier: OBJ.SKAI_MESSAGE,
       relationTargetFieldMetadataUniversalIdentifier: MSG_F.TICKET,
+      universalSettings: { relationType: RelationType.ONE_TO_MANY },
+    },
+    {
+      universalIdentifier: TICKET_F.RESOLVED_BY,
+      name: 'resolvedBy',
+      type: FieldType.RELATION,
+      label: 'Resuelto por',
+      description: 'Técnico que completó la tarea del ticket.',
+      icon: 'IconUserCheck',
+      relationTargetObjectMetadataUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workspaceMember.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: REV.MEMBER_RESOLVED_TICKETS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: TICKET_F.TASKS,
+      name: 'resolutionTasks',
+      type: FieldType.RELATION,
+      label: 'Tareas de resolución',
+      description: 'Tareas para los técnicos de su categoría. Al completar una, el ticket queda resuelto.',
+      icon: 'IconCheckbox',
+      relationTargetObjectMetadataUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.task.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: TASK_F.TICKET,
       universalSettings: { relationType: RelationType.ONE_TO_MANY },
     },
   ],

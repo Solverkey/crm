@@ -156,6 +156,28 @@ Las fichas de **Cuenta**, **Contacto** y **Activo** tienen una pestaña **Soport
 
 El módulo antiguo (objetos *Ticket/Caso*, *Mensajes*, *Preguntas frecuentes* y *Acciones SKAI* de la app Custom, las pestañas «Tickets» y «SKAI», el menú «Soporte», el enlace «Campañas SKAI» y la app «Borradores SKAI») se borró el 14/12/2026, después de una copia de la base de datos en Railway («Antes de borrar el soporte antiguo»).
 
+**Bloques de tabla en las fichas.** Un bloque que enseña registros relacionados en modo tabla necesita su propia vista con el filtro «*campo* es el registro actual». Si apunta a la vista general del objeto («All …»), enseña todos los registros. El 14/12/2026 se corrigieron así:
+- *Activos de la cuenta*;
+- *Tratos* de la cuenta (antes «Oportunidades», solo nombres; ahora tabla con fase, importes, fecha de cierre, responsable y siguiente paso);
+- *Presupuestos del trato*;
+- *Líneas del presupuesto*;
+- *Condiciones*;
+- *Líneas de la orden*.
+
+Además, «Presupuestos» se quitó de los campos de la cuenta (se ven dentro de cada trato) y los campos estándar «Opportunities» pasaron a llamarse «Tratos».
+
+### Tareas automáticas por categoría
+
+1. En cada **Categoría de soporte**, rellena **Técnicos** con los usuarios que la atienden. Puede haber varios por categoría.
+2. Cada ticket nuevo crea una tarea «TCK-… · asunto» para esos técnicos, con vencimiento igual al SLA de resolución. Está en el menú *Soporte SKAI → Tareas de soporte pendientes* y en las pestañas *Tareas* del ticket y de la cuenta.
+3. El técnico que la coge la pone *En curso* (queda asignada a él), escribe en **Solución** cómo lo ha resuelto y la marca como **hecha**. Entonces:
+   - el ticket pasa a *Resuelto*;
+   - *Resuelto por* queda con quien la completó;
+   - la solución se guarda en el ticket y se envía al cliente.
+4. Sin solución no se cierra: la tarea vuelve a *En curso*.
+
+Las tareas normales (sin ticket) se usan como siempre desde *Tareas*. Solo se les apunta quién y cuándo las completó.
+
 ## 9. Entorno de demostración
 
 `scripts/demo.py` monta una demo completa sobre producción, marcada con el prefijo **[DEMO]**:
@@ -173,4 +195,4 @@ python3 scripts/demo.py crear --telefono 600000000 --nombre Nombre --apellidos "
 python3 scripts/demo.py borrar
 ```
 
-`borrar` elimina todo lo que cuelga de las cuentas [DEMO], también los tickets y comunicaciones creados después durante las pruebas. Necesita la API de Twenty accesible (proxy o `TWENTY_API_KEY`).
+`borrar` elimina todo lo que cuelga de las cuentas [DEMO], también los tickets, tareas y comunicaciones creados después durante las pruebas. Necesita la API de Twenty accesible (proxy o `TWENTY_API_KEY`).
