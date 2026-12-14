@@ -81,7 +81,12 @@ Ubicación **Circular Universe** (`0ef54cb9-…`): activa, con WhatsApp y salien
 | Correo | `2177173e-95eb-4b14-a995-7f93df2df9f2` — asunto `{{asunto}}`, cuerpo `{{mensaje}}` | Borrador | El dominio compartido `holasoyskai.com` no vale para campañas: dar de alta y verificar un dominio propio de Solverkey, cambiarlo en la ubicación y en la campaña, y publicar. |
 | Llamada | `ddd535ff-9599-48c6-b2a2-6ebef06d2a05` | Publicada y activa | Asignar a la ubicación un número con troncal de salida (pestaña *Voz*). |
 
-Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty. `SKAI_AUTO_NOTIFY` sigue en `false` hasta que haya un canal que salga.
+Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty.
+
+**Avisos automáticos de tickets: encendidos desde el 14/12/2026** (`SKAI_AUTO_NOTIFY=true`, `SKAI_DEFAULT_CHANNEL=WHATSAPP`). El solicitante recibe un WhatsApp al abrir el ticket, con cada *Respuesta pública* y al resolverlo.
+- Para no avisar en un ticket concreto, desmarca *Avisar al solicitante por SKAI* en la ficha.
+- Los tickets con canal *Correo* se avisan por correo; hasta que la campaña de correo esté publicada, esos avisos quedarán en *Error* en *Comunicaciones SKAI*.
+- Para apagarlo todo: `SKAI_AUTO_NOTIFY=false`.
 
 ## 5. Enviar desde Twenty
 
