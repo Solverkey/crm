@@ -5,9 +5,9 @@
     python3 scripts/demo.py borrar
 
 Crea 3 cuentas «[DEMO] …» con contactos, activos, documentación y tickets en
-todos los estados. La persona indicada aparece como contacto en las 3 cuentas
-con su teléfono, para probar al agente Soporte IT llamando o escribiendo
-(el agente le preguntará de qué empresa llama).
+todos los estados. La persona indicada es contacto (con su teléfono) solo de
+la Clínica, para probar al agente Soporte IT llamando o escribiendo: ninguna
+otra cuenta tiene un contacto con ese número, así que la identifica directa.
 
 Seguridad:
 - Los demás contactos no llevan teléfono (correos @example.com): nunca se
@@ -93,7 +93,7 @@ def demo_data(phone, first, last):
         {
             "company": {"name": "Asesoría Rioja Gestión", "city": "Logroño", "domain": "asesoriarioja.example"},
             "people": [
-                {"key": "me", "name": me, "phone": phone, "job": "Responsable de sistemas"},
+                {"key": "me", "name": {"firstName": "Raúl", "lastName": "Pascual"}, "email": "raul.pascual@asesoriarioja.example", "job": "Responsable de sistemas"},
                 {"key": "javier", "name": {"firstName": "Javier", "lastName": "Sáenz"}, "email": "javier.saenz@asesoriarioja.example", "job": "Socio"},
                 {"key": "lucia", "name": {"firstName": "Lucía", "lastName": "Martínez"}, "email": "lucia.martinez@asesoriarioja.example", "job": "Administración"},
             ],
@@ -113,7 +113,7 @@ def demo_data(phone, first, last):
         {
             "company": {"name": "Restaurante El Puerto", "city": "Logroño", "domain": "elpuerto.example"},
             "people": [
-                {"key": "me", "name": me, "phone": phone, "job": "Propietario"},
+                {"key": "me", "name": {"firstName": "Carlos", "lastName": "Ibáñez"}, "email": "carlos.ibanez@elpuerto.example", "job": "Propietario"},
                 {"key": "ana", "name": {"firstName": "Ana", "lastName": "López"}, "email": "ana.lopez@elpuerto.example", "job": "Encargada de sala"},
             ],
             "assets": [

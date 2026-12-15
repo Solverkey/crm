@@ -193,7 +193,7 @@ Las tareas normales (sin ticket) se usan como siempre desde *Tareas*. Solo se le
 `scripts/demo.py` monta una demo completa sobre producción, marcada con el prefijo **[DEMO]**:
 
 - 3 cuentas: *[DEMO] Clínica Dental Sonrisas*, *[DEMO] Asesoría Rioja Gestión* y *[DEMO] Restaurante El Puerto*.
-- En las tres, un contacto con el teléfono de prueba indicado (sirve para probar la pregunta «¿de qué empresa llamas?»). El resto de contactos van sin teléfono y con correos `@example.com`, así que no se les puede avisar.
+- El teléfono de prueba indicado solo está en un contacto, el gerente de la *Clínica Dental Sonrisas*: ninguna otra cuenta tiene un contacto con ese número, así que el agente lo identifica directamente y ve los 6 activos de la clínica. El resto de contactos van sin teléfono y con correos `@example.com`, así que no se les puede avisar.
 - 16 activos (centralita, fibra, router, WiFi, móvil, Microsoft 365, firewall, TPV…).
 - 12 artículos (manuales, FAQs, procedimientos, una solución conocida, un aviso de servicio activo y un artículo interno). Todos están ligados a cuentas [DEMO], así que ningún cliente real los ve.
 - 9 tickets en todos los estados, con seguimientos. Se crean sin aviso al cliente.
