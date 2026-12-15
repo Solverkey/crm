@@ -145,7 +145,8 @@ const saveOutcome = async (
 
 const verifyPush: ToolDefinition = {
   name: 'verificar_identidad_push',
-  say: 'Le envío ahora una notificación a la app AuthPoint del móvil. Apruébela cuando le llegue, por favor.',
+  // El agente ya avisa de la notificación antes de llamar (prompt): aquí solo una espera corta.
+  say: 'Un momento, por favor.',
   description:
     'Verifica la identidad de quien llama con WatchGuard AuthPoint: envía una notificación push a la app AuthPoint de su móvil y espera unos segundos a que la apruebe. Solo funciona con contactos del CRM que tienen usuario de AuthPoint. La identidad está verificada SOLO si devuelve verified: true. Si sigue pendiente, usa estado_verificacion; no envíes otra notificación.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -209,7 +210,7 @@ const verifyPush: ToolDefinition = {
 
 const pushStatus: ToolDefinition = {
   name: 'estado_verificacion',
-  say: 'Compruebo si ha aprobado la notificación.',
+  say: 'Lo compruebo.',
   description:
     'Consulta otra vez la notificación de AuthPoint que quedó pendiente con verificar_identidad_push (la última de quien llama) y espera unos segundos más a que responda. No envía una notificación nueva.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
