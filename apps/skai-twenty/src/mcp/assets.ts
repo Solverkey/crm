@@ -23,7 +23,7 @@ export const normalize = (text: unknown) =>
 const digits = (text: unknown) => String(text ?? '').replace(/\D/g, '');
 
 // Cómo habla la gente de cada cosa, para encontrar el activo por la descripción.
-const CATEGORY_WORDS: Record<string, string> = {
+export const CATEGORY_WORDS: Record<string, string> = {
   TELCO: 'telefonia linea operador',
   ISP: 'internet fibra conexion router ont wifi red navegar',
   CYBER: 'ciberseguridad antivirus firewall cortafuegos virus seguridad',

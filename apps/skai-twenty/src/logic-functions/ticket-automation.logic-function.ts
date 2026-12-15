@@ -11,6 +11,7 @@ import {
   assignOpenTasks,
   closeOpenTasks,
   ensureResolutionTask,
+  syncTaskDue,
   linkTargets,
   openTasksOf,
 } from 'src/lib/support-tasks';
@@ -196,6 +197,9 @@ const handler = async (event: Event) => {
     tasks = await ensureResolutionTask(ticket);
   } else if (isOpenStatus(status) && changed('assignee') && relationId(ticket, 'assignee')) {
     await assignOpenTasks(after.id, relationId(ticket, 'assignee') as string);
+  }
+  if (!isCreate && isOpenStatus(status) && 'slaResolutionDueAt' in patch) {
+    await syncTaskDue(after.id, patch.slaResolutionDueAt as string | null);
   }
   if (!isCreate && isOpenStatus(status) && (changed('company') || changed('requester') || 'companyId' in patch)) {
     for (const task of await openTasksOf(after.id)) await linkTargets(task.id, ticket);

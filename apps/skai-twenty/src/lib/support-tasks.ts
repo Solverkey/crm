@@ -116,6 +116,14 @@ export const ensureResolutionTask = async (ticket: Row, options: { reopened?: bo
   const [open] = await openTasksOf(ticket.id);
   if (open) {
     await addTechnicians(open.id, technicians);
+    // Tarea creada sin técnicos (ticket sin categoría): al ponerla, se asigna como al crearla.
+    const assigneeId = relationId(ticket, 'assignee') ?? (technicians.length === 1 ? technicians[0] : undefined);
+    const update: Row = {};
+    if (!relationId(open, 'assignee') && assigneeId) update.assigneeId = assigneeId;
+    // El SLA cambia con la categoría o la prioridad: la tarea vence con él.
+    const due = ticket.slaResolutionDueAt ?? null;
+    if (due && (!open.dueAt || new Date(open.dueAt).getTime() !== new Date(due).getTime())) update.dueAt = due;
+    if (Object.keys(update).length > 0) await updateRecord('tasks', open.id, update);
     await linkTargets(open.id, ticket);
     return { taskId: open.id, created: false };
   }
@@ -160,6 +168,16 @@ export const closeOpenTasks = async (ticketId: string, note: string) => {
     });
   }
   return tasks.length;
+};
+
+// El SLA de resolución ha cambiado (prioridad o categoría): las tareas pendientes vencen con él.
+export const syncTaskDue = async (ticketId: string, due?: string | null) => {
+  if (!due) return;
+  for (const task of await openTasksOf(ticketId)) {
+    if (!task.dueAt || new Date(task.dueAt).getTime() !== new Date(due).getTime()) {
+      await updateRecord('tasks', task.id, { dueAt: due });
+    }
+  }
 };
 
 // Al asignar el ticket a mano, la tarea pendiente sin asignar pasa a esa persona.

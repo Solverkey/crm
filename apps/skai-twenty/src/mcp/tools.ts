@@ -12,9 +12,12 @@ import {
   relationId,
   updateRecord,
 } from 'src/lib/twenty';
+import { autoNotifyEnabled, notificationChannel } from 'src/lib/notify';
+import { guessCategory } from 'src/lib/ticket-category';
 import {
   assetLabel,
   assetSummary,
+  CATEGORY_WORDS,
   loadCompanyAssets,
   rankAssets,
   resolveAsset,
@@ -386,6 +389,11 @@ export const TOOLS: ToolDefinition[] = [
         tipo: { type: 'string', enum: ['INCIDENT', 'REQUEST', 'QUESTION'], description: 'INCIDENT: algo no funciona. REQUEST: pide algo nuevo o un cambio. QUESTION: duda.' },
         urgencia: { type: 'string', enum: URGENCY, description: 'Cuánta prisa le corre. CRITICAL solo si no puede trabajar.' },
         impacto: { type: 'string', enum: IMPACT, description: 'LOW: una persona. MEDIUM: varias. HIGH: toda la empresa o servicio caído.' },
+        categoria: {
+          type: 'string',
+          description:
+            'Opcional: área del problema (p. ej. Conectividad, Telefonía, Correo y Microsoft 365, Seguridad, Puesto de trabajo, TPV). Si no la pones, se deduce del activo y de la descripción.',
+        },
         nombre_contacto: { type: 'string', description: 'Solo si no está identificado: nombre de quien llama.' },
         empresa_contacto: { type: 'string', description: 'Solo si no está identificado: su empresa.' },
         email_contacto: { type: 'string', description: 'Solo si no está identificado: un correo para avisarle.' },
@@ -430,6 +438,17 @@ export const TOOLS: ToolDefinition[] = [
         if (!asset) notes.push(`El cliente indicó el activo «${args.activo_id}», que no se encontró entre los de su empresa.`);
       }
 
+      // Categoría: la que diga el agente o la que se deduzca del activo y del texto.
+      // Con ella se calcula el SLA y la tarea llega a los técnicos de la categoría.
+      const categories = await listRecords<Row & { id: string }>('ticketCategories', { limit: 100 });
+      const category = guessCategory(categories, {
+        explicit: args.categoria,
+        text: `${subject} ${description}`,
+        asset: asset
+          ? [asset.asset.name, asset.asset.alias, asset.product?.name, CATEGORY_WORDS[asset.product?.category] ?? ''].join(' ')
+          : undefined,
+      });
+
       const ticket = await createRecord<Row>('tickets', {
         name: subject,
         description: [description, ...notes].join('\n\n'),
@@ -440,6 +459,7 @@ export const TOOLS: ToolDefinition[] = [
         requesterId: requesterId ?? null,
         companyId: caller.companyId ?? null,
         assetId: asset?.id ?? null,
+        categoryId: category?.id ?? null,
       });
 
       // La referencia la pone la automatización al crear; se espera un instante.
@@ -449,9 +469,26 @@ export const TOOLS: ToolDefinition[] = [
         reference = (await getRecord<Row>('tickets', ticket.id))?.reference;
       }
 
+      // Si los avisos automáticos están activos, la confirmación con la referencia
+      // ya va de camino: el agente no tiene que mandarla otra vez.
+      const notice =
+        autoNotifyEnabled() && requesterId
+          ? {
+              WHATSAPP: 'por WhatsApp',
+              EMAIL: 'por correo',
+              VOICE: 'con una llamada',
+            }[notificationChannel(caller.channel)]
+          : undefined;
+
       return {
         text: reference
-          ? `Ticket ${reference} abierto${asset ? ` sobre ${assetLabel(asset)}` : ''}. Dile la referencia (${reference}) y que un técnico lo revisará; le avisaremos de las novedades.`
+          ? `Ticket ${reference} abierto${asset ? ` sobre ${assetLabel(asset)}` : ''}${
+              category?.name ? ` (área: ${category.name})` : ''
+            }. Dile la referencia (${reference}) y que un técnico lo revisará; le avisaremos de las novedades.${
+              notice
+                ? ` Ya se le está enviando la confirmación con la referencia ${notice}: díselo, y si te pide que se la mandes, no la envíes de nuevo, dile que le llegará en unos segundos.`
+                : ''
+            }`
           : 'Ticket abierto. La referencia aún se está generando: dile que la recibirá en el aviso de confirmación.',
         data: { reference: reference ?? null, id: ticket?.id, assetId: asset?.id ?? null },
         contactExternalId: requesterId,

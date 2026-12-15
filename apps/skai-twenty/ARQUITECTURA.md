@@ -150,7 +150,7 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
   | `ficha_activo` | Un activo: producto, tickets abiertos, cómo se resolvieron los últimos, documentación y avisos |
   | `buscar_soluciones` | FAQs, soluciones y manuales publicados y públicos (generales, de su cuenta, de su producto o de su activo) + tickets resueltos de su empresa; devuelve el fragmento relevante |
   | `leer_articulo` | Texto de un artículo o el apartado de un manual que interese («no da tono») |
-  | `crear_ticket` | Abre el ticket enlazado al activo (`activo_id`, validado contra su empresa); crea el contacto si el número es nuevo y da su nombre; devuelve la referencia |
+  | `crear_ticket` | Abre el ticket enlazado al activo (`activo_id`, validado contra su empresa); crea el contacto si el número es nuevo y da su nombre; pone la categoría (`categoria` o deducida); devuelve la referencia y, si sale aviso automático, avisa al agente de que la confirmación ya va de camino para que no la reenvíe |
   | `mis_tickets` | Suyos o de su empresa, abiertos o recientes |
   | `estado_ticket` | Estado, técnico, prioridad y solución |
   | `anadir_comentario` | Mensaje del cliente (reabre si estaba pendiente de él o resuelto) |
@@ -181,5 +181,7 @@ Los artículos marcados *Internos* o asociados a otra cuenta nunca salen por el 
 - La tarea se ofrece a los técnicos de la categoría y, si el ticket ya tiene técnico, también a él. Si solo hay un técnico, queda asignada a él; si hay varios, la primera persona que la pone *En curso* se la queda.
 - La tarea vence cuando vence el SLA de resolución. Se vincula (en *Relaciones*) al ticket, a su cuenta y a su contacto solicitante, así que aparece en la pestaña *Tareas* de los tres. Si el ticket cambia de cuenta o de solicitante, el vínculo se corrige en el sitio: el rol de la app no puede borrar vínculos de tareas, pero sí editarlos.
 - Si el ticket se resuelve o se cierra por otra vía, sus tareas pendientes se cierran con la nota «Resuelto desde el ticket».
-- Si cambia la categoría, se añaden a la tarea los técnicos que falten. Si se asigna el ticket a mano, la tarea sin asignar pasa a esa persona.
+- Si cambia la categoría, se añaden a la tarea los técnicos que falten y, si estaba sin asignar y hay un único técnico, se le asigna. Si se asigna el ticket a mano, la tarea sin asignar pasa a esa persona.
+- Si el SLA de resolución cambia (categoría o prioridad), la tarea pendiente vence con él.
+- Los tickets que abre SKAI (`crear_ticket`) llevan categoría: la que diga el agente o la que se deduce del activo y de la descripción (`src/lib/ticket-category.ts`). Sin categoría, la tarea no tendría técnicos.
 - La regla de validación «Tarea de ticket con solución» solo actúa en los espacios con validaciones activadas (plan Organization). Mientras tanto lo controla `task-automation`.

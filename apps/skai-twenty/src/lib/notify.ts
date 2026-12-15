@@ -7,10 +7,10 @@ type Purpose = 'TICKET_CREATED' | 'TICKET_REPLY' | 'TICKET_RESOLVED';
 export const autoNotifyEnabled = () =>
   (process.env.SKAI_AUTO_NOTIFY ?? '').toLowerCase() === 'true';
 
-const channelFor = (ticketChannel?: string) => {
+export const notificationChannel = (ticketChannel?: string): 'WHATSAPP' | 'EMAIL' | 'VOICE' => {
   if (ticketChannel === 'EMAIL') return 'EMAIL';
   const fallback = (process.env.SKAI_DEFAULT_CHANNEL || 'WHATSAPP').toUpperCase();
-  return ['WHATSAPP', 'EMAIL', 'VOICE'].includes(fallback) ? fallback : 'WHATSAPP';
+  return (['WHATSAPP', 'EMAIL', 'VOICE'].includes(fallback) ? fallback : 'WHATSAPP') as 'WHATSAPP' | 'EMAIL' | 'VOICE';
 };
 
 export const queueTicketNotification = async (args: {
@@ -27,7 +27,7 @@ export const queueTicketNotification = async (args: {
   return createRecord('skaiMessages', {
     name: args.subject.slice(0, 200),
     body: args.body,
-    channel: channelFor(ticket.channel),
+    channel: notificationChannel(ticket.channel),
     purpose: args.purpose,
     status: 'SEND',
     personId: requesterId,
