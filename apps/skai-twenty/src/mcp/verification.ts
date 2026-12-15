@@ -2,6 +2,7 @@ import {
   AuthPointClient,
   AuthPointError,
   isAuthPointConfigured,
+  PASSWORD_BLOCKER,
   policyBlocker,
   type AuthPointPolicy,
   type PushStatus,
@@ -171,11 +172,20 @@ const verifyPush: ToolDefinition = {
       if (limited) return limited;
 
       const policy = await client.policy(login);
-      const blocker = policyBlocker(policy, 'push');
+      // Si la política marca contraseña pero también push, se intenta el push
+      // sin contraseña: según cómo esté montada en AuthPoint, lo acepta o no.
+      const blocker = policyBlocker(policy, 'push', { ignorePassword: true });
       if (blocker) console.log('[authpoint] política no permite push', JSON.stringify({ login, ...policyFlags(policy) }));
       if (blocker) return notAvailable(`${blocker} La identidad NO está verificada.`);
 
-      const transactionId = await client.sendPush(login);
+      let transactionId: string;
+      try {
+        transactionId = await client.sendPush(login);
+      } catch (e) {
+        if (!(e instanceof AuthPointError) || !policy.policyResponse?.password) throw e;
+        console.log('[authpoint] push rechazado con política con contraseña', JSON.stringify({ login, code: e.code, message: e.message }));
+        return notAvailable(`${PASSWORD_BLOCKER} La identidad NO está verificada.`);
+      }
       const verification = await createRecord<Row>('identityVerifications', {
         name: `Push · ${callerName(caller) || login}`.slice(0, 200),
         method: 'PUSH',

@@ -211,16 +211,21 @@ export class AuthPointClient {
 }
 
 // Motivo por el que la política no deja verificar con ese método, o undefined.
-export const policyBlocker = (policy: AuthPointPolicy, method: 'push' | 'otp'): string | undefined => {
+export const PASSWORD_BLOCKER =
+  'La política de AuthPoint de este recurso exige contraseña, y el asistente no pide contraseñas. Hay que quitarla de la política del recurso.';
+
+export const policyBlocker = (
+  policy: AuthPointPolicy,
+  method: 'push' | 'otp',
+  { ignorePassword = false }: { ignorePassword?: boolean } = {},
+): string | undefined => {
   if (policy.isBlocked) return 'Su usuario está bloqueado en AuthPoint.';
   if (policy.isInQuarantine) return 'Su usuario está en cuarentena en AuthPoint.';
   if (policy.isOverallocated || policy.isInOverallocated) return 'Su usuario supera las licencias de AuthPoint.';
   if (policy.hasPolicy === false || policy.isAllowedToAuthenticate === false) {
     return 'Su usuario no tiene una política de AuthPoint que le permita autenticarse en este recurso.';
   }
-  if (policy.policyResponse?.password) {
-    return 'La política de AuthPoint de este recurso exige contraseña, y el asistente no pide contraseñas. Hay que quitarla de la política del recurso.';
-  }
+  if (policy.policyResponse?.password && !ignorePassword) return PASSWORD_BLOCKER;
   if (method === 'push' && policy.policyResponse?.push === false) {
     return 'Su política de AuthPoint no permite notificaciones push. Usa el código OTP.';
   }

@@ -156,6 +156,15 @@ describe('verificación AuthPoint', () => {
     expect(policyBlocker({ policyResponse: { password: true, push: true } }, 'push')).toMatch(/contraseña/);
   });
 
+  it('política con contraseña y push: intenta el push sin contraseña', async () => {
+    const withPassword = { status: 200, body: { hasPolicy: true, isAllowedToAuthenticate: true, policyResponse: { password: true, push: true } } };
+    replies = { '/authenticationpolicy': withPassword, '/transactions': { status: 403, body: { detail: '201.005.001', title: 'MFA did not authorize' } } };
+    const rejected = await run('verificar_identidad_push', {}, caller('ana'));
+    expect(calls.some((c) => c.url.endsWith('/transactions'))).toBe(true);
+    expect(rejected.data).toMatchObject({ verified: false, status: 'NOT_AVAILABLE' });
+    expect(rejected.text).toMatch(/contraseña/);
+  });
+
   it('identificar_usuario solo sugiere verificar si hay login y configuración', () => {
     expect(verificationHint(caller('ana'))).toMatch(/verificar_identidad_push/);
     expect(verificationHint(caller())).toBe('');
