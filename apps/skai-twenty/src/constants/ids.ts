@@ -218,6 +218,11 @@ export const TAB = {
   COMPANY_SUPPORT: '7eaefbc1-f266-4fe9-9aa0-bcd0519e3fa0',
   PERSON_SUPPORT: '2dc5b5c2-a02a-4337-8170-6c7111908224',
   ASSET_SUPPORT: '3de482cf-4079-4035-b79e-8a7ee3e027c9',
+  // Pestañas con el editor grande de los textos largos.
+  KB_CONTENT_EDITOR: '465dd5b6-1953-4057-afb9-c7345a408a76',
+  TICKET_TEXT_EDITOR: 'e398b786-8f0f-4d87-b3a2-5074b1e9ec05',
+  FOLLOWUP_BODY_EDITOR: '42971cfc-b727-440d-ac7f-54944e4348c0',
+  TASK_RESOLUTION_EDITOR: '8c002665-4666-44b1-8a90-272857002d32',
 } as const;
 
 export const WIDGET = {
@@ -228,11 +233,20 @@ export const WIDGET = {
   PERSON_MESSAGES: '37fcf83e-c471-4526-bb27-82b7ea46fd59',
   ASSET_TICKETS: '4e522518-0be6-4b07-9829-3c6f3878b3d4',
   ASSET_KB: 'c892810f-676c-49e6-9f62-a2277ae90194',
+  KB_CONTENT_EDITOR: '25861b90-99a5-436e-9aa4-7c99142879cb',
+  TICKET_TEXT_EDITOR: 'f1d239fb-d703-48ca-afac-b1eeae861640',
+  FOLLOWUP_BODY_EDITOR: '359202e6-5183-4776-959b-84ff586ee250',
+  TASK_RESOLUTION_EDITOR: 'a7a5b673-84fc-4eaa-ad75-6a28a39dbff0',
 } as const;
 
 // Panel «Conversación SKAI» y sus comandos en las fichas de Contacto y Cuenta.
 export const FRONT = {
   SKAI_CONVERSATION: 'adc36430-8338-4bf4-b1b1-de0d8a0adca1',
+  // Editores grandes de texto largo (una pestaña en cada ficha).
+  KB_CONTENT_EDITOR: '42a93560-1cf1-4b30-8435-deb8c58862a8',
+  TICKET_TEXT_EDITOR: '13495e1b-bd58-4ab0-822c-b5b57b5e2610',
+  FOLLOWUP_BODY_EDITOR: 'd99cee5d-facb-46ce-99bf-b80357ab927d',
+  TASK_RESOLUTION_EDITOR: '652cb556-858a-48f8-b3cd-cc48f4f36a5c',
 } as const;
 
 export const CMD = {

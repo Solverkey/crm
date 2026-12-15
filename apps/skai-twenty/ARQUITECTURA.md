@@ -56,6 +56,17 @@ Fichas: la app añade una pestaña **Soporte** a las fichas de Cuenta (Tickets, 
 
 Botón **SKAI** (comando fijado *Iniciar conversación con SKAI*) en las fichas de Contacto y Cuenta: abre el componente `skai-conversation` en el panel lateral. Crea una Comunicación SKAI en *Enviar* con el usuario conectado (canal, contacto, cuenta, mensaje y destino si se cambia) y espera a que `skai-send` la lance. La clave de SKAI nunca llega al navegador.
 
+Editor grande de los textos largos: una pestaña en la ficha con el componente `LongTextEditor` (`src/components/long-text-editor.tsx`) a toda la altura, con *Guardar* (o Ctrl/⌘ + S) y *Descartar cambios*:
+
+| Ficha | Pestaña | Campos |
+|---|---|---|
+| Artículo de conocimiento | Contenido | `content` |
+| Ticket | Descripción y solución | `description`, `resolution` |
+| Seguimiento | Contenido | `body` |
+| Tarea | Solución | `resolution` |
+
+Siguen siendo campos de texto: el MCP los lee igual. El formulario de alta sigue usando el campo normal; el editor grande está en la ficha, una vez creado el registro.
+
 **Matriz de prioridad** (como GLPI):
 
 | Urgencia \ Impacto | Bajo | Medio | Alto |
