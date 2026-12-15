@@ -25,6 +25,7 @@ import {
   type CompanyAsset,
 } from 'src/mcp/assets';
 import { callerName, type Caller } from 'src/mcp/identity';
+import { VERIFICATION_TOOLS, verificationHint } from 'src/mcp/verification';
 import {
   ARTICLE_TYPE_LABELS,
   canRead,
@@ -133,6 +134,7 @@ export const TOOLS: ToolDefinition[] = [
         ...issues.map(
           (i) => `AVISO DE SERVICIO EN CURSO «${i.name}»: ${String(i.content ?? '').slice(0, 400)}`,
         ),
+        verificationHint(caller),
       ].filter(Boolean);
       return {
         text: lines.join('\n'),
@@ -144,6 +146,7 @@ export const TOOLS: ToolDefinition[] = [
           assets: shown.map(assetSummary),
           totalAssets: assets.length,
           serviceNotices: issues.map((i) => ({ id: i.id, title: i.name })),
+          canVerifyIdentity: !!verificationHint(caller),
         },
         contactExternalId: caller.person.id,
       };
@@ -638,4 +641,5 @@ export const TOOLS: ToolDefinition[] = [
       };
     },
   },
+  ...VERIFICATION_TOOLS,
 ];

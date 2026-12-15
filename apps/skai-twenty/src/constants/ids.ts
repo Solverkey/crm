@@ -9,6 +9,24 @@ export const OBJ = {
   // Tablas intermedias (varios a varios con los miembros del workspace).
   CATEGORY_TECHNICIAN: 'db59a0ab-f284-4ab9-b807-bbfed88dac96',
   TASK_TECHNICIAN: '6e030fad-1fa1-4457-91f1-9c747be281b4',
+  // Verificación de identidad con WatchGuard AuthPoint (push / OTP).
+  IDENTITY_VERIFICATION: '1bc99db0-3296-48a6-89a6-9c7f2e0a6edb',
+} as const;
+
+export const VERIF_F = {
+  METHOD: 'e6585600-43e2-40bf-a034-a02725d5aba7',
+  STATUS: '34c66fce-50a0-4ee2-91dc-48bd5a240261',
+  LOGIN: 'c64dd997-e930-4c44-94cd-610e35b18c9a',
+  TRANSACTION_ID: 'fbac5d44-02f1-408c-8b7d-aa78b66f3620',
+  CHANNEL: '8e7e3b40-b97c-4e89-8e60-2974e16850df',
+  DETAIL: '11064d41-a35f-4b34-b113-a7bee8383d03',
+  RESOLVED_AT: 'b0aa3809-fbd7-4b4c-8e1f-c26a27836a56',
+  PERSON: '5501ca1e-bd34-43f1-ba4b-b43238d3da47',
+} as const;
+
+// Campos que la app añade al Contacto estándar de Twenty.
+export const PERSON_F = {
+  AUTHPOINT_LOGIN: '453ee3d9-db00-4e98-9864-a4caadb040e5',
 } as const;
 
 export const TICKET_F = {
@@ -132,6 +150,7 @@ export const REV = {
   MEMBER_SUPPORT_TASKS: 'c2f3a08b-357a-47c6-b69b-bc97d974d0db',
   MEMBER_COMPLETED_TASKS: '516b6d9d-4bb5-4b06-b838-9023a4fb41f5',
   MEMBER_RESOLVED_TICKETS: 'c577bc21-f14e-4f7b-a9e0-94e28d29680b',
+  PERSON_IDENTITY_VERIFICATIONS: 'd8fce4f8-8c2d-4587-9d62-e80f9d0c8b20',
 } as const;
 
 export const FN = {
@@ -157,6 +176,12 @@ export const VAR = {
   SLA_DEFAULT_RESPONSE_HOURS: 'd03a0bd3-8a81-4619-bc94-c7cfd68c5e43',
   SLA_DEFAULT_RESOLUTION_HOURS: '0fceeb7e-4957-4abb-ac61-a7a1a20bad07',
   DEFAULT_COUNTRY_CODE: '4574c149-c61e-4466-92fb-74906d7712af',
+  WATCHGUARD_ACCESS_ID: 'c566bf40-0d51-4879-b82b-218fa1a39112',
+  WATCHGUARD_ACCESS_PASSWORD: '2f0c4764-3f9f-4a93-baf2-494fc5429eb6',
+  WATCHGUARD_API_KEY: '0fab6350-1ca8-4527-b83b-59d7f44e3822',
+  WATCHGUARD_ACCOUNT_ID: 'f2bbec7f-cd8e-40a0-bce5-0de41908e29b',
+  WATCHGUARD_API_URL: '18fb7c51-b5e8-43ac-b369-de87d2fa053c',
+  AUTHPOINT_RESOURCE_ID: '8c1093ed-020d-4ad7-8dcc-a05e97a06cd5',
 } as const;
 
 export const NAV = {
@@ -170,6 +195,7 @@ export const NAV = {
   MANUALS: 'e7dc7e81-fd96-4649-86de-75391cd06750',
   KNOWN_ISSUES: '4dace7e9-079d-4cea-bf06-4dfe3e909c38',
   SUPPORT_TASKS: '7e5068c7-6b87-4f9c-9e36-eaa1fda6bb9a',
+  IDENTITY_VERIFICATIONS: '84d45c38-0074-4f65-91e1-ed122444a583',
 } as const;
 
 export const VIEW = {
@@ -180,6 +206,7 @@ export const VIEW = {
   MANUALS: 'b041bb05-abc1-409b-8e96-f24394c0331a',
   KNOWN_ISSUES: 'c93a9e02-8bb5-4bf9-aff9-09fa3df37300',
   SUPPORT_TASKS: 'c400ba39-12ee-4392-b395-ff182606805d',
+  IDENTITY_VERIFICATIONS: '810af767-1c36-4051-b2c7-6f5d9b5b550d',
 } as const;
 
 export const RULE = {

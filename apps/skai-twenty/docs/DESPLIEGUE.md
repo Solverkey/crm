@@ -115,7 +115,7 @@ SKAI no lanza la misma campaña al mismo número dos veces en unos 2 minutos (`l
 2. En SKAI → *Agentes → Soporte IT → Config → Spoke*:
    - **URL MCP:** `https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp`
    - **Token estático:** la API key del paso 1.
-   - Pulsa **Verificar**: debe listar 10 tools.
+   - Pulsa **Verificar**: debe listar 13 tools.
 3. Prueba desde el chat de prueba de SKAI, simulando WhatsApp con el teléfono de un contacto que exista en Twenty.
 
 Si se cambia de máquina o de dominio, solo cambia la URL.
@@ -131,6 +131,42 @@ curl -s -X POST https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp \
   -H 'X-Caller-Phone: +34600000000' -H 'X-Channel: whatsapp' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"identificar_usuario","arguments":{}}}'
 ```
+
+## 6 bis. Verificación de identidad con WatchGuard AuthPoint
+
+El MCP incluye tres tools para confirmar la identidad de quien llama con el segundo factor de AuthPoint:
+
+| Tool | Qué hace |
+|---|---|
+| `verificar_identidad_push` | Envía una notificación a la app AuthPoint del móvil y espera unos 15 s a que la apruebe. |
+| `estado_verificacion` | Si quedó pendiente, vuelve a mirar ese mismo push (unos 20 s más). No envía otro. |
+| `verificar_identidad_otp` | Valida el código de 6 dígitos que dicta la persona. |
+
+Una persona solo está verificada si la tool devuelve `verified: true`.
+
+**A quién se verifica.** Solo a quien llama, identificado por su teléfono (`X-Caller-Phone`). El usuario de AuthPoint sale del campo **Usuario AuthPoint** de su ficha de contacto, nunca de lo que diga en la conversación. Los contactos con ese campo vacío no se pueden verificar.
+
+**Registro.** Cada intento queda en *Soporte SKAI → Verificaciones de identidad*: quién, cómo, por qué canal y el resultado. El registro también sirve para:
+
+- limitar intentos: 3 pushes y 5 códigos por contacto cada 10 minutos;
+- no repetir un push que sigue pendiente: hay que esperar 2 minutos para mandar otro.
+
+**Variables de la app** (*Ajustes → Aplicaciones → SKAI para Twenty → Variables*):
+
+| Variable | Qué poner |
+|---|---|
+| `WATCHGUARD_API_URL` | `https://api.deu.cloud.watchguard.com` (EMEA) |
+| `WATCHGUARD_ACCOUNT_ID` | `WGC-…`, de WatchGuard Cloud → Administración → Managed Access |
+| `WATCHGUARD_ACCESS_ID` | El Access ID de **lectura-escritura** (`…_rw_id`). El de solo lectura no sirve. |
+| `WATCHGUARD_ACCESS_PASSWORD` (secreta) | Su contraseña |
+| `WATCHGUARD_API_KEY` (secreta) | La clave de API |
+| `AUTHPOINT_RESOURCE_ID` | El recurso *RESTful API Client* de AuthPoint |
+
+Sin estas variables, las tools responden que la verificación no está configurada.
+
+**En AuthPoint**, el recurso tiene que estar en una política con push y/o OTP, **sin contraseña**: el asistente no pide contraseñas. Esa política tiene que estar asignada a los grupos de los usuarios.
+
+**Prompt del agente** (añadir): *«Antes de datos o gestiones sensibles, si identificar_usuario indica que tiene AuthPoint, verifica su identidad con verificar_identidad_push; si queda pendiente, usa estado_verificacion; si no puede aprobar el push, pídele el código de 6 dígitos de su app y usa verificar_identidad_otp. Solo está verificada si la herramienta devuelve verified: true. Nunca pidas contraseñas.»*
 
 ## 7. Base de conocimiento
 

@@ -66,6 +66,44 @@ export default defineApplication({
       value: 'false',
       isSecret: false,
     },
+    WATCHGUARD_API_URL: {
+      universalIdentifier: VAR.WATCHGUARD_API_URL,
+      label: 'AuthPoint · URL de WatchGuard Cloud',
+      description:
+        'Región de la cuenta de WatchGuard Cloud (sin /rest). EMEA: https://api.deu.cloud.watchguard.com',
+      value: 'https://api.deu.cloud.watchguard.com',
+      isSecret: false,
+    },
+    WATCHGUARD_ACCOUNT_ID: {
+      universalIdentifier: VAR.WATCHGUARD_ACCOUNT_ID,
+      label: 'AuthPoint · ID de la cuenta (WGC-…)',
+      description: 'WatchGuard Cloud → Administración → Managed Access.',
+      isSecret: false,
+    },
+    WATCHGUARD_ACCESS_ID: {
+      universalIdentifier: VAR.WATCHGUARD_ACCESS_ID,
+      label: 'AuthPoint · Access ID de lectura-escritura',
+      description:
+        'El de lectura-escritura (…_rw_id). El de solo lectura no sirve para autenticar usuarios.',
+      isSecret: false,
+    },
+    WATCHGUARD_ACCESS_PASSWORD: {
+      universalIdentifier: VAR.WATCHGUARD_ACCESS_PASSWORD,
+      label: 'AuthPoint · Contraseña del Access ID',
+      isSecret: true,
+    },
+    WATCHGUARD_API_KEY: {
+      universalIdentifier: VAR.WATCHGUARD_API_KEY,
+      label: 'AuthPoint · Clave de API',
+      isSecret: true,
+    },
+    AUTHPOINT_RESOURCE_ID: {
+      universalIdentifier: VAR.AUTHPOINT_RESOURCE_ID,
+      label: 'AuthPoint · ID del recurso RESTful API Client',
+      description:
+        'Recurso de AuthPoint cuya política se aplica (push y/o OTP, sin contraseña).',
+      isSecret: false,
+    },
     DEFAULT_CALLING_CODE: {
       universalIdentifier: VAR.DEFAULT_COUNTRY_CODE,
       label: 'Prefijo telefónico por defecto',
