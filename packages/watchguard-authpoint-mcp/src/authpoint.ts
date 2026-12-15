@@ -246,6 +246,8 @@ export class AuthPointClient {
   async createPushTransaction(login: string): Promise<string> {
     const response = await this.request('POST', '/transactions', {
       login,
+      // La doc pide el campo vacío cuando la política no exige contraseña.
+      password: '',
       type: 'PUSH',
       clientInfoRequest: {
         machineName: this.config.pushMachineName,
@@ -309,7 +311,11 @@ export class AuthPointClient {
     login: string,
     otp: string,
   ): Promise<{ authorized: boolean; detail?: string; message?: string }> {
-    const response = await this.request('POST', '/otp', { login, otp });
+    const response = await this.request('POST', '/otp', {
+      login,
+      password: '',
+      otp,
+    });
 
     if (response.status === 200 && isAuthorized(response.body)) {
       return { authorized: true };

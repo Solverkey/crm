@@ -139,6 +139,7 @@ test('cliente: crea push con cabeceras y ruta correctas', async () => {
   assert.equal(headers['WatchGuard-API-Key'], 'key');
   assert.deepEqual(JSON.parse(String(call.init?.body)), {
     login: 'ana',
+    password: '',
     type: 'PUSH',
     clientInfoRequest: { machineName: 'SKAI' },
   });
