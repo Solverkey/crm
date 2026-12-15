@@ -26,16 +26,19 @@ const MAX_PUSH = 3;
 const MAX_OTP = 5;
 // Un push sin respuesta en este tiempo ya no se sigue: se puede mandar otro.
 const PUSH_REUSE_MS = 2 * 60 * 1000;
-const PUSH_WAIT_MS = 15_000;
-const STATUS_WAIT_MS = 20_000;
-const POLL_MS = 2_000;
+// SKAI corta una tool de voz hacia los 10 s y le da al agente un error
+// interno: cada tool espera poco y, si sigue pendiente, lo dice para que el
+// agente vuelva a mirar con estado_verificacion.
+const PUSH_WAIT_MS = 6_000;
+const STATUS_WAIT_MS = 7_000;
+const POLL_MS = 1_500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PUSH_TEXT: Record<PushStatus, string> = {
   APPROVED: 'IDENTIDAD VERIFICADA: ha aprobado la notificación de AuthPoint en su móvil.',
   PENDING:
-    'Todavía no ha respondido a la notificación. Pídele que la apruebe en la app AuthPoint del móvil y, cuando diga que lo ha hecho, usa estado_verificacion. No envíes otra notificación.',
+    'Todavía no ha respondido a la notificación. Pídele que la apruebe en la app AuthPoint del móvil y llama a estado_verificacion; si sigue pendiente, vuelve a llamarla (hasta 3 veces). No envíes otra notificación.',
   DENIED: 'Ha RECHAZADO la notificación. La identidad NO está verificada.',
   EXPIRED:
     'La notificación ha caducado sin respuesta. La identidad NO está verificada. Si la persona lo pide, puedes enviar otra con verificar_identidad_push.',

@@ -138,8 +138,10 @@ El MCP incluye tres tools para confirmar la identidad de quien llama con el segu
 
 | Tool | Qué hace |
 |---|---|
-| `verificar_identidad_push` | Envía una notificación a la app AuthPoint del móvil y espera unos 15 s a que la apruebe. |
-| `estado_verificacion` | Si quedó pendiente, vuelve a mirar ese mismo push (unos 20 s más). No envía otro. |
+| `verificar_identidad_push` | Envía una notificación a la app AuthPoint del móvil y espera unos 6 s a que la apruebe. |
+| `estado_verificacion` | Si quedó pendiente, vuelve a mirar ese mismo push (unos 7 s más). No envía otro. |
+
+Las esperas son cortas porque SKAI corta una tool de voz hacia los 10 s y le da al agente un error interno. Si sigue pendiente, el agente vuelve a mirar con `estado_verificacion`.
 | `verificar_identidad_otp` | Valida el código de 6 dígitos que dicta la persona. |
 
 Una persona solo está verificada si la tool devuelve `verified: true`.
