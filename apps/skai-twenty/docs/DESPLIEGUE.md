@@ -166,7 +166,11 @@ Sin estas variables, las tools responden que la verificación no está configura
 
 **En AuthPoint**, el recurso tiene que estar en una política con push y/o OTP, **sin contraseña**: el asistente no pide contraseñas. Esa política tiene que estar asignada a los grupos de los usuarios.
 
-**Prompt del agente** (añadir): *«Antes de datos o gestiones sensibles, si identificar_usuario indica que tiene AuthPoint, verifica su identidad con verificar_identidad_push; si queda pendiente, usa estado_verificacion; si no puede aprobar el push, pídele el código de 6 dígitos de su app y usa verificar_identidad_otp. Solo está verificada si la herramienta devuelve verified: true. Nunca pidas contraseñas.»*
+**Antes de abrir un ticket.** Si el contacto tiene **Usuario AuthPoint**, `crear_ticket` exige una verificación aprobada en los últimos 30 minutos. Si no la hay, no abre el ticket y responde «TICKET NO ABIERTO» para que el agente verifique y lo vuelva a intentar. El ticket guarda en la descripción cómo se verificó: push o código, y cuándo.
+
+Los contactos sin Usuario AuthPoint pueden abrir tickets igual. Quedan identificados por su teléfono y el ticket lo anota.
+
+**Prompt del agente.** La sección *Verificación de identidad* de `docs/PROMPT-SOPORTE-IT.md` explica al agente cómo verificar antes de abrir un ticket.
 
 ## 7. Base de conocimiento
 

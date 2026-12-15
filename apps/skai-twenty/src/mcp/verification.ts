@@ -267,8 +267,58 @@ const verifyOtp: ToolDefinition = {
 
 export const VERIFICATION_TOOLS: ToolDefinition[] = [verifyPush, pushStatus, verifyOtp];
 
+// Se puede (y por tanto se debe) verificar a quien llama: tiene usuario de
+// AuthPoint en su ficha y la app tiene AuthPoint configurado.
+export const canVerify = (caller: Caller) =>
+  !!String(caller.person?.authpointLogin ?? '').trim() && isAuthPointConfigured();
+
 // Línea para identificar_usuario: avisa al agente de que puede verificar.
 export const verificationHint = (caller: Caller): string =>
-  caller.person?.authpointLogin && isAuthPointConfigured()
-    ? 'Tiene AuthPoint: si hace falta confirmar su identidad (antes de datos o gestiones sensibles), usa verificar_identidad_push.'
+  canVerify(caller)
+    ? 'Tiene AuthPoint: ANTES de abrir un ticket (y de datos o gestiones sensibles) verifica su identidad con verificar_identidad_push.'
     : '';
+
+// Una verificación aprobada sirve para abrir tickets durante este tiempo.
+export const TICKET_VERIFICATION_MS = 30 * 60 * 1000;
+
+// Última verificación aprobada de quien llama, si es reciente.
+export const recentApproval = async (caller: Caller): Promise<Row | undefined> => {
+  const personId = caller.person?.id;
+  if (!personId) return undefined;
+  const [approved] = await listRecords<Row>('identityVerifications', {
+    filter: `and(personId[eq]:"${personId}",status[eq]:"APPROVED",createdAt[gte]:"${since(TICKET_VERIFICATION_MS)}")`,
+    order_by: 'createdAt[DescNullsLast]',
+    limit: 1,
+  });
+  return approved;
+};
+
+const madridTime = (iso?: string) =>
+  new Date(iso ?? Date.now()).toLocaleString('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+// Para abrir un ticket: si se puede verificar a quien llama, tiene que haberse
+// verificado hace poco. Devuelve si puede seguir y la nota para el ticket.
+export const ticketIdentityCheck = async (
+  caller: Caller,
+): Promise<{ allowed: boolean; note: string }> => {
+  if (!caller.person) return { allowed: true, note: '' };
+  if (!canVerify(caller)) {
+    return {
+      allowed: true,
+      note: 'Identidad no verificada con AuthPoint (el contacto no tiene usuario de AuthPoint); identificado por su teléfono.',
+    };
+  }
+  const approved = await recentApproval(caller);
+  if (!approved) return { allowed: false, note: '' };
+  const how = approved.method === 'OTP' ? 'código de la app' : 'notificación push';
+  return {
+    allowed: true,
+    note: `Identidad verificada con WatchGuard AuthPoint (${how}) el ${madridTime(approved.resolvedAt ?? approved.createdAt)}.`,
+  };
+};

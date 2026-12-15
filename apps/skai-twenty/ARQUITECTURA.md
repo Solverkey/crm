@@ -150,14 +150,14 @@ Límite: si en la UI se crea un registro **sin ningún padre**, el servidor no p
   | `ficha_activo` | Un activo: producto, tickets abiertos, cómo se resolvieron los últimos, documentación y avisos |
   | `buscar_soluciones` | FAQs, soluciones y manuales publicados y públicos (generales, de su cuenta, de su producto o de su activo) + tickets resueltos de su empresa; devuelve el fragmento relevante |
   | `leer_articulo` | Texto de un artículo o el apartado de un manual que interese («no da tono») |
-  | `crear_ticket` | Abre el ticket enlazado al activo (`activo_id`, validado contra su empresa); crea el contacto si el número es nuevo y da su nombre; pone la categoría (`categoria` o deducida); devuelve la referencia y, si sale aviso automático, avisa al agente de que la confirmación ya va de camino para que no la reenvíe |
+  | `crear_ticket` | Abre el ticket enlazado al activo (`activo_id`, validado contra su empresa); crea el contacto si el número es nuevo y da su nombre; pone la categoría (`categoria` o deducida); si el contacto tiene Usuario AuthPoint, exige una verificación aprobada en los últimos 30 minutos (`ticketIdentityCheck` en `src/mcp/verification.ts`) y anota en el ticket cómo se verificó; devuelve la referencia y, si sale aviso automático, avisa al agente de que la confirmación ya va de camino para que no la reenvíe |
   | `mis_tickets` | Suyos o de su empresa, abiertos o recientes |
   | `estado_ticket` | Estado, técnico, prioridad y solución |
   | `anadir_comentario` | Mensaje del cliente (reabre si estaba pendiente de él o resuelto) |
   | `valorar_ticket` | Satisfacción 1–5 y cierre si confirma la solución |
 
 - **Privacidad de activos:** al agente solo le llegan nombre, alias, tipo, producto y sede. Nunca IP, MAC, SIM, notas, tarifas ni números completos (una línea se nombra como «acabada en 222»).
-- **Flujo previsto:** `identificar_usuario` → `buscar_activos` / `ficha_activo` → `buscar_soluciones` / `leer_articulo` → si no se resuelve, `crear_ticket` con el activo.
+- **Flujo previsto:** `identificar_usuario` → `buscar_activos` / `ficha_activo` → `buscar_soluciones` / `leer_articulo` → si no se resuelve, `verificar_identidad_push` (o `verificar_identidad_otp`) si tiene AuthPoint → `crear_ticket` con el activo.
 - **Metadatos SKAI:** cada tool lleva `_meta["es.solverkey.skai/say"]`, la frase que se dice por voz mientras espera. Cada resultado devuelve `_meta["es.solverkey.skai/contact"].external_id`, el id de la Persona en Twenty.
 
 ## 6. Base de conocimiento

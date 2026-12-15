@@ -16,7 +16,7 @@ vi.mock('src/lib/twenty', () => ({
 
 import { AuthPointClient, policyBlocker } from 'src/lib/authpoint';
 import type { Caller } from 'src/mcp/identity';
-import { VERIFICATION_TOOLS, verificationHint } from 'src/mcp/verification';
+import { ticketIdentityCheck, VERIFICATION_TOOLS, verificationHint } from 'src/mcp/verification';
 
 const tool = (name: string) => VERIFICATION_TOOLS.find((t) => t.name === name)!;
 
@@ -171,5 +171,27 @@ describe('verificación AuthPoint', () => {
     expect((await client.pushStatus('a')).status).toBe('PENDING');
     expect((await client.pushStatus('b')).status).toBe('EXPIRED');
     expect((await client.pushStatus('c')).status).toBe('FAILED');
+  });
+
+  it('abrir ticket: exige verificación reciente solo a quien tiene AuthPoint', async () => {
+    // Sin AuthPoint: se abre, con nota de que no se verificó.
+    const sinAuthPoint = await ticketIdentityCheck(caller());
+    expect(sinAuthPoint.allowed).toBe(true);
+    expect(sinAuthPoint.note).toMatch(/no verificada/);
+
+    // Con AuthPoint y sin verificar: no se abre.
+    expect((await ticketIdentityCheck(caller('ana'))).allowed).toBe(false);
+
+    // Con una verificación aprobada reciente: se abre y queda anotado.
+    db.verifications.push({ id: 'v1', status: 'APPROVED', method: 'PUSH', createdAt: new Date().toISOString(), personId: 'p1' });
+    const verificado = await ticketIdentityCheck(caller('ana'));
+    expect(verificado.allowed).toBe(true);
+    expect(verificado.note).toMatch(/verificada con WatchGuard AuthPoint \(notificación push\)/);
+
+    // La consulta busca solo aprobadas de esa persona en la última media hora.
+    const [, query] = db.listRecords.mock.calls.at(-1)!;
+    expect(query.filter).toMatch(/personId\[eq\]:"p1"/);
+    expect(query.filter).toMatch(/status\[eq\]:"APPROVED"/);
+    expect(query.filter).toMatch(/createdAt\[gte\]/);
   });
 });

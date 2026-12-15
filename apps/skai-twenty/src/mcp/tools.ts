@@ -25,7 +25,7 @@ import {
   type CompanyAsset,
 } from 'src/mcp/assets';
 import { callerName, type Caller } from 'src/mcp/identity';
-import { VERIFICATION_TOOLS, verificationHint } from 'src/mcp/verification';
+import { ticketIdentityCheck, VERIFICATION_TOOLS, verificationHint } from 'src/mcp/verification';
 import {
   ARTICLE_TYPE_LABELS,
   canRead,
@@ -380,7 +380,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'crear_ticket',
     say: 'Perfecto, le abro el ticket ahora mismo.',
     description:
-      'Abre un ticket de soporte, enlazado al activo afectado si se sabe. Antes confirma con la persona el asunto y la descripción, e incluye en la descripción lo que ya habéis probado. Devuelve la referencia, que debes decirle.',
+      'Abre un ticket de soporte, enlazado al activo afectado si se sabe. Si identificar_usuario dice que tiene AuthPoint, antes verifica su identidad (verificar_identidad_push): sin eso no se abre. Antes confirma con la persona el asunto y la descripción, e incluye en la descripción lo que ya habéis probado. Devuelve la referencia, que debes decirle.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -413,6 +413,16 @@ export const TOOLS: ToolDefinition[] = [
       const description = String(args.descripcion ?? '').trim();
       if (!subject || !description) {
         return { text: 'Faltan el asunto o la descripción del problema.', isError: true };
+      }
+
+      // Quien tiene AuthPoint tiene que haber verificado su identidad antes.
+      const identity = await ticketIdentityCheck(caller);
+      if (!identity.allowed) {
+        return {
+          text: 'TICKET NO ABIERTO: antes hay que verificar su identidad. Usa verificar_identidad_push (si no puede aprobar la notificación, pídele el código de 6 dígitos de su app y usa verificar_identidad_otp). Cuando devuelva verified: true, vuelve a llamar a crear_ticket con los mismos datos. Si no se puede verificar, no abras el ticket.',
+          data: { created: false, status: 'IDENTITY_NOT_VERIFIED' },
+          isError: false,
+        };
       }
 
       let requesterId = caller.person?.id;
@@ -454,7 +464,7 @@ export const TOOLS: ToolDefinition[] = [
 
       const ticket = await createRecord<Row>('tickets', {
         name: subject,
-        description: [description, ...notes].join('\n\n'),
+        description: [description, ...notes, identity.note].filter(Boolean).join('\n\n'),
         ticketType: ['INCIDENT', 'REQUEST', 'QUESTION'].includes(args.tipo) ? args.tipo : 'INCIDENT',
         urgency: URGENCY.includes(args.urgencia) ? args.urgencia : 'MEDIUM',
         impact: IMPACT.includes(args.impacto) ? args.impacto : 'LOW',
