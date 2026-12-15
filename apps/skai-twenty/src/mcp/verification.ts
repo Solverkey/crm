@@ -47,6 +47,9 @@ const policyFlags = (p: AuthPointPolicy) => ({
   isAllowedToAuthenticate: p.isAllowedToAuthenticate,
   isBlocked: p.isBlocked,
   isInQuarantine: p.isInQuarantine,
+  isInForgotToken: (p as Record<string, unknown>).isInForgotToken,
+  isOverallocated: p.isOverallocated ?? p.isInOverallocated,
+  username: p.username,
   methods: p.policyResponse,
 });
 
