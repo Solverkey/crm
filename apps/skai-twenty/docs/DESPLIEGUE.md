@@ -164,11 +164,15 @@ Una persona solo está verificada si la tool devuelve `verified: true`.
 
 Sin estas variables, las tools responden que la verificación no está configurada.
 
-**En AuthPoint**, el recurso tiene que estar en una política con push y/o OTP, **sin contraseña**: el asistente no pide contraseñas. Esa política tiene que estar asignada a los grupos de los usuarios.
+**En AuthPoint**, el recurso *RESTful API Client* tiene que estar en una política **solo con Push, sin Contraseña**: el asistente no pide contraseñas ni códigos. Esa política tiene que estar asignada a los grupos de los usuarios.
+
+- Si la política tiene *Contraseña* marcada junto a Push, AuthPoint exige contraseña **y** push: el push no se envía y la tool responde que la política exige contraseña.
+- Para no tocar otros recursos (VPN, portal…) que sí necesitan contraseña, lo más limpio es una política aparte solo para este recurso, y quitar el recurso de las demás políticas de esos grupos.
+- En los logs de `mcp-support` (`twenty app logs --name mcp-support`) aparece `[authpoint] política no permite …` con los métodos que devuelve la política, sin datos sensibles.
 
 **Antes de abrir un ticket.** Si el contacto tiene **Usuario AuthPoint**, `crear_ticket` exige una verificación aprobada en los últimos 30 minutos. Si no la hay, no abre el ticket y responde «TICKET NO ABIERTO» para que el agente verifique y lo vuelva a intentar. El ticket guarda en la descripción cómo se verificó: push o código, y cuándo.
 
-Los contactos sin Usuario AuthPoint pueden abrir tickets igual. Quedan identificados por su teléfono y el ticket lo anota.
+Los contactos sin Usuario AuthPoint pueden abrir tickets igual, y también aquellos cuya política de AuthPoint no permite verificarles por ningún método. Quedan identificados por su teléfono y el ticket anota el motivo. Si AuthPoint no responde, el ticket no se abre.
 
 **Prompt del agente.** La sección *Verificación de identidad* de `docs/PROMPT-SOPORTE-IT.md` explica al agente cómo verificar antes de abrir un ticket.
 

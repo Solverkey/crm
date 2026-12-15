@@ -3,6 +3,7 @@ import {
   AuthPointError,
   isAuthPointConfigured,
   policyBlocker,
+  type AuthPointPolicy,
   type PushStatus,
 } from 'src/lib/authpoint';
 import { createRecord, listRecords, updateRecord } from 'src/lib/twenty';
@@ -39,6 +40,15 @@ const PUSH_TEXT: Record<PushStatus, string> = {
     'La notificación ha caducado sin respuesta. La identidad NO está verificada. Si la persona lo pide, puedes enviar otra con verificar_identidad_push.',
   FAILED: 'La verificación ha fallado. La identidad NO está verificada.',
 };
+
+// Indicadores de la política (sin datos personales salvo el login), para diagnóstico en los logs.
+const policyFlags = (p: AuthPointPolicy) => ({
+  hasPolicy: p.hasPolicy,
+  isAllowedToAuthenticate: p.isAllowedToAuthenticate,
+  isBlocked: p.isBlocked,
+  isInQuarantine: p.isInQuarantine,
+  methods: p.policyResponse,
+});
 
 const notAvailable = (text: string): ToolResult => ({
   text,
@@ -157,7 +167,9 @@ const verifyPush: ToolDefinition = {
       const limited = rateLimited(recent.length, MAX_PUSH);
       if (limited) return limited;
 
-      const blocker = policyBlocker(await client.policy(login), 'push');
+      const policy = await client.policy(login);
+      const blocker = policyBlocker(policy, 'push');
+      if (blocker) console.log('[authpoint] política no permite push', JSON.stringify({ login, ...policyFlags(policy) }));
       if (blocker) return notAvailable(`${blocker} La identidad NO está verificada.`);
 
       const transactionId = await client.sendPush(login);
@@ -238,7 +250,9 @@ const verifyOtp: ToolDefinition = {
       const limited = rateLimited((await recentVerifications(personId, 'OTP')).length, MAX_OTP);
       if (limited) return limited;
 
-      const blocker = policyBlocker(await client.policy(login), 'otp');
+      const policy = await client.policy(login);
+      const blocker = policyBlocker(policy, 'otp');
+      if (blocker) console.log('[authpoint] política no permite otp', JSON.stringify({ login, ...policyFlags(policy) }));
       if (blocker) return notAvailable(`${blocker} La identidad NO está verificada.`);
 
       const result = await client.checkOtp(login, otp);
@@ -302,6 +316,18 @@ const madridTime = (iso?: string) =>
     minute: '2-digit',
   });
 
+// Motivo por el que su política no deja verificarle por ningún método, o undefined.
+const policyBlocksAll = async (login: string): Promise<string | undefined> => {
+  try {
+    const policy = await new AuthPointClient().policy(login);
+    const push = policyBlocker(policy, 'push');
+    const otp = policyBlocker(policy, 'otp');
+    return push && otp ? push : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 // Para abrir un ticket: si se puede verificar a quien llama, tiene que haberse
 // verificado hace poco. Devuelve si puede seguir y la nota para el ticket.
 export const ticketIdentityCheck = async (
@@ -315,7 +341,17 @@ export const ticketIdentityCheck = async (
     };
   }
   const approved = await recentApproval(caller);
-  if (!approved) return { allowed: false, note: '' };
+  if (!approved) {
+    // Si su política de AuthPoint no deja verificarle por push ni por código
+    // (pide contraseña, usuario bloqueado…), no hay forma de hacerlo desde el
+    // asistente: se abre igual, anotando el motivo, en vez de dejarle sin
+    // ticket. Si AuthPoint no responde, no se abre.
+    const blocker = await policyBlocksAll(String(caller.person.authpointLogin).trim());
+    if (blocker) {
+      return { allowed: true, note: `Identidad NO verificada: AuthPoint no permite verificarle (${blocker}). Identificado por su teléfono.` };
+    }
+    return { allowed: false, note: '' };
+  }
   const how = approved.method === 'OTP' ? 'código de la app' : 'notificación push';
   return {
     allowed: true,

@@ -180,7 +180,18 @@ describe('verificación AuthPoint', () => {
     expect(sinAuthPoint.note).toMatch(/no verificada/);
 
     // Con AuthPoint y sin verificar: no se abre.
+    replies = { '/authenticationpolicy': OPEN_POLICY };
     expect((await ticketIdentityCheck(caller('ana'))).allowed).toBe(false);
+
+    // Si AuthPoint no responde, tampoco.
+    replies = { '/authenticationpolicy': { status: 500 } };
+    expect((await ticketIdentityCheck(caller('ana'))).allowed).toBe(false);
+
+    // Si su política no deja verificarle (pide contraseña): se abre, con el motivo.
+    replies = { '/authenticationpolicy': { status: 200, body: { hasPolicy: true, policyResponse: { password: true, push: true, otp: true } } } };
+    const bloqueado = await ticketIdentityCheck(caller('ana'));
+    expect(bloqueado.allowed).toBe(true);
+    expect(bloqueado.note).toMatch(/NO verificada.*contraseña/);
 
     // Con una verificación aprobada reciente: se abre y queda anotado.
     db.verifications.push({ id: 'v1', status: 'APPROVED', method: 'PUSH', createdAt: new Date().toISOString(), personId: 'p1' });

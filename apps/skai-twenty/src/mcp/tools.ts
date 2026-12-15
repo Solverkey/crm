@@ -419,7 +419,7 @@ export const TOOLS: ToolDefinition[] = [
       const identity = await ticketIdentityCheck(caller);
       if (!identity.allowed) {
         return {
-          text: 'TICKET NO ABIERTO: antes hay que verificar su identidad. Usa verificar_identidad_push (si no puede aprobar la notificación, pídele el código de 6 dígitos de su app y usa verificar_identidad_otp). Cuando devuelva verified: true, vuelve a llamar a crear_ticket con los mismos datos. Si no se puede verificar, no abras el ticket.',
+          text: 'TICKET NO ABIERTO: antes hay que verificar su identidad. Usa verificar_identidad_push y, si queda pendiente, estado_verificacion. Cuando devuelva verified: true, vuelve a llamar a crear_ticket con los mismos datos. Si no se puede verificar, no abras el ticket.',
           data: { created: false, status: 'IDENTITY_NOT_VERIFIED' },
           isError: false,
         };
