@@ -61,11 +61,12 @@ const personName = (record?: Row) =>
 export const memberName = async (memberId?: string) =>
   personName(await getRecord<Row>('workspaceMembers', memberId)) || 'un técnico';
 
+// Técnicos de la categoría. Si el ticket no tiene categoría (no encaja en
+// ninguna), la tarea se ofrece a todos los técnicos para que nadie la pierda.
 export const categoryTechnicianIds = async (categoryId?: string): Promise<string[]> => {
-  if (!categoryId) return [];
   const rows = await listRecords<Row>('categoryTechnicians', {
-    filter: `categoryId[eq]:${categoryId}`,
-    limit: 100,
+    ...(categoryId ? { filter: `categoryId[eq]:${categoryId}` } : {}),
+    limit: 200,
   });
   return [...new Set(rows.map((row) => relationId(row, 'member')).filter(Boolean) as string[])];
 };

@@ -18,10 +18,10 @@ import {
 import {
   addHours,
   computePriority,
-  DEFAULT_SLA_HOURS,
   formatReference,
   isOpenStatus,
   type Priority,
+  slaHours,
 } from 'src/lib/tickets';
 import { getRecord, listRecords, relationId, updateRecord } from 'src/lib/twenty';
 
@@ -41,9 +41,7 @@ const nextNumber = async (): Promise<number> => {
 
 const slaDates = async (ticket: Ticket, priority: Priority, from: Date) => {
   const category = await getRecord<Ticket>('ticketCategories', relationId(ticket, 'category'));
-  const defaults = DEFAULT_SLA_HOURS[priority];
-  const response = Number(category?.responseHours) || defaults.response;
-  const resolution = Number(category?.resolutionHours) || defaults.resolution;
+  const { response, resolution } = slaHours(priority, category);
   return {
     slaResponseDueAt: addHours(from, response).toISOString(),
     slaResolutionDueAt: addHours(from, resolution).toISOString(),

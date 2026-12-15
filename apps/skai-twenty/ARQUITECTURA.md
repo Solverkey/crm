@@ -74,7 +74,7 @@ Botón **SKAI** (comando fijado *Iniciar conversación con SKAI*) en las fichas 
 | P3 | 8 | 24 |
 | P4 | 24 | 72 |
 
-Si la categoría tiene horas propias, mandan las de la categoría.
+Si la categoría tiene horas propias, vale **la más exigente** de las dos (prioridad o categoría): un P1 nunca gana plazo por su categoría, y la categoría puede acortar el plazo de los tickets menos urgentes. Ejemplo: un P1 de Conectividad (2 h / 8 h) queda en 1 h / 4 h; un P4 de Conectividad, en 2 h / 8 h.
 
 ## 3. Lógica (logic functions)
 
@@ -181,6 +181,7 @@ Los artículos marcados *Internos* o asociados a otra cuenta nunca salen por el 
 - La tarea se ofrece a los técnicos de la categoría y, si el ticket ya tiene técnico, también a él. Si solo hay un técnico, queda asignada a él; si hay varios, la primera persona que la pone *En curso* se la queda.
 - La tarea vence cuando vence el SLA de resolución. Se vincula (en *Relaciones*) al ticket, a su cuenta y a su contacto solicitante, así que aparece en la pestaña *Tareas* de los tres. Si el ticket cambia de cuenta o de solicitante, el vínculo se corrige en el sitio: el rol de la app no puede borrar vínculos de tareas, pero sí editarlos.
 - Si el ticket se resuelve o se cierra por otra vía, sus tareas pendientes se cierran con la nota «Resuelto desde el ticket».
+- Si el ticket no encaja en ninguna categoría, la tarea se ofrece a todos los técnicos.
 - Si cambia la categoría, se añaden a la tarea los técnicos que falten y, si estaba sin asignar y hay un único técnico, se le asigna. Si se asigna el ticket a mano, la tarea sin asignar pasa a esa persona.
 - Si el SLA de resolución cambia (categoría o prioridad), la tarea pendiente vence con él.
 - Los tickets que abre SKAI (`crear_ticket`) llevan categoría: la que diga el agente o la que se deduce del activo y de la descripción (`src/lib/ticket-category.ts`). Sin categoría, la tarea no tendría técnicos.

@@ -23,6 +23,24 @@ export const DEFAULT_SLA_HOURS: Record<Priority, { response: number; resolution:
   P4: { response: 24, resolution: 72 },
 };
 
+// Horas de SLA: las de la prioridad o las de la categoría, la más exigente de
+// las dos. Así un P1 nunca tiene más plazo por ser de una categoría con SLA
+// largo, y la categoría puede acortar el plazo de los tickets menos urgentes.
+export const slaHours = (
+  priority: Priority,
+  category?: { responseHours?: unknown; resolutionHours?: unknown } | null,
+) => {
+  const defaults = DEFAULT_SLA_HOURS[priority] ?? DEFAULT_SLA_HOURS.P3;
+  const pick = (fromCategory: unknown, fallback: number) => {
+    const hours = Number(fromCategory);
+    return Number.isFinite(hours) && hours > 0 ? Math.min(hours, fallback) : fallback;
+  };
+  return {
+    response: pick(category?.responseHours, defaults.response),
+    resolution: pick(category?.resolutionHours, defaults.resolution),
+  };
+};
+
 export const OPEN_STATUSES = [
   'NEW',
   'ASSIGNED',

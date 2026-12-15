@@ -178,7 +178,7 @@ Además, «Presupuestos» se quitó de los campos de la cuenta (se ven dentro de
 
 ### Tareas automáticas por categoría
 
-1. En cada **Categoría de soporte**, rellena **Técnicos** con los usuarios que la atienden. Puede haber varios por categoría.
+1. En cada **Categoría de soporte**, rellena **Técnicos** con los usuarios que la atienden. Puede haber varios por categoría. Los tickets que abre SKAI llevan la categoría deducida del activo y de lo que cuenta el cliente; si no encaja en ninguna, la tarea se ofrece a todos los técnicos.
 2. Cada ticket nuevo crea una tarea «TCK-… · asunto» para esos técnicos, con vencimiento igual al SLA de resolución. Está en el menú *Soporte SKAI → Tareas de soporte pendientes*. En sus *Relaciones* lleva el ticket, la cuenta y el contacto solicitante, así que también sale en la pestaña *Tareas* de los tres. Si en el ticket cambias la cuenta o el solicitante, la tarea se actualiza sola.
 3. El técnico que la coge la pone *En curso* (queda asignada a él), escribe en **Solución** cómo lo ha resuelto y la marca como **hecha**. Entonces:
    - el ticket pasa a *Resuelto*;
