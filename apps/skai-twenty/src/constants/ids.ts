@@ -1,0 +1,214 @@
+// Identificadores universales (UUID v4) de la app. Son estables: no los cambies.
+
+export const OBJ = {
+  TICKET: '921fd0f4-6843-428b-b34e-58c4be759928',
+  FOLLOWUP: '4bb38fc2-38c4-473d-82af-47cec63bc3ae',
+  CATEGORY: 'cb4bac39-19ab-4138-ac7f-7660ee1be0d0',
+  KB_ARTICLE: '4760900c-c04e-45de-af1d-b8b2d174a596',
+  SKAI_MESSAGE: 'bed6613c-6b73-4492-9a79-a92f5db6d8e7',
+  // Tablas intermedias (varios a varios con los miembros del workspace).
+  CATEGORY_TECHNICIAN: 'db59a0ab-f284-4ab9-b807-bbfed88dac96',
+  TASK_TECHNICIAN: '6e030fad-1fa1-4457-91f1-9c747be281b4',
+} as const;
+
+export const TICKET_F = {
+  REFERENCE: 'e7da58bb-0cbc-4caa-bf3d-9a7cb7c27a37',
+  NUMBER: 'accb2698-9448-47dd-bb8a-4ac0f6092a01',
+  DESCRIPTION: 'b61702bc-ce4e-4c09-aa68-3e782fe85bf6',
+  STATUS: 'b5e4524a-ee9d-485c-9d60-18f6d9fd8ee3',
+  TYPE: '8a15be8e-40a5-4154-b1c5-ca8d9327f103',
+  URGENCY: 'cdaaf8cd-9c26-4223-bb07-5b0d79e9eb94',
+  IMPACT: '09035ba5-c8b9-41fd-8fe4-4a8c436bbead',
+  PRIORITY: '96d27eec-d5a9-44c0-9e36-9fc4c4dac5d8',
+  CHANNEL: '16f9a640-7ef7-4975-809f-32ae35a69211',
+  SLA_RESPONSE_DUE: '411b2486-13ae-4c04-8d8d-00ae70826494',
+  SLA_RESOLUTION_DUE: 'c1a268d9-55f3-4888-9b13-066a03a6976e',
+  FIRST_RESPONSE_AT: '368cb906-47ea-4b11-afa9-2dc512e3dd4e',
+  RESOLVED_AT: '3c00aeba-4919-465d-bc76-da2e600ed086',
+  CLOSED_AT: 'c46e134b-b2b7-4a17-844e-089157f6ff45',
+  SLA_STATUS: 'cd5a0952-185f-4d4b-8ded-c3fe8655510b',
+  RESOLUTION: '4225c164-153f-42d9-862e-f7193c6a3395',
+  SATISFACTION: 'afd48dd1-b213-43dd-b170-57a4261e3a20',
+  SATISFACTION_COMMENT: 'cd0b7471-34f6-40cc-a644-deb717040160',
+  NOTIFY_REQUESTER: 'e0082c2f-ea16-46b0-b023-5ea95da01c41',
+  EXTERNAL_REF: '7935f942-66fd-4454-8409-06199fa9fe93',
+  COMPANY: '95a5ad89-921a-4319-97d3-4e1a27032106',
+  PERSON: 'cd711f77-c255-4abb-bb1a-33fff996e4a0',
+  ASSET: '6d3403b9-af14-4763-bc05-8c9ae0c2ad5f',
+  ASSIGNEE: '9eb25590-0a90-467a-b383-a52ab0e15c7f',
+  CATEGORY: '7685870d-113b-470f-95d6-6437e9d31574',
+  KB_ARTICLE: '9c429c34-ac2a-43d4-82b4-df9082b95548',
+  FOLLOWUPS: '0c537d25-7b78-4250-bf2d-8e6c0cd587cd',
+  SKAI_MESSAGES: 'cc21824f-33e9-4619-be6e-5bfa908f31bd',
+  RESOLVED_BY: '21f1003a-7532-401e-b7d7-02c906730f8b',
+  TASKS: '211477c8-195d-458f-a9b4-52fe1dd824a6',
+} as const;
+
+export const FOLLOWUP_F = {
+  BODY: 'bc589577-acf8-4452-83ef-03d15c975508',
+  KIND: 'b30123ff-b89a-4b5c-b079-8730ab3524ca',
+  SOURCE: 'f5f7d45a-d933-4ae3-9e79-7d70733375b7',
+  TIME_SPENT: '69e19aa7-f244-43d8-a41b-e0949a95fc13',
+  TICKET: '8b22284a-e5c8-4d54-bec4-01ffa8089212',
+  NOTIFIED: '12aefaa4-633e-49a2-bdf2-51b9a30f18bb',
+} as const;
+
+export const CATEGORY_F = {
+  DESCRIPTION: 'e8cab226-ac40-496a-a3f3-fbcb2a96ae4f',
+  RESPONSE_HOURS: 'a63fdf57-7f86-4871-a0c0-26b4f93b90a8',
+  RESOLUTION_HOURS: 'a65b69d3-e895-4cb8-986a-0c46d4d51dd5',
+  TICKETS: '13e23796-49ed-477a-853b-7b01e1c7021b',
+  KB_ARTICLES: 'e7099d95-4d44-4ebe-aff3-30a1f00d234a',
+  TECHNICIANS: '778aefc9-1ebd-4e3a-8ee4-5ce138418d94',
+} as const;
+
+// Técnico de una categoría (categoría ↔ miembro del workspace).
+export const CAT_TECH_F = {
+  CATEGORY: '3c946297-5a69-44cc-845d-49e121dbe3b2',
+  MEMBER: '36d4b1ae-7f8f-4c26-80b7-981b70ddd701',
+} as const;
+
+// Técnico de una tarea (tarea ↔ miembro del workspace).
+export const TASK_TECH_F = {
+  TASK: '3aab86ee-8d21-4338-935b-79dc567b024d',
+  MEMBER: '225a18ce-54b4-4bb8-be0f-f3410d62fd9f',
+} as const;
+
+// Campos que la app añade a la Tarea estándar de Twenty.
+export const TASK_F = {
+  TICKET: 'a3c9410f-85da-48e7-879a-cd7050332bec',
+  TECHNICIANS: 'f7314fc5-7895-4bea-adbd-094312779292',
+  RESOLUTION: 'ba60cec5-0035-47a9-9671-54d8753c6643',
+  COMPLETED_BY: 'c19eca91-7d58-4f4b-b0fc-c6be2e9a7cb3',
+  COMPLETED_AT: 'bf396b9c-3d3b-48d6-be49-0db1fff56189',
+} as const;
+
+export const KB_F = {
+  CONTENT: 'f241eadc-fbbe-43de-94b4-dc402ba1a091',
+  KEYWORDS: '29645125-512d-4fd3-b4d6-49cffb4f77dc',
+  STATUS: '999f6a1b-a51d-4864-81bb-df7757b22073',
+  VISIBILITY: '07ff2849-918e-4cac-b392-6f4a0b97a77d',
+  USE_COUNT: '81dba86f-e732-40d6-b500-a0a5d0e81809',
+  CATEGORY: '35568ba6-cb32-4603-9be4-6735c7f99431',
+  COMPANY: '87392211-84ed-4944-90b1-2e5bc15bd06a',
+  TICKETS: '69c002f8-6ffe-47f1-baac-2a19be1af091',
+  ARTICLE_TYPE: 'fba9bc28-533b-4a46-aaed-4da09f925718',
+  SOURCE_URL: '3bd507fa-e3bc-4c9c-a3f3-c05ea0618705',
+  PRODUCT: 'e999d818-61bc-4983-9abf-8009bd0394a8',
+  ASSET: '3a0bb9cf-8c24-44cd-95ce-cb6ce0137d39',
+} as const;
+
+export const MSG_F = {
+  CHANNEL: 'bc83b6af-753e-4478-aaa4-bed8e8e2efc4',
+  DESTINATION: '52269c96-edb2-451f-9de3-dda10ce12c43',
+  BODY: 'be873115-cda6-4f5c-b5ae-769e2df028fc',
+  STATUS: 'd391a4c8-b3b9-4c4e-9b19-26c86d6518ac',
+  PURPOSE: '1fe6eeb4-391e-4578-b9d5-8a7bd728e755',
+  CAMPAIGN_ID: '76f81627-54a1-450c-a955-3b7ff0089035',
+  LAUNCH_ID: 'c2f21d84-a727-4936-b112-f22e94b94e2a',
+  SKAI_STATUS: '08a38825-d895-401b-9e9b-91da886d9ca1',
+  DELIVERY_STATUS: '110a0560-d114-400a-a496-f53df292df9e',
+  OUTCOME: '2df2ae3c-425c-476b-81bd-ce12649e5d1b',
+  ERROR_MESSAGE: 'c7b112a3-95eb-4a75-99cb-069153c837b9',
+  DISPATCHED_AT: '46334e47-fc0c-4327-88f5-cae12bb57b55',
+  LAST_SYNC_AT: 'be80d36a-6ab9-40f8-9bd1-1da433a030e4',
+  VARIABLES: '61c3c86d-fb17-48a5-b88a-ebdecfd3abdf',
+  PERSON: 'c20abab8-97b1-4cae-9044-ec1578feaceb',
+  COMPANY: '4378a513-4270-4b6c-bb69-625fd0f99b8f',
+  TICKET: '84fa88a4-78fa-4337-a577-88a5fbcdd569',
+} as const;
+
+export const REV = {
+  COMPANY_TICKETS: '543cdd23-5f9c-43e2-9985-ae50108fd0b0',
+  PERSON_TICKETS: 'e4394411-b662-4421-a9ca-584653775001',
+  ASSET_TICKETS: 'c5386697-cd67-46da-88a2-200eed80ad20',
+  MEMBER_ASSIGNED_TICKETS: 'bf9fc4de-ce83-4ad2-aee1-c7ee3d450a88',
+  COMPANY_KB_ARTICLES: 'bde3c124-66ff-4495-bf0a-1e1ccf156e24',
+  PERSON_SKAI_MESSAGES: '1a8442a2-7e02-4360-839c-cc489e507930',
+  COMPANY_SKAI_MESSAGES: '32c3fb1f-3d26-41bb-83f9-012688a092bf',
+  PRODUCT_KB_ARTICLES: '3c051f72-afae-489b-91b4-93f02feb464d',
+  ASSET_KB_ARTICLES: 'ca51381d-2bc8-4f65-b03e-2fea5ace0efb',
+  MEMBER_CATEGORIES: 'd88c4722-d1ce-4ac2-b23c-247f056a498f',
+  MEMBER_SUPPORT_TASKS: 'c2f3a08b-357a-47c6-b69b-bc97d974d0db',
+  MEMBER_COMPLETED_TASKS: '516b6d9d-4bb5-4b06-b838-9023a4fb41f5',
+  MEMBER_RESOLVED_TICKETS: 'c577bc21-f14e-4f7b-a9e0-94e28d29680b',
+} as const;
+
+export const FN = {
+  TICKET_AUTOMATION: '55bed578-e49d-4848-a457-1267a22d1525',
+  FOLLOWUP_AUTOMATION: 'b3351a11-72b8-4d67-afc7-e94626ec1d01',
+  SKAI_SEND: '9d92474d-0624-48c1-8da7-b14d4d4afb2e',
+  SKAI_SYNC: '053f17d4-f5a2-4561-8844-89b3b8644059',
+  SLA_CRON: 'e92e1f21-74e5-4989-a81b-b70d08d064e2',
+  MCP_ROUTE: 'bae67d99-4e31-4fd0-b073-e6111cfcf383',
+  INHERIT_BASE: '2d0dd8a4-296a-4f75-bff3-3a78045ced8a',
+  TASK_AUTOMATION: '309350ad-596b-461e-ad56-dce9d26c05ff',
+} as const;
+
+export const VAR = {
+  SKAI_API_URL: 'dd325669-a9eb-4c85-a263-66d2d75cfd30',
+  SKAI_API_KEY: '51dfdf19-1df5-458f-b2fa-08bc8117c335',
+  SKAI_AGENT_ID: '7b1388af-7f80-4e9d-b227-28f75d36adb5',
+  SKAI_CAMPAIGN_WHATSAPP: 'dd84a015-b493-4562-89e2-b26ec49d8960',
+  SKAI_CAMPAIGN_EMAIL: '92b61548-e040-4886-a0d5-4a98383af055',
+  SKAI_CAMPAIGN_VOICE: 'b8bc0f20-aaed-4e96-a06e-f2aeb10d6d81',
+  SKAI_DEFAULT_CHANNEL: '317e3a44-ff21-4e23-91ca-75600eb7fef3',
+  SKAI_AUTO_NOTIFY: '5ef41552-7b8e-4e71-9e58-0f048cc0a148',
+  SLA_DEFAULT_RESPONSE_HOURS: 'd03a0bd3-8a81-4619-bc94-c7cfd68c5e43',
+  SLA_DEFAULT_RESOLUTION_HOURS: '0fceeb7e-4957-4abb-ac61-a7a1a20bad07',
+  DEFAULT_COUNTRY_CODE: '4574c149-c61e-4466-92fb-74906d7712af',
+} as const;
+
+export const NAV = {
+  FOLDER: 'f40d741c-a889-4dcd-95d6-66d5d6c8ddf1',
+  TICKETS: '60717948-8e30-48ab-bb38-7e0f77a94727',
+  KANBAN: '1625e110-ebeb-4b45-a636-8e2287ea1bcc',
+  KB: '4f50da8d-6bc5-4430-b1b7-edd97ff24c46',
+  CATEGORIES: '5330787d-8de3-4c3e-9e44-ba5e6f220671',
+  MESSAGES: 'fa82deb2-fe26-4463-b621-cfcdbfe050c6',
+  FOLLOWUPS: '6fc0ab33-51f3-4a14-94f0-ae256e01ba35',
+  MANUALS: 'e7dc7e81-fd96-4649-86de-75391cd06750',
+  KNOWN_ISSUES: '4dace7e9-079d-4cea-bf06-4dfe3e909c38',
+  SUPPORT_TASKS: '7e5068c7-6b87-4f9c-9e36-eaa1fda6bb9a',
+} as const;
+
+export const VIEW = {
+  OPEN_TICKETS: 'a27b6c9a-1889-497b-aef2-68b87a8469a2',
+  TICKETS_KANBAN: '3eabd505-85a5-4448-b1cb-7cb27a48ef77',
+  PUBLISHED_KB: '248602a1-3543-421a-9869-2e85b52609ba',
+  PENDING_MESSAGES: '97e5aa7c-a695-4bc2-b661-678ab21a4395',
+  MANUALS: 'b041bb05-abc1-409b-8e96-f24394c0331a',
+  KNOWN_ISSUES: 'c93a9e02-8bb5-4bf9-aff9-09fa3df37300',
+  SUPPORT_TASKS: 'c400ba39-12ee-4392-b395-ff182606805d',
+} as const;
+
+export const RULE = {
+  TASK_NEEDS_RESOLUTION: 'e915770e-4029-438c-b8a9-c6d408338fcf',
+} as const;
+
+// Pestañas "Soporte" que la app añade a las fichas de Cuenta, Contacto y Activo.
+export const TAB = {
+  COMPANY_SUPPORT: '7eaefbc1-f266-4fe9-9aa0-bcd0519e3fa0',
+  PERSON_SUPPORT: '2dc5b5c2-a02a-4337-8170-6c7111908224',
+  ASSET_SUPPORT: '3de482cf-4079-4035-b79e-8a7ee3e027c9',
+} as const;
+
+export const WIDGET = {
+  COMPANY_TICKETS: 'cb398ad9-72e9-498a-9a94-837db067d3df',
+  COMPANY_MESSAGES: '0468fab7-7680-4880-a21f-5bb2e0098127',
+  COMPANY_KB: 'f4854dc8-8fdd-404c-96e9-34f2f86963c9',
+  PERSON_TICKETS: 'd8237e36-cd88-4439-8c51-d176acdaa316',
+  PERSON_MESSAGES: '37fcf83e-c471-4526-bb27-82b7ea46fd59',
+  ASSET_TICKETS: '4e522518-0be6-4b07-9829-3c6f3878b3d4',
+  ASSET_KB: 'c892810f-676c-49e6-9f62-a2277ae90194',
+} as const;
+
+// Panel «Conversación SKAI» y sus comandos en las fichas de Contacto y Cuenta.
+export const FRONT = {
+  SKAI_CONVERSATION: 'adc36430-8338-4bf4-b1b1-de0d8a0adca1',
+} as const;
+
+export const CMD = {
+  PERSON_SKAI_CONVERSATION: '2a997367-7707-43cc-8ced-f3db730c8e61',
+  COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
+} as const;

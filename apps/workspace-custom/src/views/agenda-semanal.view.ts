@@ -1,0 +1,60 @@
+import {
+  defineView,
+  ViewCalendarLayout,
+  ViewOpenRecordIn,
+  ViewType,
+} from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '4c06f0fe-af46-4171-9781-257ece9f9613',
+  name: 'Agenda semanal',
+  objectUniversalIdentifier: 'cd4788e3-fbcb-4deb-a794-c5ffd8218a96',
+  type: ViewType.CALENDAR,
+  icon: 'IconCalendar',
+  position: 5,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  calendarLayout: ViewCalendarLayout.WEEK,
+  calendarFieldMetadataUniversalIdentifier: '0ce6d941-8cd1-4ddd-b057-3df6bbbb559b',
+  calendarEndFieldMetadataUniversalIdentifier: 'fe29350c-ed6a-4b54-8a81-78c80ee4572e',
+  fields: [
+    {
+      universalIdentifier: '3de71395-c930-444e-817e-420fb6b6dc15',
+      fieldMetadataUniversalIdentifier: '905d73ff-e94c-4df4-94f6-6dd36d9676d1',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '6d448db6-19ac-4444-a46a-86b688eac61b',
+      fieldMetadataUniversalIdentifier: '44cd58d2-38ee-497b-bf4b-839a908392d2',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '9787b337-8fd6-4a58-86d3-32c802da2ec9',
+      fieldMetadataUniversalIdentifier: '538dda68-a46d-407c-bdb1-9dee3ff8e101',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'e0dab396-b4c2-4494-a928-7c0866c15dfe',
+      fieldMetadataUniversalIdentifier: 'c3c0bdef-41a6-5633-9aad-36fd32b8d58e',
+      position: 0,
+      isVisible: true,
+      size: 270,
+    },
+    {
+      universalIdentifier: 'fd549c2b-e249-4544-917d-5e327ae116ca',
+      fieldMetadataUniversalIdentifier: 'e703b23f-3ace-4d34-86fb-167e8c113542',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

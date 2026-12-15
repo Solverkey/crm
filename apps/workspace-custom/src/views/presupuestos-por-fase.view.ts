@@ -1,0 +1,87 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '23d4c5d5-da61-40f8-9a5d-2668f25cce8d',
+  name: 'Presupuestos por fase',
+  objectUniversalIdentifier: '1956efb6-0e83-4f4e-9081-deb7ac8b0699',
+  type: ViewType.KANBAN,
+  icon: 'IconLayoutKanban',
+  position: 5,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  mainGroupByFieldMetadataUniversalIdentifier: 'f511d078-4ab6-4c58-9f5f-15cb8e7ea353',
+  kanbanColumnWidth: 260,
+  fields: [
+    {
+      universalIdentifier: '34123887-d7ea-4fea-b5d8-93b836a86140',
+      fieldMetadataUniversalIdentifier: 'c7b840a5-0746-40b8-baa8-6f1aceda0ae7',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '52116fbb-b462-418c-bc78-794a8cecade4',
+      fieldMetadataUniversalIdentifier: '9d9b9d85-877a-5d4f-868d-6beacc8328b3',
+      position: 0,
+      isVisible: true,
+      size: 270,
+    },
+    {
+      universalIdentifier: '5c3b03ee-ba5f-45c1-8f53-a667b90423d0',
+      fieldMetadataUniversalIdentifier: 'c69220e8-86cc-4dcb-8e01-1b7212068a29',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '5f278267-5710-4a93-9462-8ed3d8d4a3e8',
+      fieldMetadataUniversalIdentifier: '6c7d5423-59fd-4d03-922e-4869e81018d0',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '7af8b132-727e-4c39-8f7d-0703f34a82a5',
+      fieldMetadataUniversalIdentifier: '055703cb-7e49-422b-985c-574c1a14e41e',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '9c176474-507c-49ad-a64f-d311126f5840',
+      fieldMetadataUniversalIdentifier: '1c6b41fb-2a51-4635-ae6a-70b9ee49df26',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+  groups: [
+    {
+      universalIdentifier: '6fa1b0d3-ddec-464e-b53a-61bdd4a7a9b1',
+      fieldValue: 'WON',
+      position: 1,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '941e4c85-69a1-4164-b972-3b33cc792869',
+      fieldValue: 'OPEN',
+      position: 0,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'b77a4c38-1c44-4469-9dd2-0b9a1bf06b25',
+      fieldValue: '',
+      position: 3,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'f7f317bc-1a92-472e-b973-1c0bd40065d2',
+      fieldValue: 'LOST',
+      position: 2,
+      isVisible: true,
+    },
+  ],
+});

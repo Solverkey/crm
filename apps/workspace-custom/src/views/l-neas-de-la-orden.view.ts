@@ -1,0 +1,86 @@
+import {
+  defineView,
+  ViewFilterOperand,
+  ViewOpenRecordIn,
+  ViewType,
+} from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'cc73c133-e40c-4800-a687-ddddb5ca6c03',
+  name: 'Líneas de la orden',
+  objectUniversalIdentifier: '2d0d231a-049d-4e26-ba7f-fcfc3c4c5bcc',
+  type: ViewType.TABLE_WIDGET,
+  icon: 'IconTable',
+  position: 0,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '1c6ce8fc-8340-4987-8bed-e8d1470ffa43',
+      fieldMetadataUniversalIdentifier: '333d3eb1-cd91-5200-ac07-4c1abbb096e5',
+      position: 0,
+      isVisible: true,
+      size: 245,
+    },
+    {
+      universalIdentifier: '3a47a53d-c22d-4da4-8c24-dbd68e057d41',
+      fieldMetadataUniversalIdentifier: '346c9839-6656-44cc-bf12-6a1436370848',
+      position: 5,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: '485b7e0d-6cf1-4d7c-934b-40425111ed6c',
+      fieldMetadataUniversalIdentifier: '3c946b3c-3db4-4ce8-990e-5b443ae6d349',
+      position: 7,
+      isVisible: true,
+      size: 215,
+    },
+    {
+      universalIdentifier: '61a57448-8c00-4f69-9945-21062f41cc2b',
+      fieldMetadataUniversalIdentifier: 'eddfbb8f-6a79-477e-b029-b0ed87912798',
+      position: 2,
+      isVisible: true,
+      size: 125,
+    },
+    {
+      universalIdentifier: '781b0246-e1a0-4bf0-8af5-ef33c7189aca',
+      fieldMetadataUniversalIdentifier: 'b4d277b7-90a3-4f1f-8c99-77520fe67c70',
+      position: 4,
+      isVisible: true,
+      size: 125,
+    },
+    {
+      universalIdentifier: '808688ce-069b-4bea-b623-53d79d054bbc',
+      fieldMetadataUniversalIdentifier: '8a625ae4-a042-41a5-99af-ddc2080c5103',
+      position: 1,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: 'b547cc5e-45ab-4eac-b39a-a7740fdaae02',
+      fieldMetadataUniversalIdentifier: 'bfd8dc56-5a3c-4f30-bbf8-e48d0d019642',
+      position: 6,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: 'bb32b4e9-0110-406f-a68a-24d1a91e4476',
+      fieldMetadataUniversalIdentifier: '00908d1e-3c5e-451d-b271-0a6eeb072995',
+      position: 3,
+      isVisible: true,
+      size: 155,
+    },
+  ],
+  filters: [
+    {
+      universalIdentifier: 'ae6f5a79-ac59-4ff0-9bd8-28c424b28321',
+      fieldMetadataUniversalIdentifier: 'a5aac2ab-ee1d-4785-8240-b65c0ffeafed',
+      operand: ViewFilterOperand.IS,
+      value: '{"selectedRecordIds": [], "isCurrentRecordSelected": true}',
+    },
+  ],
+});

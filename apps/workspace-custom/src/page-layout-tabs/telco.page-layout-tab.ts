@@ -1,0 +1,268 @@
+import {
+  definePageLayoutTab,
+  PageLayoutTabLayoutMode,
+  WidgetType,
+} from 'twenty-sdk/define';
+
+export default definePageLayoutTab({
+  universalIdentifier: 'a4c695b7-0f32-4a89-9a4a-8361884b1114',
+  pageLayoutUniversalIdentifier: '8c49fe71-07e7-5150-bf92-0a8ae13229b8',
+  title: 'Telco',
+  position: 15,
+  layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
+  widgets: [
+    {
+      universalIdentifier: '7f61d7f0-51da-463d-a6de-2f0a77e786b0',
+      title: 'Tipo de línea',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '7d4db59a-bf52-46a8-a40f-ca84bd79b9f3',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'b42eb968-e7df-439c-864a-4a71f2e972c9',
+      title: 'Modalidad de fijo',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '4932b317-b064-458e-9ca3-4b12ad246d5c',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'd5abcf8d-30f0-4fd4-98fe-b2f3ed40f8ce',
+      title: 'Número móvil',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '8babe684-8bd4-471f-9960-bfc86d592b84',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '101ffccd-37d4-4540-9720-20b264b936eb',
+      title: 'SIM',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '9d625bdc-d5fc-4252-886d-29df0caa3867',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '83e428b1-d3f0-440e-8731-d4f3b9d7fca5',
+      title: 'Segunda SIM',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '297c9d9e-031f-4b1e-9b02-ce4c87830fae',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '473a0014-96df-4b0e-b457-3611d40e6605',
+      title: 'Tiene eSIM',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '6829b0e9-b7fc-465e-a064-dd155828a423',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '7b78e239-7be7-4b22-aa82-35d067921920',
+      title: 'Bono móvil',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'fa12f834-f8fc-4adc-b0ea-73b02a025571',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'a7a98c06-59cc-4ad4-bc91-10d6e0bf6af4',
+      title: 'Tarifa del proveedor',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'b1e0ed37-ae22-4828-bf5e-affd7c06e988',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '26d55325-6b47-4eda-a529-95ec4e0d942f',
+      title: 'Servicio del proveedor',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '18c1be0e-8ba1-49a6-b549-575d65b0527c',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '65f02059-8371-4066-8f46-1153b887a71c',
+      title: 'ONT / FSAN',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '5b07927e-a991-4e0b-869d-baa359a5f742',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'ac5029df-27ea-44e1-b7c9-f234d33766cc',
+      title: 'Unidad inmobiliaria',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '9b76791e-3720-4dc5-9311-0d466a53f2bb',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '59a5ba51-0a2c-4078-85a7-9cdf95abe343',
+      title: 'MAC',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '0bca7315-2186-439c-bf23-a013f66fbf9c',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '1732ec9d-8dd9-4bca-959a-b9788f17acf2',
+      title: 'IP fija',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'dd37f3dc-4e97-4f14-87b9-db5363a178cc',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'd8e52b93-091c-41a5-9e4e-9187ca8dd1a1',
+      title: 'Código PBX',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '2cc1c8be-855e-4fc3-8eaf-b73d34e5059b',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '1d7261fa-1ed7-42c1-a4b2-b3d75a83f47c',
+      title: 'Número de canales',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '95e30766-dab5-46c1-b5fc-25492a58f85c',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '16b432fe-5fc4-4b5b-ab39-37c0308959e9',
+      title: 'DDIs',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '4b466559-245c-4997-b8c7-8cdf2f02f418',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'f3cd38c6-c801-4709-9726-67e617c63cf8',
+      title: 'Sede',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'd5e45e69-f51f-488b-b06b-9c1fac32f7e5',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: 'a0c773c4-4441-4664-9d98-a79f6d31e6d4',
+      title: 'Dominio',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '9f66df3b-7fc5-4adf-a2ec-e6a44d31a15a',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '2b1d69dc-727a-4cd9-bed4-41b9fc7e87f9',
+      title: 'Alias',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'd5d2242d-fc93-4f7b-9142-2358c09e9162',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '69c96836-0835-461e-9000-b7d1249c14ea',
+      title: 'Número de serie',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'b5bdd11c-6dc3-4e9e-9e3d-6d6ce9657097',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '97c3b424-4eaa-4a25-ba2b-5fe2f75f07b4',
+      title: 'Expediente Aire',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'c416da12-3918-4109-99c3-9e8dff72c18b',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '2bb0254e-9902-4a6d-8fff-7a372035b7ee',
+      title: 'Periodo de renovación',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: '8f5ac1f3-f315-41e8-afb4-4ab0010eda91',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+    {
+      universalIdentifier: '574db34b-3f06-4af3-9d4b-e719a794bec7',
+      title: 'Notas',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: 'a5eeeea6-8a89-49a2-846e-337e9d34f903',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'ac5b3c08-d6b7-4453-ae51-6842a92d31a9',
+        fieldDisplayMode: 'FIELD',
+      },
+    },
+  ],
+});

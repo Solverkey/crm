@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'c1ba4832-86cc-4367-b10e-c176b80af335',
+  name: 'Cuentas · Cartera',
+  objectUniversalIdentifier: '20202020-b374-4779-a561-80086cb2e17f',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 7,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '21c6ea10-9738-4c09-a46d-73ee42f9060e',
+      fieldMetadataUniversalIdentifier: 'f8cfb0f8-d790-4d80-8db1-9952bc39e0fc',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '3cd0e8d3-c9be-43c0-8743-24550900dec4',
+      fieldMetadataUniversalIdentifier: '5767ea80-178d-45b0-b708-ef9dabadd577',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '55a90eb9-6e18-4d18-8781-021b7f8733b6',
+      fieldMetadataUniversalIdentifier: '20202020-95b8-4e10-9881-edb5d4765f9d',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '94a5b3b0-23a9-475c-addf-eee3a42f52d4',
+      fieldMetadataUniversalIdentifier: '20202020-4d99-4e2e-a84c-4a27837b1ece',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: 'a004caa2-d348-41a1-854c-e784f7ea0207',
+      fieldMetadataUniversalIdentifier: '5ee17412-a2a4-47d6-a19c-cfdcb4f8628a',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'a2793aaa-5873-49fa-96cf-38d3a52def8c',
+      fieldMetadataUniversalIdentifier: '20202020-3213-4ddf-9494-6422bcff8d7c',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'a55885fa-4a5c-416f-8cad-897e77e33d85',
+      fieldMetadataUniversalIdentifier: '20202020-add3-4658-8e23-d70dccb6d0ec',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'dceb5226-aef4-4e76-94ca-1abd5897dd47',
+      fieldMetadataUniversalIdentifier: '396be4fb-bb44-4602-8e1e-399b80b8062b',
+      position: 7,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

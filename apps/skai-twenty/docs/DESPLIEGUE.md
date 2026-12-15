@@ -1,0 +1,208 @@
+# Despliegue y configuración de SKAI para Twenty
+
+## 1. Requisitos en Railway (servicios *Twenty* y *Twenty Worker*)
+
+| Variable | Valor | Por qué |
+|---|---|---|
+| `LOGIC_FUNCTION_TYPE` | `LOCAL` | Sin ella **no se ejecuta ninguna** logic function. Ni automatizaciones, ni MCP, ni envíos. |
+
+Antes de cada `apply` en producción, crea una copia de Postgres. Conviene además tener copias programadas.
+
+## 2. Instalar o actualizar la app
+
+```bash
+cd apps/skai-twenty
+yarn install
+```
+
+```bash
+npx twenty remote add prod https://twenty-production-c1f0d3b9.up.railway.app
+```
+
+`twenty remote add` pide una API key de Twenty con rol de administrador.
+
+```bash
+npx twenty app build
+```
+
+```bash
+npx twenty app plan --remote prod
+```
+
+```bash
+npx twenty app apply --remote prod
+```
+
+`plan` muestra el diff (objetos, campos, funciones). La primera vez, `apply` necesita `--create`.
+
+## 3. Variables de la app
+
+Se editan en Twenty → *Ajustes → Aplicaciones → SKAI para Twenty → Variables*.
+
+| Variable | Qué poner |
+|---|---|
+| `SKAI_API_KEY` (secreta) | Clave `skapi_…` de la empresa en SKAI, con `campaigns:read` **y** `campaigns:launch` |
+| `SKAI_AGENT_ID` | Agente dueño de las campañas. Por defecto, Soporte IT. |
+| `SKAI_CAMPAIGN_WHATSAPP` | Id de la campaña a demanda de WhatsApp |
+| `SKAI_CAMPAIGN_EMAIL` | Id de la campaña a demanda de correo |
+| `SKAI_CAMPAIGN_VOICE` | Id de la campaña a demanda de llamada |
+| `SKAI_DEFAULT_CHANNEL` | `WHATSAPP`, `EMAIL` o `VOICE`: el canal de los avisos de tickets |
+| `SKAI_AUTO_NOTIFY` | `true` para avisar al cliente al abrir, responder y resolver. Empieza en `false`. |
+| `DEFAULT_CALLING_CODE` | `+34` |
+| `SKAI_API_URL` | No tocar: `https://app.holasoyskai.com/api/v1` |
+
+## 4. Campañas a demanda en SKAI
+
+Se crea **una por canal**, en el agente de `SKAI_AGENT_ID`, en una ubicación **activa** con ese canal (número de WhatsApp, dominio de correo, línea de salida).
+
+Variables que manda Twenty en cada envío:
+
+| Variable | Contenido |
+|---|---|
+| `nombre`, `apellidos` | Del contacto |
+| `empresa` | Cuenta |
+| `mensaje` | Texto de la comunicación |
+| `asunto` | Asunto (correo) |
+| `referencia`, `ticket` | Referencia y título del ticket, si lo hay |
+
+- **WhatsApp:** plantilla aprobada por Meta con `{{nombre}}` y `{{mensaje}}`. Fuera de la ventana de 24 h solo se pueden mandar plantillas.
+- **Correo:** asunto `{{asunto}}` y cuerpo con `{{mensaje}}`.
+- **Llamada:** instrucciones del tipo *«Llamas de parte de Solverkey a {{nombre}} para comunicarle: {{mensaje}}. Si tiene dudas sobre el ticket {{referencia}}, resuélvelas»*.
+
+Cada campaña necesita una **base de consentimiento**. Para soporte, Solverkey ha fijado *cliente existente* (`existing_customer`). Después se activa y se copia su id a la variable de Twenty.
+
+### Estado en producción (14/12/2026)
+
+Ubicación **Circular Universe** (`0ef54cb9-…`): activa, con WhatsApp y salientes habilitados y remitente de correo «Soporte Solverkey» `soporte@`.
+
+| Canal | Campaña | Estado | Qué falta (solo desde el panel de SKAI) |
+|---|---|---|---|
+| WhatsApp | `2953130d-5164-47c1-9f02-5fa195cd8b28` — plantilla `skai_campaign_message_with_name` (`nombre`, `mensaje`) | Publicada y activa | Nada. Sale por el número de pruebas **+34 941 71 02 28**; cuando haya número definitivo, se cambia en la ubicación. Probada de punta a punta desde Twenty el 14/12/2026. |
+| Correo | `2177173e-95eb-4b14-a995-7f93df2df9f2` — asunto `{{asunto}}`, cuerpo `{{mensaje}}` | Borrador | El dominio compartido `holasoyskai.com` no vale para campañas: dar de alta y verificar un dominio propio de Solverkey, cambiarlo en la ubicación y en la campaña, y publicar. |
+| Llamada | `ddd535ff-9599-48c6-b2a2-6ebef06d2a05` | Publicada y activa | Asignar a la ubicación un número con troncal de salida (pestaña *Voz*). |
+
+Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty.
+
+**Avisos automáticos de tickets: encendidos desde el 14/12/2026** (`SKAI_AUTO_NOTIFY=true`, `SKAI_DEFAULT_CHANNEL=WHATSAPP`). El solicitante recibe un WhatsApp al abrir el ticket, con cada *Respuesta pública* y al resolverlo.
+- Para no avisar en un ticket concreto, desmarca *Avisar al solicitante por SKAI* en la ficha.
+- Los tickets con canal *Correo* se avisan por correo; hasta que la campaña de correo esté publicada, esos avisos quedarán en *Error* en *Comunicaciones SKAI*.
+- Para apagarlo todo: `SKAI_AUTO_NOTIFY=false`.
+
+## 5. Enviar desde Twenty
+
+**Desde la ficha de un contacto o de una cuenta (lo habitual):** botón **SKAI** arriba a la derecha, junto a los de correo (o `Cmd+K` → *Iniciar conversación con SKAI*). Se abre un panel lateral:
+- en una cuenta, eliges a cuál de sus contactos escribir;
+- eliges canal: **WhatsApp**, **Llamada** o **Correo**;
+- el teléfono o correo sale de la ficha del contacto y puedes cambiarlo solo para ese envío;
+- escribes el mensaje (en llamada, qué debe transmitir el agente) y pulsas *Enviar WhatsApp / Llamar / Enviar correo con SKAI*.
+
+El panel crea la *Comunicación SKAI* en *Enviar*, espera a que SKAI la acepte y muestra el resultado (o el motivo del error). Debajo salen las últimas comunicaciones de ese contacto o cuenta. A partir de ahí la conversación la lleva el agente de SKAI. Recarga la página (F5) la primera vez para que aparezca el botón.
+
+**A mano, desde la lista:**
+
+1. En *Comunicaciones SKAI* (menú *Soporte SKAI*; la vista *Envíos con error o pendientes* muestra lo que falta), o desde la ficha de un contacto o ticket, crea un registro con canal, contacto y mensaje. El destino se saca del contacto si no se pone.
+2. Cambia el estado a **Enviar**. En segundos pasa a *Enviado* (o a *Fallido* con el motivo).
+3. Cada 5 minutos se actualiza la entrega y el resultado (*Entregado* o *Completado*).
+
+Un mismo mensaje no se envía dos veces aunque se vuelva a poner en *Enviar*: SKAI recibe la misma `Idempotency-Key`. Para reenviar, duplica el registro. Un mensaje *Fallido* sí se puede volver a poner en *Enviar*.
+
+SKAI no lanza la misma campaña al mismo número dos veces en unos 2 minutos (`launch_duplicate`) y dice cuántos segundos esperar. Pasa, por ejemplo, si el técnico responde justo después de abrirse el ticket. El envío espera esos segundos y reintenta una vez él solo (como mucho unos 2 minutos), así que el aviso puede tardar un poco en salir.
+
+## 6. Conectar el MCP al agente Soporte IT
+
+1. En Twenty → *Ajustes → APIs y webhooks*, crea una API key llamada **«SKAI Soporte IT»**, sin caducidad o con una larga.
+   - El MCP lee y escribe con los permisos de la app, no con los de la key. La key solo autentica.
+2. En SKAI → *Agentes → Soporte IT → Config → Spoke*:
+   - **URL MCP:** `https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp`
+   - **Token estático:** la API key del paso 1.
+   - Pulsa **Verificar**: debe listar 10 tools.
+3. Prueba desde el chat de prueba de SKAI, simulando WhatsApp con el teléfono de un contacto que exista en Twenty.
+
+Si se cambia de máquina o de dominio, solo cambia la URL.
+
+Si un número está en contactos de **varias empresas**, el MCP no da datos de ninguna hasta saber cuál: responde con la lista de empresas, el agente pregunta y repite la llamada con el argumento `empresa` (vale el nombre aproximado, «la clínica», o el id). Con un solo contacto o una sola empresa no pregunta nada.
+
+### Prueba manual con curl
+
+```bash
+curl -s -X POST https://twenty-production-c1f0d3b9.up.railway.app/s/skai/mcp \
+  -H "Authorization: Bearer $TWENTY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Caller-Phone: +34600000000' -H 'X-Channel: whatsapp' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"identificar_usuario","arguments":{}}}'
+```
+
+## 7. Base de conocimiento
+
+- **Artículos KB** (menú *Soporte SKAI*, vista *Artículos publicados*): SKAI solo ve los que están en estado *Publicado* con visibilidad *Pública*.
+  - Si el artículo tiene cuenta, solo lo ve esa cuenta.
+  - Pon en *Palabras clave* los términos que diría un cliente («no hay tono», «no carga», «wifi lento»).
+- **Tipo de artículo:** *Pregunta frecuente*, *Solución conocida*, *Manual*, *Procedimiento* o *Aviso de servicio*.
+- **Manuales** (vista *Manuales y procedimientos*): pega el texto del manual en *Contenido*, con títulos por apartado («Desvío de llamadas», «Reinicio»…), y el PDF en *Documento original*. Asócialo a un **Producto** del catálogo (sirve para todos los clientes que lo tienen) o a un **Activo** concreto. El agente lee solo el apartado que necesita.
+- **Avisos de servicio** (vista *Avisos de servicio activos*): tipo *Aviso de servicio*, publicado y público. Sin cuenta ni producto afecta a todos; con cuenta, producto o activo, solo a esos clientes. El agente lo dice al empezar y evita tickets repetidos. Archívalo cuando se resuelva.
+- Un ticket resuelto con una buena *Resolución* también sirve como solución, pero solo para los contactos de esa empresa.
+- Las FAQs generales (PDF, web) pueden ir además en la base de conocimiento propia del agente en SKAI.
+
+Los campos de texto largo (*Contenido*, *Descripción*, *Resolución*, *Mensaje*, *Resumen*…) se muestran en la ficha con varias líneas (ajuste `displayedMaxRows` del campo); en las tablas siguen en una línea.
+
+## 8. Operación diaria (técnicos)
+
+| Vista | Para qué |
+|---|---|
+| **Tickets abiertos** | Ordenados por vencimiento del SLA |
+| **Tablero de tickets** | Kanban por estado |
+
+En la ficha del ticket se añaden **Seguimientos**:
+
+| Tipo | Efecto |
+|---|---|
+| *Respuesta pública* | La ve y se le avisa al cliente |
+| *Nota interna* | No sale del equipo |
+| *Solución* | Resuelve el ticket |
+
+Prioridad, SLA, referencia y cuenta se calculan solos: no hace falta rellenarlos.
+
+Las fichas de **Cuenta**, **Contacto** y **Activo** tienen una pestaña **Soporte** con sus tickets, comunicaciones SKAI y documentación. Lo que se crea desde ahí ya sale vinculado.
+
+El módulo antiguo (objetos *Ticket/Caso*, *Mensajes*, *Preguntas frecuentes* y *Acciones SKAI* de la app Custom, las pestañas «Tickets» y «SKAI», el menú «Soporte», el enlace «Campañas SKAI» y la app «Borradores SKAI») se borró el 14/12/2026, después de una copia de la base de datos en Railway («Antes de borrar el soporte antiguo»).
+
+**Bloques de tabla en las fichas.** Un bloque que enseña registros relacionados en modo tabla necesita su propia vista con el filtro «*campo* es el registro actual». Si apunta a la vista general del objeto («All …»), enseña todos los registros. El 14/12/2026 se corrigieron así:
+- *Activos de la cuenta*;
+- *Tratos* de la cuenta (antes «Oportunidades», solo nombres; ahora tabla con fase, importes, fecha de cierre, responsable y siguiente paso);
+- *Presupuestos del trato*;
+- *Líneas del presupuesto*;
+- *Condiciones*;
+- *Líneas de la orden*.
+
+Además, «Presupuestos» se quitó de los campos de la cuenta (se ven dentro de cada trato) y los campos estándar «Opportunities» pasaron a llamarse «Tratos».
+
+### Tareas automáticas por categoría
+
+1. En cada **Categoría de soporte**, rellena **Técnicos** con los usuarios que la atienden. Puede haber varios por categoría. Los tickets que abre SKAI llevan la categoría deducida del activo y de lo que cuenta el cliente; si no encaja en ninguna, la tarea se ofrece a todos los técnicos.
+2. Cada ticket nuevo crea una tarea «TCK-… · asunto» para esos técnicos, con vencimiento igual al SLA de resolución. Está en el menú *Soporte SKAI → Tareas de soporte pendientes*. En sus *Relaciones* lleva el ticket, la cuenta y el contacto solicitante, así que también sale en la pestaña *Tareas* de los tres. Si en el ticket cambias la cuenta o el solicitante, la tarea se actualiza sola.
+3. El técnico que la coge la pone *En curso* (queda asignada a él), escribe en **Solución** cómo lo ha resuelto y la marca como **hecha**. Entonces:
+   - el ticket pasa a *Resuelto*;
+   - *Resuelto por* queda con quien la completó;
+   - la solución se guarda en el ticket y se envía al cliente.
+4. Sin solución no se cierra: la tarea vuelve a *En curso*.
+
+Las tareas normales (sin ticket) se usan como siempre desde *Tareas*. Solo se les apunta quién y cuándo las completó.
+
+## 9. Entorno de demostración
+
+`scripts/demo.py` monta una demo completa sobre producción, marcada con el prefijo **[DEMO]**:
+
+- 3 cuentas: *[DEMO] Clínica Dental Sonrisas*, *[DEMO] Asesoría Rioja Gestión* y *[DEMO] Restaurante El Puerto*.
+- El teléfono de prueba indicado solo está en un contacto, el gerente de la *Clínica Dental Sonrisas*: ninguna otra cuenta tiene un contacto con ese número, así que el agente lo identifica directamente y ve los 6 activos de la clínica. El resto de contactos van sin teléfono y con correos `@example.com`, así que no se les puede avisar.
+- 16 activos (centralita, fibra, router, WiFi, móvil, Microsoft 365, firewall, TPV…).
+- 12 artículos (manuales, FAQs, procedimientos, una solución conocida, un aviso de servicio activo y un artículo interno). Todos están ligados a cuentas [DEMO], así que ningún cliente real los ve.
+- 9 tickets en todos los estados, con seguimientos. Se crean sin aviso al cliente.
+- Las 6 categorías de ticket (Telefonía, Conectividad…) se crean si faltan y se quedan, porque son configuración real.
+
+```bash
+cd apps/skai-twenty
+python3 scripts/demo.py crear --telefono 600000000 --nombre Nombre --apellidos "Apellidos"
+python3 scripts/demo.py borrar
+```
+
+`borrar` elimina todo lo que cuelga de las cuentas [DEMO], también los tickets, tareas y comunicaciones creados después durante las pruebas. Necesita la API de Twenty accesible (proxy o `TWENTY_API_KEY`).

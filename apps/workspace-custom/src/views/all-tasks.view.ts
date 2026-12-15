@@ -1,0 +1,73 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'b896a0af-c796-5b08-9010-b0495dbeb349',
+  name: 'All Tasks',
+  objectUniversalIdentifier: '20202020-1ba1-48ba-bc83-ef7e5990ed10',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 1,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '1f03bbee-f6fb-5af4-8ca8-70353e831c19',
+      fieldMetadataUniversalIdentifier: '20202020-70bc-48f9-89c5-6aa730b151e0',
+      position: 2,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: '245ccd88-e0bb-5b11-89c4-b97e59551b0b',
+      fieldMetadataUniversalIdentifier: '20202020-4aa0-4ae8-898d-7df0afd47ab1',
+      position: 7,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: '436a7040-d3b2-52f5-9ec6-aa735b366a84',
+      fieldMetadataUniversalIdentifier: '20202020-065a-4f42-a906-e20422c1753f',
+      position: 6,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: '54907623-8fc9-5d89-b422-86aeabdeff5d',
+      fieldMetadataUniversalIdentifier: '20202020-de9c-4d0e-a452-713d4a3e5fc7',
+      position: 3,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: '9d77f235-ea05-5de3-a569-6394b002a01e',
+      fieldMetadataUniversalIdentifier: '20202020-fd99-40da-951b-4cb9a352fce3',
+      position: 5,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: 'c5071eb8-c7e0-5e86-885f-88c47711779e',
+      fieldMetadataUniversalIdentifier: '20202020-b386-4cb7-aa5a-08d4a4d92680',
+      position: 0,
+      isVisible: true,
+      size: 210,
+    },
+    {
+      universalIdentifier: 'c6bd56a0-2697-529a-88f6-f87df1f3d549',
+      fieldMetadataUniversalIdentifier: 'cc971806-18b5-5f1c-93f8-bedd466adf3e',
+      position: 4,
+      isVisible: true,
+      size: 150,
+    },
+    {
+      universalIdentifier: 'eed37661-3b3b-57d8-a904-174def25559d',
+      fieldMetadataUniversalIdentifier: '7e67613f-da6c-5051-8247-fd98d39348e1',
+      position: 8,
+      isVisible: true,
+      size: 150,
+    },
+  ],
+});

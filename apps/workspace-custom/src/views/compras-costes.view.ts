@@ -1,0 +1,66 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '9b2fc483-2392-4c06-a821-d27c4e0372bb',
+  name: 'Compras · Costes',
+  objectUniversalIdentifier: '7aa9248d-9ca5-4c39-a4df-4cb7ae94b7b3',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 21,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '0d629b4d-cb6a-41c0-a4ca-66b62478cad5',
+      fieldMetadataUniversalIdentifier: 'ed514c28-e14d-49ad-8f80-0215a94956d2',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '6958a68f-8ccf-47f6-815d-bcf5c54c3352',
+      fieldMetadataUniversalIdentifier: 'dd6e4091-4315-4362-ab3e-458ea2e7277a',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '708ea232-e1a4-41ad-87a5-a0b589018bd5',
+      fieldMetadataUniversalIdentifier: 'b5db6767-11e5-5d4b-9b0c-1175bd6accda',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: '958549fc-0933-4c5d-a7fe-18a9878e1083',
+      fieldMetadataUniversalIdentifier: '312db91f-d475-4ae9-8c88-a693f125554d',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '9cb2f5a9-a3fd-43e5-97ea-cbdd42126641',
+      fieldMetadataUniversalIdentifier: '3a4aece8-9487-4b35-a24a-6e53f5887bac',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'a72a12c5-8c06-4be0-9211-4924158dbc64',
+      fieldMetadataUniversalIdentifier: '3319d8ef-0c83-4971-aace-82afe76bf404',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd97e3ae6-e814-4c17-865c-7e3740ea48ae',
+      fieldMetadataUniversalIdentifier: '6e6aaa3c-0f99-4d69-b59e-5753eadb0d53',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

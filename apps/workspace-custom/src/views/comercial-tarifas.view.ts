@@ -1,0 +1,66 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'cbf118b9-bc7b-41d8-b254-ead9ffd04602',
+  name: 'Comercial · Tarifas',
+  objectUniversalIdentifier: '9bc91799-fcff-40fc-94c0-7fd97269d680',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 11,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '2b97fd69-0a1f-40ac-80df-65cecb403fce',
+      fieldMetadataUniversalIdentifier: '62ae66b3-6ff8-4eb4-aa16-2a36f679a98b',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '48a93cbe-af8f-4f23-b099-2599c34738c0',
+      fieldMetadataUniversalIdentifier: 'ea958c7f-3683-4c6a-bd3b-eb1132e62639',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '7bbfb40b-205c-40aa-a3d9-c73b223816c9',
+      fieldMetadataUniversalIdentifier: 'ad2a4be0-b3df-40d2-bd44-82ff1a63f5db',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '979cc5fd-ca31-420f-8b79-b5e9a9b52e92',
+      fieldMetadataUniversalIdentifier: 'dadd256f-5591-45e0-8293-2d0eed39d759',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'b3b2b817-4511-4e15-b169-ce4bac541a58',
+      fieldMetadataUniversalIdentifier: '427c2848-dc0d-400d-8869-75b3e47bacfd',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'cd051952-0050-4013-9173-ca50835872df',
+      fieldMetadataUniversalIdentifier: '76d0156f-1b1f-46df-a571-d482fb19ac24',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'fdb8bac8-e6e9-4095-aec5-2ce519b8421d',
+      fieldMetadataUniversalIdentifier: '7608a269-a430-5076-8869-03c19e0a42aa',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+  ],
+});

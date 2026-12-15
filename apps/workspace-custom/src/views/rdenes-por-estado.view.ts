@@ -1,0 +1,92 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '0008e9e2-964d-4d42-a341-ae30fe798c73',
+  name: 'Órdenes por estado',
+  objectUniversalIdentifier: 'd1d0f6ab-9e49-4fda-bd90-8bd812d312f9',
+  type: ViewType.KANBAN,
+  icon: 'IconLayoutKanban',
+  position: 5,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  mainGroupByFieldMetadataUniversalIdentifier: '165ab0ca-86ef-4e64-b537-e0af8f3fe828',
+  kanbanColumnWidth: 260,
+  fields: [
+    {
+      universalIdentifier: '03dc77c1-e302-4955-8794-c744f02b132a',
+      fieldMetadataUniversalIdentifier: '6fa9279d-d680-4c85-a8b2-08253c49e125',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '7de9a714-dba7-4175-ad06-8ea81c55ac64',
+      fieldMetadataUniversalIdentifier: '46ce008a-c08e-4a77-973b-0f48e4720b4c',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'a673a9ad-1115-4b45-a67e-4cd514520daa',
+      fieldMetadataUniversalIdentifier: '4506fe10-a453-44bf-9f73-641fc2253a22',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'c84f4dfa-58e0-4758-afaf-e3aad991dcce',
+      fieldMetadataUniversalIdentifier: 'b04ac15f-7995-4cb5-91ea-3cbcb53bdcde',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'f3d5ce1b-1d51-476b-8968-e5784047ea87',
+      fieldMetadataUniversalIdentifier: '24a34652-0a38-5a7d-a14b-78a1400928f2',
+      position: 0,
+      isVisible: true,
+      size: 270,
+    },
+  ],
+  groups: [
+    {
+      universalIdentifier: '002067ac-0756-4ad1-aee9-ddd3bc755a49',
+      fieldValue: 'COMMERCIAL_VALIDATED',
+      position: 1,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '25840be0-4572-4bff-936e-e4c78047c8a1',
+      fieldValue: 'CREATED',
+      position: 0,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '605ff80f-a2c7-4ef0-b34f-47fe9d54b076',
+      fieldValue: 'DELIVERED_PENDING_INVOICE',
+      position: 3,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'afd3f75e-6947-4364-b9a2-e1c221049489',
+      fieldValue: 'APPROVED',
+      position: 2,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'b699be9e-05e3-4153-92b0-7f1f23f5b7c9',
+      fieldValue: 'FINISHED',
+      position: 4,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'ef8b11ab-0884-439b-a081-8a6d6dd4a175',
+      fieldValue: '',
+      position: 5,
+      isVisible: true,
+    },
+  ],
+});

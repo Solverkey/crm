@@ -1,0 +1,66 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: 'd8e707e4-1441-4fcb-bf4a-3de7ec0b47d6',
+  name: 'Marketing · Campañas',
+  objectUniversalIdentifier: 'f1ecbad1-1cc3-48b7-96f2-21f41a11d60f',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 23,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '9a5a94a0-92ec-4e9b-8d2e-a880cf9d6ddf',
+      fieldMetadataUniversalIdentifier: 'fb589673-2cdf-47b9-9590-08763f5cf894',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'ae99c7a0-e532-4f32-b7d9-ba81771eac6f',
+      fieldMetadataUniversalIdentifier: '503c3516-bd98-4ddb-9b7a-b26c57ac5133',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'c77ef2e8-9bcd-4062-92e3-2caf71f00390',
+      fieldMetadataUniversalIdentifier: '2d43154d-0dd5-40ab-8fcf-ff6941fe153a',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd8b8c0cf-f619-491f-9574-a54cb6cc4ced',
+      fieldMetadataUniversalIdentifier: '22da5e8f-9e92-484d-b869-5c228a301ba9',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'e08f9fc1-a87e-4687-81e5-720ba0f554b6',
+      fieldMetadataUniversalIdentifier: 'ca793b49-827e-42fe-9e74-698981d8b90d',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'e3cd0009-eff9-497c-aeae-2bb030c9aa52',
+      fieldMetadataUniversalIdentifier: 'a4499f60-f851-5ce6-b452-a711d60b01ec',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: 'eb6c229b-2a86-49ad-9479-5743821b7d12',
+      fieldMetadataUniversalIdentifier: '5636e108-1576-40ef-a0e1-bd95c293fecc',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});

@@ -1,0 +1,86 @@
+import {
+  defineView,
+  ViewFilterOperand,
+  ViewOpenRecordIn,
+  ViewType,
+} from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '9500365d-2b0b-4c71-9833-e16cf86922ae',
+  name: 'Líneas del presupuesto',
+  objectUniversalIdentifier: '77563e81-5090-4ad7-8061-adec0622e5f3',
+  type: ViewType.TABLE_WIDGET,
+  icon: 'IconTable',
+  position: 0,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '13538ca1-40e7-4790-8953-3a65f75df38b',
+      fieldMetadataUniversalIdentifier: 'd5444d5a-0fea-4cd5-b9d6-ed8506b780d0',
+      position: 2,
+      isVisible: true,
+      size: 125,
+    },
+    {
+      universalIdentifier: '17f53306-2931-4279-a718-e57c2e3cf911',
+      fieldMetadataUniversalIdentifier: '06e09a90-5c06-4bdb-aecf-b82171b12167',
+      position: 6,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: '3564d80c-7e74-47f4-8a6f-735305cee53d',
+      fieldMetadataUniversalIdentifier: 'f730df88-75d5-47d6-b5c5-f18440cb3f8f',
+      position: 7,
+      isVisible: true,
+      size: 215,
+    },
+    {
+      universalIdentifier: '6f7e2ae5-813b-40bf-a4b1-05b84d99d8ae',
+      fieldMetadataUniversalIdentifier: '94c495d1-3489-4553-8f37-9e159a78f90e',
+      position: 4,
+      isVisible: true,
+      size: 125,
+    },
+    {
+      universalIdentifier: '91c31447-6180-430a-b130-74157bede006',
+      fieldMetadataUniversalIdentifier: '52e3173b-e097-4648-9ca2-59597bfcc30e',
+      position: 5,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: 'c2c79de1-a6db-4b22-8b8f-431a5c15c88e',
+      fieldMetadataUniversalIdentifier: '7d0294ee-bb97-4277-b13d-ee10ebf65f3b',
+      position: 3,
+      isVisible: true,
+      size: 155,
+    },
+    {
+      universalIdentifier: 'ce32a08d-13c3-4dec-8e46-bef89ed2304c',
+      fieldMetadataUniversalIdentifier: 'a41d1373-50d4-5965-ac9b-4fce681ea8c0',
+      position: 0,
+      isVisible: true,
+      size: 245,
+    },
+    {
+      universalIdentifier: 'f0c62613-c639-4d21-bfef-9c40501382df',
+      fieldMetadataUniversalIdentifier: 'c53f5945-023f-4de8-b976-abc36d8f53ba',
+      position: 1,
+      isVisible: true,
+      size: 155,
+    },
+  ],
+  filters: [
+    {
+      universalIdentifier: 'fd58f744-5a67-413f-85fa-7c76ef0407b8',
+      fieldMetadataUniversalIdentifier: '6b396a39-b884-44fc-8d32-40ecd5c80ab5',
+      operand: ViewFilterOperand.IS,
+      value: '{"selectedRecordIds": [], "isCurrentRecordSelected": true}',
+    },
+  ],
+});

@@ -1,0 +1,66 @@
+import { defineView, ViewOpenRecordIn, ViewType } from 'twenty-sdk/define';
+
+export default defineView({
+  universalIdentifier: '7c8b2a1d-42f9-44f1-8f7e-df5abdc12319',
+  name: 'Operaciones · Proyectos',
+  objectUniversalIdentifier: 'd50fb14f-8cf1-4c76-8d06-011a07257840',
+  type: ViewType.TABLE,
+  icon: 'IconTable',
+  position: 17,
+  isCompact: false,
+  openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
+  shouldHideEmptyGroups: false,
+  shouldDisplayGroupsAsTabs: false,
+  groupLoadLimit: 8,
+  fields: [
+    {
+      universalIdentifier: '25932294-6ee2-412f-8055-83e2144c617f',
+      fieldMetadataUniversalIdentifier: '7a2b280f-c093-4912-aa25-ada0536121ec',
+      position: 3,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '643725b5-e664-4598-bad9-91e3f2058c30',
+      fieldMetadataUniversalIdentifier: 'c456dd63-2997-448f-9e0a-405edecddb65',
+      position: 6,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '6e1270cc-c050-4dc0-95d3-079828bfb995',
+      fieldMetadataUniversalIdentifier: '399fe24a-c275-4777-a370-8177a9c10192',
+      position: 2,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: '9142e1dc-4f00-4b23-8cc3-02f374364646',
+      fieldMetadataUniversalIdentifier: '2bb30f43-53ca-4808-a2bd-47636e4122ff',
+      position: 4,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'baf66819-eb49-4e30-964b-7dfddaf061b5',
+      fieldMetadataUniversalIdentifier: '9bfbe36b-856f-5f5e-92e7-a9c7c5c59ee6',
+      position: 0,
+      isVisible: true,
+      size: 240,
+    },
+    {
+      universalIdentifier: 'd24c0ba1-57ff-4ae9-897f-0730ebd04bc1',
+      fieldMetadataUniversalIdentifier: 'c990186a-f0d4-4f20-8e92-99f3bfdfbfe7',
+      position: 5,
+      isVisible: true,
+      size: 165,
+    },
+    {
+      universalIdentifier: 'd7df1105-c63e-4d6e-9c1e-76779d0935a9',
+      fieldMetadataUniversalIdentifier: '8a4ff282-3086-4342-9242-618ba12240ed',
+      position: 1,
+      isVisible: true,
+      size: 165,
+    },
+  ],
+});
