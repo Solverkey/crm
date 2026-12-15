@@ -1,5 +1,6 @@
 import {
   defineObject,
+  ObjectOpenRecordIn,
   FieldType,
   OnDeleteAction,
   RelationType,
@@ -18,6 +19,8 @@ export default defineObject({
   labelPlural: 'Técnicos de categoría',
   description: 'Usuarios que reciben las tareas de los tickets de una categoría.',
   icon: 'IconUserCog',
+  // Se abre en el panel lateral: se consulta desde la tabla de su ficha madre.
+  openRecordIn: ObjectOpenRecordIn.SIDE_PANEL,
   color: 'gray',
   isSearchable: false,
   fields: [

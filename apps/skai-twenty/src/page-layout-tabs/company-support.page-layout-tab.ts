@@ -4,7 +4,7 @@ import {
   WidgetType,
 } from 'twenty-sdk/define';
 
-import { REV, TAB, WIDGET } from 'src/constants/ids';
+import { REV, TAB, VIEW, WIDGET } from 'src/constants/ids';
 import {
   COMPANY_OBJECT_UNIVERSAL_IDENTIFIER,
   COMPANY_RECORD_PAGE_UNIVERSAL_IDENTIFIER,
@@ -28,6 +28,7 @@ export default definePageLayoutTab({
         configurationType: 'FIELD',
         fieldMetadataId: REV.COMPANY_TICKETS,
         fieldDisplayMode: 'TABLE',
+        viewId: VIEW.RT_COMPANY_TICKETS,
         isUIEditable: true,
       },
     },
@@ -40,6 +41,7 @@ export default definePageLayoutTab({
         configurationType: 'FIELD',
         fieldMetadataId: REV.COMPANY_SKAI_MESSAGES,
         fieldDisplayMode: 'TABLE',
+        viewId: VIEW.RT_COMPANY_MESSAGES,
         isUIEditable: true,
       },
     },
@@ -52,6 +54,7 @@ export default definePageLayoutTab({
         configurationType: 'FIELD',
         fieldMetadataId: REV.COMPANY_KB_ARTICLES,
         fieldDisplayMode: 'TABLE',
+        viewId: VIEW.RT_COMPANY_KB,
         isUIEditable: true,
       },
     },

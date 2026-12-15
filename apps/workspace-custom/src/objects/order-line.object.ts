@@ -19,7 +19,7 @@ export default defineObject({
   isSearchable: true,
   isUICreatable: true,
   isUIEditable: true,
-  openRecordIn: ObjectOpenRecordIn.USER_CHOICE,
+  openRecordIn: ObjectOpenRecordIn.SIDE_PANEL,
   labelIdentifierFieldMetadataUniversalIdentifier: '333d3eb1-cd91-5200-ac07-4c1abbb096e5',
   imageIdentifierFieldMetadataUniversalIdentifier: null,
   fields: [

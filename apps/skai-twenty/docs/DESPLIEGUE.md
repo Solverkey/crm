@@ -227,6 +227,28 @@ El 15/12/2026 estas tablas salieron de la columna estrecha de la izquierda (pest
 - **Cuenta → «Comercial»** (tratos y actividad) y **«Activos»**;
 - **Contacto → «Actividad»**.
 
+Después se añadieron más tablas en pestañas propias:
+
+| Ficha | Pestaña | Tablas |
+|---|---|---|
+| Ticket | **Seguimiento** | Seguimientos y comunicaciones SKAI |
+| Categoría de soporte | **Técnicos y tickets** | Técnicos, tickets y artículos |
+| Artículo | **Tickets** | Tickets resueltos con el artículo |
+| Producto del catálogo | **Uso** | Activos generados, manuales, líneas de presupuesto y de orden |
+| Grupo empresarial | **Miembros** | Cuentas, contactos y sedes |
+| Orden de venta | **Ejecución** | Hitos de facturación, personal, proyectos y costes |
+| Cuenta | **Comercial** | Además: órdenes de venta y llamadas |
+| Contacto | **Actividad** | Además: llamadas y órdenes de venta |
+| Contacto | **Soporte** | Además: verificaciones de identidad |
+| Presupuesto | **Líneas** | Además: órdenes de venta |
+| Trato | **Presupuestos** | Además: órdenes de venta |
+
+**Cada tabla de una ficha necesita su propia vista** (tipo *tabla de widget*) con el filtro «*campo* es el registro actual». Sin vista, Twenty no pinta la tabla. Así estaban hasta el 15/12/2026 las tablas de las pestañas *Soporte* y *Actividad*.
+- Las vistas de las tablas de la app SKAI están en `src/views/related/`.
+- Las de Custom se crearon con las columnas de la vista principal de cada objeto. Se pueden ajustar desde la propia tabla.
+
+**Abrir en el lateral.** Los registros «hijo» se abren en el panel lateral y no a pantalla completa: líneas de presupuesto y de orden, condiciones, seguimientos, técnicos, hitos de facturación, personal de la orden y costes de proveedor. Es el ajuste del objeto *Abrir registros en* = panel lateral. El resto sigue la preferencia de cada usuario.
+
 En las líneas, las columnas van en orden de lectura: concepto, cantidad, precio, descuento, importe, frecuencia, producto y descripción. Se ocultó la columna «Cuenta» de *Presupuestos del trato* y de *Activos de la cuenta*, porque siempre es la propia ficha. Regla para bloques nuevos: si es una tabla, ponla en su propia pestaña y no en *Inicio*.
 
 ### Propuesta PDF del presupuesto

@@ -4,7 +4,7 @@ import {
   WidgetType,
 } from 'twenty-sdk/define';
 
-import { REV, TAB, WIDGET } from 'src/constants/ids';
+import { REV, TAB, VIEW, WIDGET } from 'src/constants/ids';
 import {
   ASSET_OBJECT_UNIVERSAL_IDENTIFIER,
   ASSET_RECORD_PAGE_UNIVERSAL_IDENTIFIER,
@@ -28,6 +28,7 @@ export default definePageLayoutTab({
         configurationType: 'FIELD',
         fieldMetadataId: REV.ASSET_TICKETS,
         fieldDisplayMode: 'TABLE',
+        viewId: VIEW.RT_ASSET_TICKETS,
         isUIEditable: true,
       },
     },
@@ -40,6 +41,7 @@ export default definePageLayoutTab({
         configurationType: 'FIELD',
         fieldMetadataId: REV.ASSET_KB_ARTICLES,
         fieldDisplayMode: 'TABLE',
+        viewId: VIEW.RT_ASSET_KB,
         isUIEditable: true,
       },
     },

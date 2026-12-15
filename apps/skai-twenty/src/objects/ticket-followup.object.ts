@@ -1,5 +1,6 @@
 import {
   defineObject,
+  ObjectOpenRecordIn,
   FieldType,
   NumberDataType,
   OnDeleteAction,
@@ -18,6 +19,8 @@ export default defineObject({
   description:
     'Conversación y trabajo de un ticket: respuestas al cliente, notas internas, mensajes que llegan por SKAI y la solución.',
   icon: 'IconMessages',
+  // Se abre en el panel lateral: se consulta desde la tabla de su ficha madre.
+  openRecordIn: ObjectOpenRecordIn.SIDE_PANEL,
   color: 'blue',
   fields: [
     {

@@ -24,5 +24,18 @@ export default definePageLayoutTab({
         viewId: '6719b407-3daa-45e3-81fa-6494f47924d0',
       },
     },
+    {
+      universalIdentifier: '150033bd-3c78-4077-b2b5-f929b1c2f2e4',
+      title: 'Órdenes de venta',
+      type: WidgetType.FIELD,
+      objectUniversalIdentifier: '20202020-9549-49dd-b2b2-883999db8938',
+      configuration: {
+        configurationType: 'FIELD',
+        fieldMetadataId: 'c0e4a8ff-8233-4af1-b232-68b785d0b202',
+        fieldDisplayMode: 'TABLE',
+        viewId: 'dfae170f-b094-4e52-920c-94c5721e6a2a',
+        isUIEditable: true,
+      },
+    },
   ],
 });
