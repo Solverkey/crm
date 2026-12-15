@@ -4,14 +4,15 @@ export default defineView({
   universalIdentifier: 'b896a0af-c796-5b08-9010-b0495dbeb349',
   name: 'All Tasks',
   objectUniversalIdentifier: '20202020-1ba1-48ba-bc83-ef7e5990ed10',
-  type: ViewType.TABLE,
-  icon: 'IconTable',
+  type: ViewType.KANBAN,
+  icon: 'IconLayoutKanban',
   position: 1,
   isCompact: false,
   openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
   shouldHideEmptyGroups: false,
   shouldDisplayGroupsAsTabs: false,
   groupLoadLimit: 8,
+  mainGroupByFieldMetadataUniversalIdentifier: '20202020-70bc-48f9-89c5-6aa730b151e0',
   fields: [
     {
       universalIdentifier: '1f03bbee-f6fb-5af4-8ca8-70353e831c19',
@@ -68,6 +69,32 @@ export default defineView({
       position: 8,
       isVisible: true,
       size: 150,
+    },
+  ],
+  groups: [
+    {
+      universalIdentifier: '6a524076-3350-4f9f-a9c3-8628a6cd9388',
+      fieldValue: '',
+      position: 3,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '7ceb8b07-6312-482b-bdf3-4e82df612343',
+      fieldValue: 'IN_PROGRESS',
+      position: 1,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '91387f86-a6d4-4e0e-9ae3-d8e6d03f536a',
+      fieldValue: 'DONE',
+      position: 2,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '99bf6a3a-dbad-43e9-bae5-2f778ab92a4a',
+      fieldValue: 'TODO',
+      position: 0,
+      isVisible: true,
     },
   ],
 });

@@ -50,7 +50,7 @@ export default defineView({
       universalIdentifier: '6e6d76f3-b294-478a-8510-57e07907b91c',
       fieldMetadataUniversalIdentifier: '055703cb-7e49-422b-985c-574c1a14e41e',
       position: 3,
-      isVisible: true,
+      isVisible: false,
       size: 215,
     },
     {

@@ -247,9 +247,12 @@ export const FRONT = {
   TICKET_TEXT_EDITOR: '13495e1b-bd58-4ab0-822c-b5b57b5e2610',
   FOLLOWUP_BODY_EDITOR: 'd99cee5d-facb-46ce-99bf-b80357ab927d',
   TASK_RESOLUTION_EDITOR: '652cb556-858a-48f8-b3cd-cc48f4f36a5c',
+  // Botón «Propuesta PDF» de los presupuestos.
+  QUOTE_PROPOSAL: 'b4f49741-1c62-4fc0-aee9-2fe50b335c05',
 } as const;
 
 export const CMD = {
   PERSON_SKAI_CONVERSATION: '2a997367-7707-43cc-8ced-f3db730c8e61',
   COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
+  QUOTE_PROPOSAL: 'e72c49b2-dfc9-40f5-9f74-243e6799c32a',
 } as const;

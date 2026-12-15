@@ -2,6 +2,7 @@
 // La app solo les añade relaciones; no los posee.
 export const ASSET_OBJECT_UNIVERSAL_IDENTIFIER = 'a5eeeea6-8a89-49a2-846e-337e9d34f903';
 export const CATALOG_PRODUCT_OBJECT_UNIVERSAL_IDENTIFIER = '9bc91799-fcff-40fc-94c0-7fd97269d680';
+export const QUOTE_OBJECT_UNIVERSAL_IDENTIFIER = '1956efb6-0e83-4f4e-9081-deb7ac8b0699';
 
 // Objetos estándar de Twenty y fichas (page layouts) a las que la app añade la pestaña "Soporte".
 export const COMPANY_OBJECT_UNIVERSAL_IDENTIFIER = '20202020-b374-4779-a561-80086cb2e17f';

@@ -220,6 +220,24 @@ El módulo antiguo (objetos *Ticket/Caso*, *Mensajes*, *Preguntas frecuentes* y 
 - *Condiciones*;
 - *Líneas de la orden*.
 
+El 15/12/2026 estas tablas salieron de la columna estrecha de la izquierda (pestaña *Inicio*) a pestañas propias a todo el ancho:
+- **Presupuesto → «Líneas»** (líneas y condiciones);
+- **Orden de venta → «Líneas»**;
+- **Trato → «Presupuestos»**;
+- **Cuenta → «Comercial»** (tratos y actividad) y **«Activos»**;
+- **Contacto → «Actividad»**.
+
+En las líneas, las columnas van en orden de lectura: concepto, cantidad, precio, descuento, importe, frecuencia, producto y descripción. Se ocultó la columna «Cuenta» de *Presupuestos del trato* y de *Activos de la cuenta*, porque siempre es la propia ficha. Regla para bloques nuevos: si es una tabla, ponla en su propia pestaña y no en *Inicio*.
+
+### Propuesta PDF del presupuesto
+
+La ficha del presupuesto tiene el botón **«Propuesta PDF»** arriba a la derecha. El botón:
+- crea el enlace si el presupuesto aún no lo tiene: rellena `pdfToken` y «Propuesta para el cliente», con el enlace al PDF como segundo enlace;
+- reutiliza el enlace que ya exista, así que no rompe uno ya enviado;
+- enseña la página de la propuesta y el PDF para abrirlos o copiarlos.
+
+Las páginas las sirve el servicio `presupuesto-pdf` de Railway con los datos del momento. Quien tenga el enlace ve el presupuesto. Para dejar de compartir un enlace, vacía `pdfToken` desde la API y pulsa el botón otra vez para crear uno nuevo.
+
 Además, «Presupuestos» se quitó de los campos de la cuenta (se ven dentro de cada trato) y los campos estándar «Opportunities» pasaron a llamarse «Tratos».
 
 ### Tareas automáticas por categoría
