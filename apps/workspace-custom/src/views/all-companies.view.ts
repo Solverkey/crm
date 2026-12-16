@@ -45,7 +45,7 @@ export default defineView({
       fieldMetadataUniversalIdentifier: '20202020-0c28-43d8-8ba5-3659924d3489',
       position: 1,
       isVisible: true,
-      size: 100,
+      size: 194,
       aggregateOperation: AggregateOperations.COUNT,
     },
     {

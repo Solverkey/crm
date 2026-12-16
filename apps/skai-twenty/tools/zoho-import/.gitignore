@@ -1,0 +1,6 @@
+export/
+errs_*.json
+wf_fix.json
+autogen.json
+log_*.txt
+__pycache__/

@@ -292,3 +292,39 @@ python3 scripts/demo.py borrar
 ```
 
 `borrar` elimina todo lo que cuelga de las cuentas [DEMO], también los tickets, tareas y comunicaciones creados después durante las pruebas. Necesita la API de Twenty accesible (proxy o `TWENTY_API_KEY`).
+
+Los registros de demostración llevan además la etiqueta **Demo** (campo *Etiquetas*). La tienen las cuentas [DEMO] y [PRUEBA], las cuentas de ejemplo de Twenty (Notion, Stripe, Figma, Airbnb, Anthropic), sus contactos, activos, oportunidades, tickets y artículos. Con el filtro *Etiquetas no contiene Demo* se ven solo los datos reales.
+
+## 10. Importación desde Zoho CRM (16/12/2026)
+
+Los scripts están en `tools/zoho-import/`. Lanzarlos otra vez es seguro: cada registro lleva su `zohoId` y la importación actualiza el que ya existe en vez de duplicarlo. Leen la exportación de Zoho de `ZOHO_EXPORT_DIR`, con una carpeta por módulo con las páginas JSON de `getRecords` y las consultas COQL de los subformularios. Escriben en Twenty por la API REST (`TWENTY_URL`, `TWENTY_API_KEY`).
+
+| Zoho | Twenty | Registros |
+|---|---|---|
+| Cuentas | Empresas | 1875 |
+| Contactos | Personas | 1037 |
+| Tratos | Oportunidades | 2379 |
+| Productos | Productos | 197 |
+| Presupuestos + productos del presupuesto | Presupuestos + líneas | 674 + 957 |
+| Órdenes de venta + productos + comisiones + técnicos | Pedidos + líneas + comisiones + personal del pedido | 334 + 515 + 67 + 281 |
+| Activos | Activos | 5743 |
+| Sedes | Sedes | 2133 |
+| Hitos de facturación | Hitos de facturación | 202 |
+| Tareas | Tareas, con sus vínculos | 555 |
+| Reuniones | Reuniones | 1882 |
+| Llamadas | Llamadas | 1468 |
+| Posibles clientes, Personal, Grupos empresariales | ya importados antes; se completaron los 3 que faltaban | — |
+
+- Los campos de Zoho que no tienen equivalente en Twenty se guardan como texto en **Datos de Zoho** (`zohoData`), en líneas «Etiqueta: valor». Ahí están el propietario, la dirección de envío, CNAE, el activo padre, etc. El agente de SKAI no lee este campo.
+- **No se importaron** los campos *Usuario* y *Contraseña* de las cuentas, porque son credenciales.
+- Los totales de presupuestos y pedidos son fórmulas de Twenty y se recalculan a partir de las líneas. Los importes de Zoho quedan en *Datos de Zoho* para cotejarlos. Coinciden en 672 de 674 presupuestos.
+- Las líneas sin frecuencia de facturación se importan como «Ninguna» (pago puntual), igual que las trata Zoho.
+- Teléfonos: se separan los que vienen varios en un mismo campo («941… -- 648…»). Los que no son válidos se guardan en *Datos de Zoho*.
+- Las webs que se repiten en varias cuentas se ponen solo en una, porque el dominio es único en Twenty. En las demás quedan en *Datos de Zoho*.
+- No se pudieron leer con el conector de Zoho las **Notas**, las **Aprobaciones**, los **adjuntos** ni los DDIs (subformulario de Activos). *Campañas* está vacío. *Activos_nombre* es solo un catálogo de nombres y se guarda como «Activo:» en *Datos de Zoho*.
+
+**Automatismos que hay que tener en cuenta al cargar datos en bloque:**
+
+1. El workflow **«Create company when adding a new person»** se dispara con cada persona nueva o con cada cambio de correo. Busca o crea una empresa a partir del dominio del email y **cambia la empresa de la persona**. En la importación creó 125 empresas como `yahoo.es` o `hotmail.es` y movió 235 contactos de empresa. Se deshizo todo. Antes de otra carga de personas, desactívalo: menú *Workflows*, abrir el workflow y pulsar *Desactivar*. La API no puede hacerlo.
+2. Al crear un **pedido de venta con presupuesto**, el servidor copia las líneas del presupuesto como líneas de pedido y genera activos a partir de ellas. Esto ocurre en la misma petición y no viene de las apps de este repositorio. Al importar desde Zoho, los pedidos, las líneas y los activos ya existen, así que salieron 506 líneas y 746 activos duplicados, que se borraron.
+3. Las funciones `inherit-*` rellenan las relaciones vacías desde los registros padre. Por eso hay que corregir las relaciones después del punto 1.
