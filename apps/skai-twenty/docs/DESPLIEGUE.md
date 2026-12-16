@@ -328,3 +328,15 @@ Los scripts están en `tools/zoho-import/`. Lanzarlos otra vez es seguro: cada r
 1. El workflow **«Create company when adding a new person»** se dispara con cada persona nueva o con cada cambio de correo. Busca o crea una empresa a partir del dominio del email y **cambia la empresa de la persona**. En la importación creó 125 empresas como `yahoo.es` o `hotmail.es` y movió 235 contactos de empresa. Se deshizo todo. Antes de otra carga de personas, desactívalo: menú *Workflows*, abrir el workflow y pulsar *Desactivar*. La API no puede hacerlo.
 2. Al crear un **pedido de venta con presupuesto**, el servidor copia las líneas del presupuesto como líneas de pedido y genera activos a partir de ellas. Esto ocurre en la misma petición y no viene de las apps de este repositorio. Al importar desde Zoho, los pedidos, las líneas y los activos ya existen, así que salieron 506 líneas y 746 activos duplicados, que se borraron.
 3. Las funciones `inherit-*` rellenan las relaciones vacías desde los registros padre. Por eso hay que corregir las relaciones después del punto 1.
+
+## 11. Rendimiento y réplicas en Railway (16/12/2026)
+
+- El servicio **Twenty** funciona con **2 réplicas** en `europe-west4`. Railway reparte las peticiones entre las dos. Así una ráfaga de consultas al abrir una página ya no se queda esperando en un único proceso de Node.
+- Railway no admite réplicas en un servicio con volumen. Por eso se **desconectó el volumen** `twenty-volume`, que estaba montado en `/app/packages/twenty/data`.
+  - Los ficheros de Twenty (funciones, componentes, fotos y adjuntos) ya se guardaban en el **bucket S3 de Railway**. No hubo que migrar nada.
+  - Antes de desconectarlo se hizo una copia del volumen: «Antes de quitar el volumen (2026-12-16)», id `019ea93e-90ce-4ac7-90b6-9242c546bc5a`, 1057 MB.
+  - El volumen no se ha borrado. Se puede volver a conectar o borrar más adelante.
+  - **No vuelvas a conectar un volumen a Twenty sin quitar antes las réplicas**: el despliegue falla.
+- Se activó `pg_stat_statements` en Postgres para localizar consultas lentas.
+- El **worker** sigue con una sola réplica.
+- Cada réplica usa unos 1 GB de RAM. La segunda réplica duplica el coste de memoria de Twenty.
