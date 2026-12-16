@@ -323,6 +323,17 @@ Los scripts están en `tools/zoho-import/`. Lanzarlos otra vez es seguro: cada r
 - Las webs que se repiten en varias cuentas se ponen solo en una, porque el dominio es único en Twenty. En las demás quedan en *Datos de Zoho*.
 - No se pudieron leer con el conector de Zoho las **Notas**, las **Aprobaciones**, los **adjuntos** ni los DDIs (subformulario de Activos). *Campañas* está vacío. *Activos_nombre* es solo un catálogo de nombres y se guarda como «Activo:» en *Datos de Zoho*.
 
+**Propietarios.** El propietario de Zoho se asigna con `tools/zoho-import/assign_owners.py`. El script busca a cada propietario por su correo entre los miembros del workspace y solo rellena el campo si está vacío.
+
+| Objeto | Campo |
+|---|---|
+| Cuentas | *Account Owner* |
+| Tratos | *Owner* |
+| Tareas | *Assignee* |
+| Presupuestos, órdenes de venta, posibles clientes, reuniones y llamadas | *Propietario* (campo nuevo, 16/12/2026) |
+
+La API no puede invitar usuarios. Cuando los comerciales entren en Twenty (*Ajustes → Miembros → Invitar*), hay que volver a lanzar el script para asignarles sus registros.
+
 **Automatismos que hay que tener en cuenta al cargar datos en bloque:**
 
 1. El workflow **«Create company when adding a new person»** se dispara con cada persona nueva o con cada cambio de correo. Busca o crea una empresa a partir del dominio del email y **cambia la empresa de la persona**. En la importación creó 125 empresas como `yahoo.es` o `hotmail.es` y movió 235 contactos de empresa. Se deshizo todo. Antes de otra carga de personas, desactívalo: menú *Workflows*, abrir el workflow y pulsar *Desactivar*. La API no puede hacerlo.
