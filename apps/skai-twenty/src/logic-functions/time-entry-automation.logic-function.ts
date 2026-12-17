@@ -6,7 +6,10 @@ import type {
   ObjectRecordUpdateEvent,
 } from 'twenty-sdk/logic-function';
 
+import { MetadataApiClient } from 'twenty-client-sdk/metadata';
+
 import { FN, OBJ } from 'src/constants/ids';
+import { syncClockButton } from 'src/lib/clock-button';
 import { normalizeTimeEntry, totalHours } from 'src/lib/time-entries';
 import {
   getRecord,
@@ -52,6 +55,13 @@ const setTotal = async (namePlural: 'tasks' | 'tickets', filterField: string, id
   }
 };
 
+// Botón de reloj de arriba: reloj con play y punto rojo si hay algún
+// cronómetro en marcha en el espacio de trabajo; reloj solo si no.
+const syncClock = async (): Promise<boolean> => {
+  const running = await listRecords<Row>('timeEntries', { filter: 'isRunning[eq]:true', limit: 1 });
+  return syncClockButton(new MetadataApiClient(), running.length > 0);
+};
+
 const handler = async (event: Event) => {
   const action = event.name.split('.').pop();
   const props = event.properties as Row;
@@ -68,7 +78,8 @@ const handler = async (event: Event) => {
     const row = after ?? before;
     await setTotal('tasks', 'taskId', relationId(row, 'task'));
     await setTotal('tickets', 'ticketId', relationId(row, 'ticket'));
-    return { action, totals: true };
+    const clock = await syncClock();
+    return { action, totals: true, clock };
   }
   if (!after?.id) return { skipped: 'sin registro' };
 
@@ -130,7 +141,9 @@ const handler = async (event: Event) => {
     if (oldTicketId && oldTicketId !== ticketId) await setTotal('tickets', 'ticketId', oldTicketId);
   }
 
-  return { id: after.id, action, patch, stopped };
+  const clock = await syncClock();
+
+  return { id: after.id, action, patch, stopped, clock };
 };
 
 export default defineLogicFunction({

@@ -1,4 +1,4 @@
-import { defineApplicationRole } from 'twenty-sdk/define';
+import { defineApplicationRole, SystemPermissionFlag } from 'twenty-sdk/define';
 
 import {
   APP_DISPLAY_NAME,
@@ -15,6 +15,9 @@ export default defineApplicationRole({
     canSoftDeleteAllRecords: true,
     canDestroyAllRecords: false,
   },
+  // Solo «Diseños»: para cambiar el botón de reloj de arriba (reloj con play y
+  // punto rojo) cuando hay un cronómetro en marcha.
+  permissionFlagUniversalIdentifiers: [SystemPermissionFlag.LAYOUTS],
   canBeAssignedToUsers: false,
   canBeAssignedToApiKeys: false,
 });

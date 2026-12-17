@@ -1,107 +1,63 @@
-// Aviso de «cronómetro en marcha» en el menú lateral del usuario.
+// Aviso de «cronómetro en marcha» desde el navegador del usuario.
 //
-// Twenty no deja que una app pinte nada flotante sobre todas las páginas, así
-// que mientras corre un cronómetro se añade a los favoritos del usuario un
-// acceso a la tarea (icono de reloj, en rojo) y se quita al pausarlo. Lo hace el
-// navegador del propio usuario: una app no puede tocar el menú de otra persona.
+// El aviso es el botón de reloj de arriba a la derecha (ver clock-button.ts).
+// La automatización del servidor lo cambia al arrancar o parar un cronómetro;
+// desde el navegador se vuelve a cuadrar por si acaso (por ejemplo, tras
+// desplegar la app, que lo deja en reposo).
+//
+// Antes el aviso era un acceso a la tarea en los favoritos del menú lateral
+// (icono de reloj en rojo): aquí se borran los que queden.
 
 import { MetadataApiClient } from 'twenty-client-sdk/metadata';
 
-export const REMINDER_ICON = 'IconClockPlay';
-const REMINDER_COLOR = 'red';
+import { syncClockButton } from 'src/lib/clock-button';
 
-type NavItem = {
-  id: string;
-  type?: string;
-  icon?: string | null;
-  color?: string | null;
-  userWorkspaceId?: string | null;
-  targetRecordId?: string | null;
-};
-
-export type RunningTimer = {
-  taskId: string;
-  taskTitle?: string | null;
-  // Id de los metadatos del objeto Tarea (necesario para un acceso de tipo registro).
-  taskObjectMetadataId?: string | null;
-};
+const OLD_REMINDER_ICON = 'IconClockPlay';
+const OLD_REMINDER_COLOR = 'red';
 
 let client: MetadataApiClient | undefined;
 const api = () => (client ??= new MetadataApiClient());
 
-const myUserWorkspaceId = async (): Promise<string | undefined> => {
-  const res = await api().query({ currentUser: { currentUserWorkspace: { id: true } } });
-  return (res as any)?.currentUser?.currentUserWorkspace?.id ?? undefined;
-};
+type NavItem = { id: string; icon?: string | null; color?: string | null; userWorkspaceId?: string | null };
 
-const myReminders = async (userWorkspaceId: string): Promise<NavItem[]> => {
+const clearOldReminders = async (): Promise<void> => {
+  const me = await api().query({ currentUser: { currentUserWorkspace: { id: true } } });
+  const userWorkspaceId = (me as any)?.currentUser?.currentUserWorkspace?.id;
+  if (!userWorkspaceId) return;
   const res = await api().query({
-    navigationMenuItems: {
-      id: true,
-      type: true,
-      icon: true,
-      color: true,
-      userWorkspaceId: true,
-      targetRecordId: true,
-    },
+    navigationMenuItems: { id: true, icon: true, color: true, userWorkspaceId: true },
   });
   const items = ((res as any)?.navigationMenuItems ?? []) as NavItem[];
-  return items.filter(
-    (i) => i.userWorkspaceId === userWorkspaceId && i.icon === REMINDER_ICON && i.color === REMINDER_COLOR,
-  );
-};
-
-// Deja el menú del usuario igual que su cronómetro: un acceso si hay uno en
-// marcha (a esa tarea) y ninguno si no. Nunca lanza: el aviso es un extra.
-export const syncTimerReminder = async (running?: RunningTimer): Promise<void> => {
-  try {
-    const userWorkspaceId = await myUserWorkspaceId();
-    if (!userWorkspaceId) return;
-    const current = await myReminders(userWorkspaceId);
-    const keep = running ? current.find((i) => i.targetRecordId === running.taskId) : undefined;
-
-    for (const item of current) {
-      if (item.id !== keep?.id) {
-        await api().mutation({ deleteNavigationMenuItem: { __args: { id: item.id }, id: true } });
-      }
+  for (const item of items) {
+    if (item.userWorkspaceId === userWorkspaceId && item.icon === OLD_REMINDER_ICON && item.color === OLD_REMINDER_COLOR) {
+      await api().mutation({ deleteNavigationMenuItem: { __args: { id: item.id }, id: true } });
     }
-    if (running && !keep && running.taskObjectMetadataId) {
-      await api().mutation({
-        createNavigationMenuItem: {
-          __args: {
-            input: {
-              type: 'RECORD' as any,
-              userWorkspaceId,
-              targetRecordId: running.taskId,
-              targetObjectMetadataId: running.taskObjectMetadataId,
-              name: `⏱ En marcha: ${running.taskTitle ?? 'tarea'}`.slice(0, 120),
-              icon: REMINDER_ICON,
-              color: REMINDER_COLOR,
-              position: -1,
-            },
-          },
-          id: true,
-        },
-      });
-    }
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn('No se ha podido actualizar el aviso del cronómetro en el menú', error);
   }
 };
 
-// Id de metadatos de la Tarea, para cuando el componente no está en una ficha de tarea.
-export const taskObjectMetadataId = async (): Promise<string | undefined> => {
+// running: si hay algún cronómetro en marcha en el espacio de trabajo.
+// Nunca lanza: el aviso es un extra.
+export const syncTimerIndicator = async (running: boolean): Promise<void> => {
+  await syncClockButton(api(), running);
   try {
-    const res = await api().query({
-      objects: {
-        __args: { filter: {}, paging: { first: 1000 } },
-        edges: { node: { id: true, nameSingular: true } },
-      },
-    } as any);
-    const edges = ((res as any)?.objects?.edges ?? []) as { node: { id: string; nameSingular: string } }[];
-    return edges.find((e) => e.node.nameSingular === 'task')?.node.id;
-  } catch {
-    return undefined;
+    await clearOldReminders();
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn('No se han podido quitar los avisos antiguos del menú', error);
+  }
+};
+
+type Rest = { get: <T>(path: string, options?: any) => Promise<T> };
+
+// Igual, mirando antes si queda algún cronómetro en marcha.
+export const refreshTimerIndicator = async (rest: Rest): Promise<void> => {
+  try {
+    const res = await rest.get<{ data?: { timeEntries?: unknown[] } }>('/rest/timeEntries', {
+      query: { depth: 0, limit: 1, filter: 'isRunning[eq]:true' },
+    });
+    await syncTimerIndicator((res?.data?.timeEntries ?? []).length > 0);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn('No se ha podido comprobar si hay cronómetros en marcha', error);
   }
 };

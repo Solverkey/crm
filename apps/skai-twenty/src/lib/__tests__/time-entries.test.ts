@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { clockLook } from 'src/lib/clock-button';
 import { normalizeTimeEntry, totalHours } from 'src/lib/time-entries';
 
 const S = '2026-12-17T09:00:00.000Z';
@@ -146,5 +147,13 @@ describe('groupEntries', () => {
       ['Ana', 45, 2],
       ['(Sin técnico)', 10, 1],
     ]);
+  });
+});
+
+
+describe('clockLook', () => {
+  it('reloj solo en reposo y reloj con play y punto rojo si hay cronómetro', () => {
+    expect(clockLook(false)).toEqual({ icon: 'IconClock', shortLabel: null });
+    expect(clockLook(true)).toEqual({ icon: 'IconClockPlay', shortLabel: '🔴' });
   });
 });

@@ -12,7 +12,7 @@ import { useTheme } from 'twenty-ui/theme';
 
 import { FRONT } from 'src/constants/ids';
 import { entryMinutes, formatClock, formatDateTime, formatMinutes } from 'src/lib/time-format';
-import { syncTimerReminder, taskObjectMetadataId } from 'src/lib/timer-reminder';
+import { refreshTimerIndicator, syncTimerIndicator } from 'src/lib/timer-reminder';
 
 // Panel «Cronómetro» (botón fijo arriba a la derecha): tu cronómetro en marcha
 // con el contador y Pausar, desde cualquier página. Debajo, los del equipo.
@@ -64,16 +64,8 @@ const RunningTimers = () => {
       setMembers(list);
       setRunning(entries);
 
-      // El aviso del menú lateral, igual que la realidad (por si se paró desde otro sitio).
-      const mine = list.find((m) => m.userId && m.userId === userId);
-      const myEntry = entries.find((e) => mine && e.technicianId === mine.id);
-      void (async () => {
-        await syncTimerReminder(
-          myEntry?.taskId
-            ? { taskId: myEntry.taskId, taskTitle: myEntry.task?.title, taskObjectMetadataId: await taskObjectMetadataId() }
-            : undefined,
-        );
-      })();
+      // El botón de reloj, igual que la realidad (por si se paró desde otro sitio).
+      void syncTimerIndicator(entries.length > 0);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -100,7 +92,7 @@ const RunningTimers = () => {
     try {
       await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt: new Date().toISOString() });
       enqueueSnackbar({ message: `Imputado ${formatMinutes(entryMinutes(entry))}`, variant: 'success' });
-      await syncTimerReminder(undefined);
+      await refreshTimerIndicator(api);
       await load();
     } catch (e) {
       enqueueSnackbar({ message: `No se ha podido pausar: ${errorText(e)}`, variant: 'error' });

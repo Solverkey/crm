@@ -471,8 +471,12 @@ origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
   - la automatización ahora relee la imputación antes de tocarla, porque los eventos pueden llegar desordenados;
   - ya no mueve el fin cuando los minutos ya cuadran (antes un tramo de menos de 30 s quedaba en 0);
   - al iniciar un cronómetro solo se paran los empezados antes.
-- **Recordatorio de cronómetro en marcha.** Twenty no deja que una app ponga un widget flotante sobre todas las páginas, así que hay dos avisos:
-  - **Botón «Cronómetro»** fijo arriba a la derecha en todas las páginas. Abre el panel lateral con tu cronómetro: contador en vivo, **Pausar** y **Abrir tarea**. Debajo salen los cronómetros en marcha del equipo.
-  - **Acceso en rojo en tu menú lateral** (favorito con icono de reloj, «⏱ En marcha: …») mientras corre tu cronómetro. Lleva a la tarea y se quita al pausar.
-    - Lo crea y lo quita tu propio navegador, porque una app no puede tocar el menú de otra persona.
-    - Si el cronómetro se para desde otro sitio (MCP, otro dispositivo o al iniciar otro), el acceso se corrige la próxima vez que abras el panel «Cronómetro» o pauses desde la tarea.
+- **Recordatorio de cronómetro en marcha.** Twenty no deja que una app ponga un widget flotante sobre todas las páginas, así que el aviso es un botón con forma de reloj, fijo arriba a la derecha en todas las páginas:
+  - **Sin cronómetros en marcha:** solo el reloj, sin texto (al pasar el ratón pone «Cronómetro de horas»).
+  - **Con algún cronómetro en marcha:** reloj con play y un punto rojo 🔴.
+  - Al pulsarlo se abre el panel lateral con tu cronómetro: contador en vivo, **Pausar** y **Abrir tarea**. Debajo salen los cronómetros en marcha del equipo.
+  - Lo cambia la automatización de las imputaciones cada vez que se arranca, para o borra un cronómetro (también desde el MCP). Para eso el rol de la app tiene el permiso **Diseños** (`LAYOUTS`) y nada más de ajustes.
+  - Twenty no tiene botones por usuario: el botón es de todo el espacio de trabajo y se enciende si corre **cualquier** cronómetro. El panel dice de quién es.
+  - Al desplegar la app el botón vuelve a reposo; se corrige solo con el siguiente arranque o parada, o al abrir el panel.
+  - Puede hacer falta recargar la página (F5) para ver el cambio de icono.
+  - El acceso en rojo en los favoritos del menú lateral (versión anterior) ya no se crea; los que queden se borran al abrir el panel o la pestaña «Tiempo» de una tarea.
