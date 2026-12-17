@@ -1,5 +1,10 @@
 // Identificadores universales (UUID v4) de la app. Son estables: no los cambies.
 
+// Objeto estándar de Twenty «Workspace Member» (usuarios del CRM).
+export const STD_OBJ = {
+  WORKSPACE_MEMBER: '20202020-3319-4234-a34c-82d5c0e881a6',
+} as const;
+
 export const OBJ = {
   TICKET: '921fd0f4-6843-428b-b34e-58c4be759928',
   FOLLOWUP: '4bb38fc2-38c4-473d-82af-47cec63bc3ae',
@@ -162,6 +167,7 @@ export const FN = {
   MCP_ROUTE: 'bae67d99-4e31-4fd0-b073-e6111cfcf383',
   INHERIT_BASE: '2d0dd8a4-296a-4f75-bff3-3a78045ced8a',
   TASK_AUTOMATION: '309350ad-596b-461e-ad56-dce9d26c05ff',
+  MEMBER_DEFAULTS: '64481f81-a0d3-4b5c-bf86-b11a743eb299',
 } as const;
 
 export const VAR = {

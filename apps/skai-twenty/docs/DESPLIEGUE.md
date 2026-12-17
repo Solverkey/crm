@@ -353,3 +353,9 @@ La API no puede invitar usuarios. Cuando los comerciales entren en Twenty (*Ajus
 - Se activó `pg_stat_statements` en Postgres para localizar consultas lentas.
 - El **worker** sigue con una sola réplica.
 - Cada réplica usa unos 1 GB de RAM. La segunda réplica duplica el coste de memoria de Twenty.
+
+## 12. Moneda y formato español (17/12/2026)
+
+- Todos los campos de importe usan **euro** por defecto y el icono de euro. Se muestran con el importe completo y 2 decimales, no abreviados («1,2k»).
+- El formato de números (1.234,56) y de fechas es una **preferencia de cada usuario** (*Ajustes → Experiencia*). La función `member-defaults` pone formato español a cada usuario nuevo: números 1.234,56, fechas día/mes y 24 horas. Solo cambia lo que el usuario tenga en «Sistema».
+- Twenty muestra siempre el símbolo **delante** del importe («€1.234,56»). No se puede cambiar sin modificar Twenty.

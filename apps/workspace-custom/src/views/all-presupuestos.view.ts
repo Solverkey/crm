@@ -4,14 +4,15 @@ export default defineView({
   universalIdentifier: '4b0bf10b-043a-5bda-8266-e9049e247a41',
   name: 'All Presupuestos',
   objectUniversalIdentifier: '1956efb6-0e83-4f4e-9081-deb7ac8b0699',
-  type: ViewType.TABLE,
-  icon: 'IconTable',
+  type: ViewType.KANBAN,
+  icon: 'IconLayoutKanban',
   position: 1,
   isCompact: false,
   openRecordIn: ViewOpenRecordIn.SIDE_PANEL,
   shouldHideEmptyGroups: false,
   shouldDisplayGroupsAsTabs: false,
   groupLoadLimit: 8,
+  mainGroupByFieldMetadataUniversalIdentifier: 'f511d078-4ab6-4c58-9f5f-15cb8e7ea353',
   fields: [
     {
       universalIdentifier: '1f4754ff-3446-550f-8ecb-1505d6af1966',
@@ -47,6 +48,32 @@ export default defineView({
       position: 32,
       isVisible: false,
       size: 140,
+    },
+  ],
+  groups: [
+    {
+      universalIdentifier: '5fffb090-59c6-4321-af20-f0be1e799cb3',
+      fieldValue: 'OPEN',
+      position: 0,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '65b05c06-2c95-4911-90dd-0e7627034358',
+      fieldValue: '',
+      position: 3,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'a7c5d2d2-3252-49bc-bf12-9ef799f90fd7',
+      fieldValue: 'LOST',
+      position: 2,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: 'daad49f2-992c-461e-8a67-5446feda3294',
+      fieldValue: 'WON',
+      position: 1,
+      isVisible: true,
     },
   ],
 });

@@ -5,8 +5,12 @@ export default defineField({
   type: FieldType.CURRENCY,
   name: 'oneOffAmount',
   label: 'Importe puntual',
+  icon: 'IconCurrencyEuro',
   options: null,
-  defaultValue: null,
+  defaultValue: {
+    amountMicros: null,
+    currencyCode: '\'EUR\'',
+  },
   isUIEditable: true,
   isNullable: true,
   isUnique: false,
@@ -14,6 +18,9 @@ export default defineField({
   isAuditLogged: true,
   isLabelSyncedWithName: false,
   objectUniversalIdentifier: '20202020-9549-49dd-b2b2-883999db8938',
-  universalSettings: null,
+  universalSettings: {
+    format: 'full',
+    decimals: 2,
+  },
   formula: null,
 });
