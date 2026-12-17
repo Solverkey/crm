@@ -140,17 +140,19 @@ const TaskTime = () => {
     }
   };
 
+  // La pausa se ve al momento (deja de contar); si falla, vuelve a contar con el error.
   const stop = async (entry: Entry) => {
+    const endedAt = new Date().toISOString();
+    const minutes = entryMinutes({ ...entry, endedAt, minutes: null });
+    setEntries((list) => list.map((e) => (e.id === entry.id ? { ...e, endedAt, minutes } : e)));
     setBusy(true);
     try {
-      await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt: new Date().toISOString() });
+      await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt });
       void refreshTimerIndicator(api);
-      enqueueSnackbar({
-        message: `Imputado ${formatMinutes(entryMinutes(entry))}`,
-        variant: 'success',
-      });
-      await load();
+      enqueueSnackbar({ message: `Imputado ${formatMinutes(minutes)}`, variant: 'success' });
+      void load();
     } catch (e) {
+      setEntries((list) => list.map((x) => (x.id === entry.id ? entry : x)));
       enqueueSnackbar({ message: `No se ha podido pausar: ${errorText(e)}`, variant: 'error' });
     } finally {
       setBusy(false);

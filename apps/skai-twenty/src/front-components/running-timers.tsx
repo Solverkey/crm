@@ -12,7 +12,7 @@ import { useTheme } from 'twenty-ui/theme';
 
 import { FRONT } from 'src/constants/ids';
 import { entryMinutes, formatClock, formatDateTime, formatMinutes } from 'src/lib/time-format';
-import { refreshTimerIndicator, syncTimerIndicator } from 'src/lib/timer-reminder';
+import { syncTimerIndicator } from 'src/lib/timer-reminder';
 
 // Panel «Cronómetro» (botón fijo arriba a la derecha): tu cronómetro en marcha
 // con el contador y Pausar, desde cualquier página. Debajo, los del equipo.
@@ -87,14 +87,20 @@ const RunningTimers = () => {
   const others = running.filter((e) => !me || e.technicianId !== me.id);
   const byMember = new Map(members.map((m) => [m.id, m]));
 
+  // Al pulsar Pausar el cronómetro desaparece al momento (y el botón de reloj
+  // vuelve a reposo si era el último); si la pausa falla, vuelve con el error.
   const stop = async (entry: Entry) => {
+    const endedAt = new Date().toISOString();
+    const remaining = running.filter((e) => e.id !== entry.id);
+    setRunning(remaining);
     setBusy(true);
     try {
-      await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt: new Date().toISOString() });
-      enqueueSnackbar({ message: `Imputado ${formatMinutes(entryMinutes(entry))}`, variant: 'success' });
-      await refreshTimerIndicator(api);
-      await load();
+      await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt });
+      enqueueSnackbar({ message: `Imputado ${formatMinutes(entryMinutes({ ...entry, endedAt }))}`, variant: 'success' });
+      void syncTimerIndicator(remaining.length > 0);
+      void load();
     } catch (e) {
+      setRunning((current) => (current.some((x) => x.id === entry.id) ? current : [...current, entry]));
       enqueueSnackbar({ message: `No se ha podido pausar: ${errorText(e)}`, variant: 'error' });
     } finally {
       setBusy(false);
