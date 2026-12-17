@@ -46,7 +46,7 @@ Se editan en Twenty → *Ajustes → Aplicaciones → SKAI para Twenty → Varia
 | `SKAI_CAMPAIGN_WHATSAPP` | Id de la campaña a demanda de WhatsApp |
 | `SKAI_CAMPAIGN_EMAIL` | Id de la campaña a demanda de correo |
 | `SKAI_CAMPAIGN_VOICE` | Id de la campaña a demanda de llamada |
-| `SKAI_DEFAULT_CHANNEL` | `WHATSAPP`, `EMAIL` o `VOICE`: el canal de los avisos de tickets |
+| `SKAI_DEFAULT_CHANNEL` | `WHATSAPP` o `EMAIL`: el canal preferido de los avisos en *Automático* (ver *Canal de avisos* en la sección 4) |
 | `SKAI_AUTO_NOTIFY` | `true` para avisar al cliente al abrir, responder y resolver. Empieza en `false`. |
 | `DEFAULT_CALLING_CODE` | `+34` |
 | `SKAI_API_URL` | No tocar: `https://app.holasoyskai.com/api/v1` |
@@ -83,10 +83,32 @@ Ubicación **Circular Universe** (`0ef54cb9-…`): activa, con WhatsApp y salien
 
 Los tres ids ya están en las variables `SKAI_CAMPAIGN_*` de Twenty.
 
-**Avisos automáticos de tickets: encendidos desde el 14/12/2026** (`SKAI_AUTO_NOTIFY=true`, `SKAI_DEFAULT_CHANNEL=WHATSAPP`). El solicitante recibe un WhatsApp al abrir el ticket, con cada *Respuesta pública* y al resolverlo.
+**Avisos automáticos de tickets: encendidos desde el 14/12/2026** (`SKAI_AUTO_NOTIFY=true`, `SKAI_DEFAULT_CHANNEL=WHATSAPP`). El solicitante recibe un aviso (WhatsApp o correo, ver abajo) al abrir el ticket, con cada *Respuesta pública* y al resolverlo.
 - Para no avisar en un ticket concreto, desmarca *Avisar al solicitante por SKAI* en la ficha.
-- Los tickets con canal *Correo* se avisan por correo; hasta que la campaña de correo esté publicada, esos avisos quedarán en *Error* en *Comunicaciones SKAI*.
 - Para apagarlo todo: `SKAI_AUTO_NOTIFY=false`.
+
+#### Canal de avisos: WhatsApp, correo o los dos (17/12/2026)
+
+Contactos y empresas tienen el campo **Canal de avisos**: *Automático* (por defecto), *WhatsApp*, *Correo* o *WhatsApp y correo*. Así se elige el canal de cada aviso:
+
+1. Manda el **contacto**. Si está en *Automático*, manda su **empresa**. Por ejemplo, una empresa con fijos sin WhatsApp se pone en *Correo*.
+2. En **Automático**:
+   - si el ticket entró por correo, el aviso va por correo;
+   - si no, va por WhatsApp **al móvil del contacto**, buscado entre todos sus teléfonos (en lo importado de Zoho el principal suele ser el fijo y el móvil va como adicional);
+   - si no tiene móvil, va por correo.
+   - En España, móvil es lo que empieza por 6 o 7. Un fijo (8 o 9) nunca recibe WhatsApp.
+3. Si el canal elegido no tiene destino, se usa el otro para que el aviso llegue. Por ejemplo: *WhatsApp* sin móvil va por correo.
+4. *WhatsApp y correo* crea dos comunicaciones, una por canal.
+5. Sin móvil ni correo, queda una comunicación en *Error* que lo explica. Añade el dato y pon la comunicación en *Enviar* para reenviarla.
+
+Con los datos del 17/12/2026, en *Automático*:
+- 541 contactos irían por WhatsApp (25 de ellos solo tienen el móvil como teléfono adicional);
+- 418 irían por correo (139 tienen solo fijo);
+- 111 no tienen ni móvil ni correo.
+
+El agente de voz dice al cliente por dónde le llega la confirmación del ticket (*«por WhatsApp»*, *«por correo»* o los dos).
+
+**Pendiente para que salgan los correos:** la campaña de correo sigue en borrador, porque SKAI no deja publicar una campaña con el dominio compartido `holasoyskai.com` (error `platform_domain`). Hay que dar de alta un dominio propio en SKAI y verificarlo con sus registros DNS (p. ej. `solverkey.es`, en *Empresa → Cuentas*). Después se elige en la campaña y se publica y activa. Hasta entonces, los avisos por correo quedan en *Error* en *Comunicaciones SKAI*, con el motivo.
 
 ## 5. Enviar desde Twenty
 

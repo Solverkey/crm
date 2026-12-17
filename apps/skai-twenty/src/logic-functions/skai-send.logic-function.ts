@@ -2,7 +2,7 @@ import { defineLogicFunction } from 'twenty-sdk/define';
 import type { DatabaseEventPayload, ObjectRecordUpdateEvent } from 'twenty-sdk/logic-function';
 
 import { FN, OBJ } from 'src/constants/ids';
-import { isEmail, primaryE164, toE164 } from 'src/lib/phone';
+import { isEmail, mobileE164, primaryE164, toE164 } from 'src/lib/phone';
 import {
   describeSkaiError,
   duplicateWaitSeconds,
@@ -31,6 +31,8 @@ const destinationFor = (channel: SkaiChannel, explicit: string | undefined, pers
     const email = person.emails?.primaryEmail;
     return isEmail(email) ? email.trim() : undefined;
   }
+  // WhatsApp solo llega a un móvil: se busca entre todos los teléfonos del contacto.
+  if (channel === 'WHATSAPP') return mobileE164(person.phones);
   return primaryE164(person.phones);
 };
 
@@ -68,7 +70,9 @@ const handler = async (event: DatabaseEventPayload<ObjectRecordUpdateEvent<Row>>
         message.id,
         channel === 'EMAIL'
           ? 'No hay un correo válido: indícalo en «Destino» o en el contacto.'
-          : 'No hay un teléfono válido: indícalo en «Destino» (+34…) o en el contacto.',
+          : channel === 'WHATSAPP'
+            ? 'El contacto no tiene móvil (un fijo no tiene WhatsApp): indícalo en «Destino» (+34…), añádelo al contacto o envíalo por correo.'
+            : 'No hay un teléfono válido: indícalo en «Destino» (+34…) o en el contacto.',
       );
       return { failed: 'destination' };
     }

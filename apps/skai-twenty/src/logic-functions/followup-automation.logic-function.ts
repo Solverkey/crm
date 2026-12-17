@@ -27,7 +27,7 @@ const handler = async (event: DatabaseEventPayload<ObjectRecordCreateEvent<Row>>
     case 'PUBLIC_REPLY': {
       if (!ticket.firstResponseAt) patch.firstResponseAt = now;
       if (['NEW', 'ASSIGNED'].includes(ticket.status)) patch.status = 'IN_PROGRESS';
-      const message = await queueTicketNotification({
+      const messages = await queueTicketNotification({
         ticket,
         purpose: 'TICKET_REPLY',
         subject: `${ticket.reference ?? 'Ticket'}: respuesta`,
@@ -35,7 +35,9 @@ const handler = async (event: DatabaseEventPayload<ObjectRecordCreateEvent<Row>>
           followup.body ?? '',
         ).slice(0, 900)}`,
       });
-      if (message) await updateRecord('ticketFollowups', followup.id, { notifiedAt: now });
+      if (messages?.some((m: any) => m?.status === 'SEND')) {
+        await updateRecord('ticketFollowups', followup.id, { notifiedAt: now });
+      }
       break;
     }
     case 'SOLUTION': {

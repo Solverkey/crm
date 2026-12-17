@@ -32,6 +32,12 @@ export const VERIF_F = {
 // Campos que la app añade al Contacto estándar de Twenty.
 export const PERSON_F = {
   AUTHPOINT_LOGIN: '453ee3d9-db00-4e98-9864-a4caadb040e5',
+  NOTIFY_CHANNEL: '905605c4-1db5-4ce8-bcfa-d2f974468095',
+} as const;
+
+// Campos que la app añade a la Empresa estándar de Twenty.
+export const COMPANY_F = {
+  NOTIFY_CHANNEL: 'e117e3e6-75fc-4685-aac4-8bb67f56db7c',
 } as const;
 
 export const TICKET_F = {

@@ -12,7 +12,7 @@ import {
   relationId,
   updateRecord,
 } from 'src/lib/twenty';
-import { autoNotifyEnabled, notificationChannel } from 'src/lib/notify';
+import { autoNotifyEnabled, describeRoutes, loadRecipient, notificationRoutes } from 'src/lib/notify';
 import { guessCategory } from 'src/lib/ticket-category';
 import {
   assetLabel,
@@ -486,11 +486,12 @@ export const TOOLS: ToolDefinition[] = [
       // ya va de camino: el agente no tiene que mandarla otra vez.
       const notice =
         autoNotifyEnabled() && requesterId
-          ? {
-              WHATSAPP: 'por WhatsApp',
-              EMAIL: 'por correo',
-              VOICE: 'con una llamada',
-            }[notificationChannel(caller.channel)]
+          ? describeRoutes(
+              notificationRoutes({
+                ...(await loadRecipient(requesterId, caller.companyId ?? undefined)),
+                ticketChannel: caller.channel,
+              }),
+            )
           : undefined;
 
       return {

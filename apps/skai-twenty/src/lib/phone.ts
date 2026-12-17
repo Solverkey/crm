@@ -39,3 +39,27 @@ export const phoneSearchKey = (e164: string | null | undefined): string | undefi
 
 export const isEmail = (value: string | null | undefined): boolean =>
   !!value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+// Todos los teléfonos del contacto (principal y adicionales) en E.164.
+export const allE164 = (phones: TwentyPhones | null | undefined): string[] => {
+  if (!phones) return [];
+  const list = [
+    toE164(phones.primaryPhoneNumber, phones.primaryPhoneCallingCode),
+    ...(phones.additionalPhones ?? []).map((p) => toE164(p?.number, p?.callingCode)),
+  ];
+  return [...new Set(list.filter((n): n is string => !!n))];
+};
+
+// En España los móviles empiezan por 6 o 7 y los fijos por 8 o 9: un fijo no
+// tiene WhatsApp. Fuera de España no se sabe, y se da por bueno.
+export const isMobileE164 = (e164: string): boolean => {
+  const d = digits(e164);
+  if (!d.startsWith('34')) return d.length >= 8;
+  const national = d.slice(2);
+  return national.length === 9 && /^[67]/.test(national);
+};
+
+// El primer móvil del contacto: el principal si lo es, si no uno adicional.
+// En la importación de Zoho el principal suele ser el fijo y el móvil va aparte.
+export const mobileE164 = (phones: TwentyPhones | null | undefined): string | undefined =>
+  allE164(phones).find(isMobileE164);
