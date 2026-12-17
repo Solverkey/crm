@@ -55,7 +55,7 @@ const setTotal = async (namePlural: 'tasks' | 'tickets', filterField: string, id
   }
 };
 
-// Botón de reloj de arriba: reloj con play y punto rojo si hay algún
+// Botón de reloj de arriba: reloj con play si hay algún
 // cronómetro en marcha en el espacio de trabajo; reloj solo si no.
 const syncClock = async (): Promise<boolean> => {
   const running = await listRecords<Row>('timeEntries', { filter: 'isRunning[eq]:true', limit: 1 });

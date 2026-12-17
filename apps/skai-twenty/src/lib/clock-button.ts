@@ -2,7 +2,9 @@
 //
 // Twenty no deja que una app pinte nada flotante, así que el aviso de
 // «hay un cronómetro en marcha» es el propio botón: en reposo es un reloj
-// solo; con algún cronómetro en marcha pasa a reloj con play y un punto rojo.
+// solo; con algún cronómetro en marcha pasa a reloj con play. Siempre sin
+// texto: Twenty coloca a un lado los botones con texto y el botón saltaría de
+// sitio. El fondo no se puede destacar: Twenty solo lo hace en sus botones nativos.
 // El botón es de todo el espacio de trabajo (Twenty no tiene botones por
 // usuario), así que se enciende si corre cualquier cronómetro.
 
@@ -13,7 +15,7 @@ export const CLOCK_LABEL = 'Cronómetro de horas';
 export type ClockLook = { icon: string; shortLabel: string | null };
 
 export const IDLE_LOOK: ClockLook = { icon: 'IconClock', shortLabel: null };
-export const RUNNING_LOOK: ClockLook = { icon: 'IconClockPlay', shortLabel: '🔴' };
+export const RUNNING_LOOK: ClockLook = { icon: 'IconClockPlay', shortLabel: null };
 
 export const clockLook = (running: boolean): ClockLook => (running ? RUNNING_LOOK : IDLE_LOOK);
 

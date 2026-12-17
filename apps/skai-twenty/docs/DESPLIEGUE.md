@@ -473,7 +473,7 @@ origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
   - al iniciar un cronómetro solo se paran los empezados antes.
 - **Recordatorio de cronómetro en marcha.** Twenty no deja que una app ponga un widget flotante sobre todas las páginas, así que el aviso es un botón con forma de reloj, fijo arriba a la derecha en todas las páginas:
   - **Sin cronómetros en marcha:** solo el reloj, sin texto (al pasar el ratón pone «Cronómetro de horas»).
-  - **Con algún cronómetro en marcha:** reloj con play y un punto rojo 🔴.
+  - **Con algún cronómetro en marcha:** reloj con play, en el mismo sitio. Sin texto ni punto: Twenty mueve de sitio los botones con texto. Twenty solo destaca el fondo de sus botones nativos (Crear, campañas); una app no puede.
   - Al pulsarlo se abre el panel lateral con tu cronómetro: contador en vivo, **Pausar** y **Abrir tarea**. Debajo salen los cronómetros en marcha del equipo.
   - Lo cambia la automatización de las imputaciones cada vez que se arranca, para o borra un cronómetro (también desde el MCP). Para eso el rol de la app tiene el permiso **Diseños** (`LAYOUTS`) y nada más de ajustes.
   - Twenty no tiene botones por usuario: el botón es de todo el espacio de trabajo y se enciende si corre **cualquier** cronómetro. El panel dice de quién es.

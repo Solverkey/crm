@@ -152,8 +152,8 @@ describe('groupEntries', () => {
 
 
 describe('clockLook', () => {
-  it('reloj solo en reposo y reloj con play y punto rojo si hay cronómetro', () => {
+  it('reloj en reposo y reloj con play si hay cronómetro, siempre sin texto', () => {
     expect(clockLook(false)).toEqual({ icon: 'IconClock', shortLabel: null });
-    expect(clockLook(true)).toEqual({ icon: 'IconClockPlay', shortLabel: '🔴' });
+    expect(clockLook(true)).toEqual({ icon: 'IconClockPlay', shortLabel: null });
   });
 });
