@@ -381,3 +381,45 @@ La API no puede invitar usuarios. Cuando los comerciales entren en Twenty (*Ajus
 - Todos los campos de importe usan **euro** por defecto y el icono de euro. Se muestran con el importe completo y 2 decimales, no abreviados («1,2k»).
 - El formato de números (1.234,56) y de fechas es una **preferencia de cada usuario** (*Ajustes → Experiencia*). La función `member-defaults` pone formato español a cada usuario nuevo: números 1.234,56, fechas día/mes y 24 horas. Solo cambia lo que el usuario tenga en «Sistema».
 - Twenty muestra siempre el símbolo **delante** del importe («€1.234,56»). No se puede cambiar sin modificar Twenty.
+
+## 13. Sincronización Zoho → Twenty durante la migración (17/12/2026)
+
+Mientras se usen los dos CRM, **Zoho manda**: lo que cambia en Zoho se copia a Twenty. Lo que se edite en Twenty sobre registros que vienen de Zoho se pisa en la siguiente pasada si ese registro cambia en Zoho.
+
+**Dónde corre.** Servicio **`zoho-sync`** de Railway: un cron con el código de `tools/zoho-import`, desde la rama del repositorio.
+- Se lanza cada hora de 6 a 19 UTC en días laborables (`5 6-19 * * 1-5`).
+- Solo trabaja en las horas pares de 8 a 20 de Madrid. Así funciona igual con horario de verano y de invierno.
+- Desde Railway se puede lanzar a mano con *Run now*, con `SYNC_FORCE=1` si es fuera de horario.
+
+**Qué hace en cada pasada** (`sync.py`):
+1. Descarga de Zoho lo creado o editado desde **la penúltima pasada, con 30 minutos de margen**. Así, si una pasada falla, la siguiente recoge sus cambios. El lunes a las 8 mira desde el viernes por la tarde.
+2. De los presupuestos y pedidos que han cambiado, descarga también sus líneas, comisiones y técnicos.
+3. Lo pasa por los mismos importadores de la migración, que crean o actualizan por `zohoId`. Módulos: grupos empresariales, personal, productos, cuentas, contactos, posibles clientes, tratos, presupuestos, pedidos, activos, sedes, hitos de facturación, tareas, llamadas y reuniones.
+4. Manda a la papelera de Twenty:
+   - las líneas que ya no están en esos presupuestos y pedidos;
+   - lo que se ha borrado en Zoho. Se puede restaurar desde la papelera.
+5. Manda a la papelera las líneas y activos que la automatización de Twenty genera al crear un pedido con presupuesto: ya vienen de Zoho.
+6. Asigna los propietarios (`assign_owners.py`).
+
+**Protecciones.**
+- Si un contacto nuevo de Zoho trae un correo que ya tiene otro contacto de Twenty, ese correo entra como adicional.
+- Si una cuenta nueva trae una web que ya tiene otra empresa, la web se guarda en *Datos de Zoho*.
+- Así no se fusionan registros distintos.
+
+**Variables del servicio:**
+
+| Variable | Valor |
+|---|---|
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Self Client de https://api-console.zoho.eu (solo lectura) |
+| `ZOHO_REFRESH_TOKEN` | Del Self Client, con los permisos `ZohoCRM.modules.READ,ZohoCRM.settings.READ,ZohoCRM.users.READ,ZohoCRM.coql.READ` |
+| `TWENTY_API_KEY` | Clave de API de Twenty «sync zoho» |
+| `TWENTY_URL` | `https://twenty-production-c1f0d3b9.up.railway.app` |
+| `SYNC_FORCE`, `SYNC_SINCE` | Opcionales: forzar fuera de horario / desde una fecha ISO |
+
+**Prueba del 17/12/2026.** Pasada manual desde el 16/12 a las 15:00:
+- 7 productos, 3 cuentas, 6 contactos, 1 posible cliente, 16 tratos, 2 presupuestos y 4 pedidos (con sus líneas, comisiones y técnicos);
+- 774 activos, 5 hitos, 25 tareas, 19 llamadas y 15 reuniones.
+
+Sin errores, en unos 7 minutos.
+
+**Al terminar la migración:** borrar el servicio `zoho-sync` y revocar el Self Client en Zoho.
