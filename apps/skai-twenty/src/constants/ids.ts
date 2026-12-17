@@ -196,6 +196,11 @@ export const FN = {
   TASK_AUTOMATION: '309350ad-596b-461e-ad56-dce9d26c05ff',
   MEMBER_DEFAULTS: '64481f81-a0d3-4b5c-bf86-b11a743eb299',
   TIME_ENTRY_AUTOMATION: '60ebabdd-133d-4a0a-a67b-c525eef6dba8',
+  // Herramientas de horas para la IA y el MCP de Twenty.
+  TOOL_TIME_REPORT: '6f1bf1c9-b00f-4cde-b7dc-fc9bd3c9378c',
+  TOOL_LOG_TIME: 'b74a1379-d0e9-49ef-8cda-2953c154189b',
+  TOOL_START_TIMER: 'ae3b4577-1963-4a9d-9e81-b191f9259ce0',
+  TOOL_STOP_TIMER: '0cebf715-de44-4324-9892-19b6344ad130',
 } as const;
 
 export const VAR = {

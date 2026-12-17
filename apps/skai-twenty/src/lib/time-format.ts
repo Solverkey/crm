@@ -83,3 +83,59 @@ export const rangeBounds = (from: string, to: string): [string, string] | undefi
   end.setDate(end.getDate() + 1);
   return [start, end.toISOString()];
 };
+
+// Minutos que la zona horaria va por delante de UTC en un instante (Madrid: 60 o 120).
+const tzOffsetMinutes = (t: number, timeZone: string): number => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(t));
+  const v = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second'));
+  return Math.round((asUtc - Math.floor(t / 1000) * 1000) / 60_000);
+};
+
+// Fecha y hora de una zona (por defecto Madrid) a ISO UTC. Para el servidor,
+// que corre en UTC: así «el 17/12» es el día de Madrid, no el de UTC.
+export const zonedToIso = (
+  date: string,
+  time = '00:00',
+  timeZone = 'Europe/Madrid',
+): string | undefined => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  const t = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!m || !t) return undefined;
+  const guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(t[1]), Number(t[2]));
+  if (Number.isNaN(guess)) return undefined;
+  let result = guess - tzOffsetMinutes(guess, timeZone) * 60_000;
+  result = guess - tzOffsetMinutes(result, timeZone) * 60_000;
+  return new Date(result).toISOString();
+};
+
+// Día de hoy (AAAA-MM-DD) en una zona.
+export const todayIn = (timeZone = 'Europe/Madrid', now = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+// Límites UTC de un rango de días de una zona: [00:00 del primero, 00:00 del día siguiente al último).
+export const zonedRangeBounds = (
+  from: string,
+  to: string,
+  timeZone = 'Europe/Madrid',
+): [string, string] | undefined => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(to.trim());
+  if (!m) return undefined;
+  const next = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1));
+  const nextDay = next.toISOString().slice(0, 10);
+  const start = zonedToIso(from, '00:00', timeZone);
+  const end = zonedToIso(nextDay, '00:00', timeZone);
+  return start && end ? [start, end] : undefined;
+};
+
+// Horas con 2 decimales como número (para respuestas de la API).
+export const minutesToHoursLabel = (minutes: number): number => Math.round((minutes / 60) * 100) / 100;

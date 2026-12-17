@@ -41,6 +41,21 @@ describe('normalizeTimeEntry', () => {
     expect(patch).toEqual({ minutes: 20, hours: 0.33 });
   });
 
+  it('minutos recién calculados por la app: no mueve el fin (ni a 0)', () => {
+    expect(
+      normalizeTimeEntry(
+        { startedAt: S, endedAt: '2026-12-17T09:00:05.000Z', minutes: 0, hours: 0, isRunning: false, source: 'TIMER' },
+        ['minutes', 'hours', 'isRunning'],
+      ),
+    ).toEqual({});
+    expect(
+      normalizeTimeEntry(
+        { startedAt: S, endedAt: '2026-12-17T09:30:20.000Z', minutes: 30, hours: 0.5, isRunning: false, source: 'TIMER' },
+        ['minutes'],
+      ),
+    ).toEqual({});
+  });
+
   it('ya cuadrada: no cambia nada', () => {
     expect(
       normalizeTimeEntry(
@@ -93,5 +108,43 @@ describe('formatos de tiempo', () => {
   it('presetRange semana empieza en lunes', () => {
     expect(presetRange('week', new Date(2026, 11, 17))).toEqual(['2026-12-14', '2026-12-20']);
     expect(presetRange('lastMonth', new Date(2026, 0, 10))).toEqual(['2025-12-01', '2025-12-31']);
+  });
+});
+
+import { todayIn, zonedRangeBounds, zonedToIso } from 'src/lib/time-format';
+import { groupEntries } from 'src/lib/time-report';
+
+describe('hora de Madrid', () => {
+  it('invierno (UTC+1) y verano (UTC+2)', () => {
+    expect(zonedToIso('2026-12-17', '09:00')).toBe('2026-12-17T08:00:00.000Z');
+    expect(zonedToIso('2026-07-01', '09:00')).toBe('2026-07-01T07:00:00.000Z');
+  });
+  it('rango de días', () => {
+    expect(zonedRangeBounds('2026-12-01', '2026-12-31')).toEqual([
+      '2026-11-30T23:00:00.000Z',
+      '2026-12-31T23:00:00.000Z',
+    ]);
+  });
+  it('hoy en Madrid pasada la medianoche UTC', () => {
+    expect(todayIn('Europe/Madrid', new Date('2026-12-17T23:30:00Z'))).toBe('2026-12-18');
+  });
+});
+
+describe('groupEntries', () => {
+  it('agrupa por técnico y ordena por tiempo', () => {
+    const groups = groupEntries(
+      [
+        { id: '1', endedAt: 'x', minutes: 30, technician: { id: 'a', name: { firstName: 'Ana' } } },
+        { id: '2', endedAt: 'x', minutes: 90, technician: { id: 'b', name: { firstName: 'Luis' } } },
+        { id: '3', endedAt: 'x', minutes: 15, technician: { id: 'a', name: { firstName: 'Ana' } } },
+        { id: '4', endedAt: 'x', minutes: 10 },
+      ],
+      'technician',
+    );
+    expect(groups.map((g) => [g.label, g.minutes, g.entries.length])).toEqual([
+      ['Luis', 90, 1],
+      ['Ana', 45, 2],
+      ['(Sin técnico)', 10, 1],
+    ]);
   });
 });

@@ -34,14 +34,16 @@ export const normalizeTimeEntry = (
   const minutesTouched = changed.includes('minutes') && minutes !== undefined;
   const timesTouched = changed.includes('startedAt') || changed.includes('endedAt');
 
-  if (minutesTouched && !(changed.includes('endedAt') && end !== undefined)) {
+  const consistent =
+    end !== undefined && minutes !== undefined && Math.round((end - start) / 60_000) === Math.round(minutes);
+
+  if (minutesTouched && !consistent && !(changed.includes('endedAt') && end !== undefined)) {
     // Se han escrito los minutos a mano: el fin se mueve para cuadrar.
     minutes = Math.max(0, Math.round(minutes!));
-    const newEnd = start + minutes * 60_000;
-    if (end !== newEnd) {
-      end = newEnd;
-      patch.endedAt = new Date(end).toISOString();
-    }
+    end = start + minutes * 60_000;
+    patch.endedAt = new Date(end).toISOString();
+  } else if (minutesTouched && consistent) {
+    // Minutos ya calculados a partir del inicio y el fin (p. ej. por la propia app): nada que mover.
   } else if (end !== undefined && (timesTouched || minutes === undefined || entry.source === 'TIMER')) {
     if (end < start) {
       end = start;

@@ -20,26 +20,21 @@ import {
   type RangePreset,
   rangeBounds,
 } from 'src/lib/time-format';
+import {
+  companyLabel,
+  groupEntries,
+  type GroupBy,
+  type ReportEntry,
+  taskLabel,
+  technicianLabel,
+  ticketLabel,
+} from 'src/lib/time-report';
 
 // Informe de horas: tiempo imputado entre dos fechas, agrupado por técnico,
 // empresa, ticket o tarea. Cada grupo se despliega con sus registros y todo
 // se puede copiar como CSV para pegarlo en una hoja de cálculo.
 
-type Named = { id?: string; name?: string | { firstName?: string; lastName?: string } | null };
-type Entry = {
-  id: string;
-  name?: string;
-  startedAt?: string | null;
-  endedAt?: string | null;
-  minutes?: number | null;
-  source?: string;
-  technician?: Named | null;
-  company?: Named | null;
-  ticket?: { id?: string; reference?: string | null; name?: string | null } | null;
-  task?: { id?: string; title?: string | null } | null;
-};
-
-type GroupBy = 'technician' | 'company' | 'ticket' | 'task';
+type Entry = ReportEntry;
 
 const GROUPS: { value: GroupBy; label: string }[] = [
   { value: 'technician', label: 'Técnico' },
@@ -55,31 +50,6 @@ const PRESETS: { value: RangePreset; label: string }[] = [
   { value: 'lastMonth', label: 'Mes pasado' },
   { value: 'year', label: 'Este año' },
 ];
-
-const nameOf = (n?: Named | null): string => {
-  if (!n?.name) return '';
-  if (typeof n.name === 'string') return n.name;
-  return [n.name.firstName, n.name.lastName].filter(Boolean).join(' ').trim();
-};
-
-const technicianLabel = (e: Entry) => nameOf(e.technician) || '(Sin técnico)';
-const companyLabel = (e: Entry) => nameOf(e.company) || '(Sin empresa)';
-const ticketLabel = (e: Entry) =>
-  e.ticket?.id ? [e.ticket.reference, e.ticket.name].filter(Boolean).join(' · ') || 'Ticket' : '(Sin ticket)';
-const taskLabel = (e: Entry) => e.task?.title || (e.task?.id ? 'Tarea sin título' : '(Sin tarea)');
-
-const keyOf = (e: Entry, by: GroupBy): [string, string] => {
-  switch (by) {
-    case 'technician':
-      return [e.technician?.id ?? '-', technicianLabel(e)];
-    case 'company':
-      return [e.company?.id ?? '-', companyLabel(e)];
-    case 'ticket':
-      return [e.ticket?.id ?? '-', ticketLabel(e)];
-    case 'task':
-      return [e.task?.id ?? '-', taskLabel(e)];
-  }
-};
 
 const csvCell = (value: string | number) => {
   const s = String(value);
@@ -147,19 +117,9 @@ const TimeReport = () => {
   }, [load]);
 
   const now = Date.now();
-  const groups = useMemo(() => {
-    const map = new Map<string, { key: string; label: string; minutes: number; entries: Entry[] }>();
-    for (const e of entries) {
-      const [key, label] = keyOf(e, groupBy);
-      const g = map.get(key) ?? { key, label, minutes: 0, entries: [] };
-      g.minutes += entryMinutes(e, now);
-      g.entries.push(e);
-      map.set(key, g);
-    }
-    return [...map.values()].sort((a, b) => b.minutes - a.minutes);
-    // `now` cambia en cada render: el informe se recalcula al recargar.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, groupBy]);
+  // `now` cambia en cada render: el informe se recalcula al cambiar datos o agrupación.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => groupEntries(entries, groupBy, now), [entries, groupBy]);
 
   const totalMinutes = groups.reduce((s, g) => s + g.minutes, 0);
   const runningCount = entries.filter((e) => !e.endedAt).length;

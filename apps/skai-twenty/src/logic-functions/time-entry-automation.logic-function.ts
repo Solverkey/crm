@@ -55,7 +55,12 @@ const setTotal = async (namePlural: 'tasks' | 'tickets', filterField: string, id
 const handler = async (event: Event) => {
   const action = event.name.split('.').pop();
   const props = event.properties as Row;
-  const after: Row | undefined = props.after;
+  // Los eventos pueden llegar desordenados: se trabaja con el registro tal y
+  // como está ahora, no con la foto del evento.
+  const after: Row | undefined =
+    props.after?.id && (action === 'created' || action === 'updated')
+      ? (await getRecord<Row>('timeEntries', props.after.id)) ?? undefined
+      : props.after;
   const before: Row = props.before ?? {};
 
   if (action !== 'created' && action !== 'updated') {
@@ -99,13 +104,14 @@ const handler = async (event: Event) => {
 
   if (Object.keys(patch).length > 0) await updateRecord('timeEntries', after.id, patch);
 
-  // Un técnico solo tiene un cronómetro en marcha: al arrancar uno se paran los demás.
+  // Un técnico solo tiene un cronómetro en marcha: al arrancar uno se paran los
+  // anteriores (solo los empezados antes, por si los eventos llegan desordenados).
   const technicianId = patch.technicianId ?? relationId(after, 'technician');
   const startedNow = action === 'created' && !after.endedAt && after.source === 'TIMER';
   let stopped = 0;
   if (startedNow && technicianId) {
     const running = await listRecords<Row>('timeEntries', {
-      filter: `and(technicianId[eq]:${technicianId},isRunning[eq]:true,id[neq]:${after.id})`,
+      filter: `and(technicianId[eq]:${technicianId},isRunning[eq]:true,id[neq]:${after.id},startedAt[lte]:"${after.startedAt}")`,
       limit: 20,
     });
     for (const other of running) {

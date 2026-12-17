@@ -461,3 +461,13 @@ origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
   - al iniciar un segundo cronómetro se para el primero;
   - al borrar, los totales vuelven a 0;
   - no se envió ningún mensaje.
+- **Desde el MCP de Twenty**, en modo directo (`/mcp?mode=direct`), o en modo meta con `execute_tool`:
+  - **`app_time_report`**: informe entre dos fechas (hora de Madrid), agrupado por técnico, empresa, ticket o tarea; filtros por técnico, empresa o ticket (TCK-000004 o 4); `includeEntries` devuelve el detalle.
+  - **`app_log_time`**: imputa horas a mano en una tarea, o en la tarea de resolución de un ticket.
+  - **`app_start_timer`** / **`app_stop_timer`**: cronómetro de quien llama; con una API key hay que indicar `technician`.
+  - Las operaciones del objeto también salen: `find_many_time_entries`, `group_by_time_entries`, `create_one_time_entry`…
+  - En el modo por defecto (`/mcp`), las funciones de las apps no se listan; los datos se leen con `find_records` / `group_records` y `objectName: "timeEntry"`.
+- **Corrección del 17/12**:
+  - la automatización ahora relee la imputación antes de tocarla, porque los eventos pueden llegar desordenados;
+  - ya no mueve el fin cuando los minutos ya cuadran (antes un tramo de menos de 30 s quedaba en 0);
+  - al iniciar un cronómetro solo se paran los empezados antes.
