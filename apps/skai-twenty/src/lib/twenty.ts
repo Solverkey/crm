@@ -90,3 +90,25 @@ export const errorMessage = (error: unknown): string => {
   }
   return error instanceof Error ? error.message : String(error);
 };
+
+// Todas las páginas de una consulta (de 200 en 200, con tope de seguridad).
+export const listAllRecords = async <T = Record<string, any>>(
+  namePlural: string,
+  query: Query = {},
+  maxPages = 50,
+): Promise<T[]> => {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const response = await rest().get<{
+      data?: Record<string, T[]>;
+      pageInfo?: { hasNextPage?: boolean; endCursor?: string };
+    }>(`/rest/${namePlural}`, {
+      query: { depth: 0, limit: 200, ...query, ...(cursor ? { starting_after: cursor } : {}) },
+    });
+    out.push(...((response?.data?.[namePlural] ?? []) as T[]));
+    cursor = response?.pageInfo?.endCursor;
+    if (!response?.pageInfo?.hasNextPage || !cursor) break;
+  }
+  return out;
+};

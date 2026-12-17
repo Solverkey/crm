@@ -16,6 +16,21 @@ export const OBJ = {
   TASK_TECHNICIAN: '6e030fad-1fa1-4457-91f1-9c747be281b4',
   // Verificación de identidad con WatchGuard AuthPoint (push / OTP).
   IDENTITY_VERIFICATION: '1bc99db0-3296-48a6-89a6-9c7f2e0a6edb',
+  // Imputación de horas (cronómetro o manual) de las tareas.
+  TIME_ENTRY: 'dd761a52-7b2c-407f-9bb3-2a862415fc18',
+} as const;
+
+export const TIME_F = {
+  STARTED_AT: '318f4141-dd4b-41fd-8fc1-a63b3014d90b',
+  ENDED_AT: 'a29cbf3c-3fe3-4b68-826e-9d1e37b8e4ad',
+  MINUTES: 'bd8901e3-71a7-4f2a-a657-c9e178629b2e',
+  HOURS: '738fe558-1b52-47b6-9a00-9f761118075d',
+  IS_RUNNING: '0c0c232b-164b-4a2d-badb-6eb1754f1347',
+  SOURCE: 'ca796088-7de7-4b80-a674-acf758bb73fa',
+  TASK: '0cf9b391-7b5d-41e0-8da9-a159907a89cc',
+  TICKET: 'e1406ab8-32f0-4ada-a083-6554c3bbe42d',
+  COMPANY: 'f572cc0d-9e14-4c1c-a0c4-ca83248df84a',
+  TECHNICIAN: '8501257a-ac8c-44c8-9057-12cb5be3ce42',
 } as const;
 
 export const VERIF_F = {
@@ -71,6 +86,8 @@ export const TICKET_F = {
   SKAI_MESSAGES: 'cc21824f-33e9-4619-be6e-5bfa908f31bd',
   RESOLVED_BY: '21f1003a-7532-401e-b7d7-02c906730f8b',
   TASKS: '211477c8-195d-458f-a9b4-52fe1dd824a6',
+  TIME_ENTRIES: 'b4d82476-5886-4601-9ca6-7f01b0a1a900',
+  TIME_SPENT_HOURS: '70ef649a-7edd-4a38-82f7-2de04a6c92c0',
 } as const;
 
 export const FOLLOWUP_F = {
@@ -110,6 +127,8 @@ export const TASK_F = {
   RESOLUTION: 'ba60cec5-0035-47a9-9671-54d8753c6643',
   COMPLETED_BY: 'c19eca91-7d58-4f4b-b0fc-c6be2e9a7cb3',
   COMPLETED_AT: 'bf396b9c-3d3b-48d6-be49-0db1fff56189',
+  TIME_ENTRIES: 'a8744397-b56f-4b2a-852a-7b58feed8a78',
+  TIME_SPENT_HOURS: '9823ed13-f4b8-460a-83c6-e8af0af71534',
 } as const;
 
 export const KB_F = {
@@ -162,6 +181,8 @@ export const REV = {
   MEMBER_COMPLETED_TASKS: '516b6d9d-4bb5-4b06-b838-9023a4fb41f5',
   MEMBER_RESOLVED_TICKETS: 'c577bc21-f14e-4f7b-a9e0-94e28d29680b',
   PERSON_IDENTITY_VERIFICATIONS: 'd8fce4f8-8c2d-4587-9d62-e80f9d0c8b20',
+  COMPANY_TIME_ENTRIES: '560153a7-6ddb-4bb2-bf52-c0412a5bd3ee',
+  MEMBER_TIME_ENTRIES: '74cdb2ce-b3b6-4857-aade-a5817392bf4a',
 } as const;
 
 export const FN = {
@@ -174,6 +195,7 @@ export const FN = {
   INHERIT_BASE: '2d0dd8a4-296a-4f75-bff3-3a78045ced8a',
   TASK_AUTOMATION: '309350ad-596b-461e-ad56-dce9d26c05ff',
   MEMBER_DEFAULTS: '64481f81-a0d3-4b5c-bf86-b11a743eb299',
+  TIME_ENTRY_AUTOMATION: '60ebabdd-133d-4a0a-a67b-c525eef6dba8',
 } as const;
 
 export const VAR = {
@@ -208,6 +230,8 @@ export const NAV = {
   KNOWN_ISSUES: '4dace7e9-079d-4cea-bf06-4dfe3e909c38',
   SUPPORT_TASKS: '7e5068c7-6b87-4f9c-9e36-eaa1fda6bb9a',
   IDENTITY_VERIFICATIONS: '84d45c38-0074-4f65-91e1-ed122444a583',
+  TIME_ENTRIES: 'f27ef7c4-4b02-4e38-a557-580dd2912b51',
+  TIME_REPORT: '77128b22-6349-476e-8560-b81c7ce64a22',
 } as const;
 
 export const VIEW = {
@@ -219,6 +243,7 @@ export const VIEW = {
   KNOWN_ISSUES: 'c93a9e02-8bb5-4bf9-aff9-09fa3df37300',
   SUPPORT_TASKS: 'c400ba39-12ee-4392-b395-ff182606805d',
   IDENTITY_VERIFICATIONS: '810af767-1c36-4051-b2c7-6f5d9b5b550d',
+  TIME_ENTRIES: '8a899062-6fda-4104-a438-5aca53d18e5b',
   // Vistas de las tablas de registros relacionados de las fichas (RT = related table).
   RT_PERSON_TICKETS: 'be497ae3-684f-4dc2-9d1c-6a77a8f4f737',
   RT_COMPANY_TICKETS: 'db58a6b1-2825-444d-a3b1-6fa2fc4fcdd6',
@@ -250,6 +275,8 @@ export const TAB = {
   TICKET_TEXT_EDITOR: 'e398b786-8f0f-4d87-b3a2-5074b1e9ec05',
   FOLLOWUP_BODY_EDITOR: '42971cfc-b727-440d-ac7f-54944e4348c0',
   TASK_RESOLUTION_EDITOR: '8c002665-4666-44b1-8a90-272857002d32',
+  // Cronómetro e imputación de horas de la tarea.
+  TASK_TIME: '0f3523f8-8621-4456-b3d1-315fe578b8bd',
   // Tablas de registros relacionados a todo el ancho.
   TICKET_FOLLOWUPS: '760b7548-4f36-4246-aacd-91e6827aa0a5',
   CATEGORY_RELATED: '5cdc6eb8-d60c-4954-97a1-51d8198e24ec',
@@ -268,6 +295,8 @@ export const WIDGET = {
   TICKET_TEXT_EDITOR: 'f1d239fb-d703-48ca-afac-b1eeae861640',
   FOLLOWUP_BODY_EDITOR: '359202e6-5183-4776-959b-84ff586ee250',
   TASK_RESOLUTION_EDITOR: 'a7a5b673-84fc-4eaa-ad75-6a28a39dbff0',
+  TASK_TIME: 'e34e748a-05cc-40f8-ab66-4665b8e4d53a',
+  TIME_REPORT: '6cb2b8b5-57e5-4e94-b019-8fc6db701db2',
   PERSON_VERIFICATIONS: '462f68ca-6513-42e1-ba09-3a6a443bab40',
   TICKET_FOLLOWUPS: 'cae7ff20-064f-42e6-9393-4ed8f3b8c607',
   TICKET_MESSAGES: '967976af-4b16-4078-aa52-fafd93f6fd22',
@@ -287,6 +316,15 @@ export const FRONT = {
   TASK_RESOLUTION_EDITOR: '652cb556-858a-48f8-b3cd-cc48f4f36a5c',
   // Botón «Propuesta PDF» de los presupuestos.
   QUOTE_PROPOSAL: 'b4f49741-1c62-4fc0-aee9-2fe50b335c05',
+  // Cronómetro de la tarea e informe de horas.
+  TASK_TIME: 'e49578a2-973c-4de7-80f1-62666a47e3ef',
+  TIME_REPORT: 'd0031670-bbef-487f-a142-54ad61dbcd5a',
+} as const;
+
+// Página «Informe de horas» (página suelta del menú lateral).
+export const PAGE = {
+  TIME_REPORT: '7cba36bf-ffe0-4989-9fe6-90e44ce4d77c',
+  TIME_REPORT_TAB: '8b5dcf3f-a1b1-4baa-8f1b-c5c3709c1342',
 } as const;
 
 export const CMD = {

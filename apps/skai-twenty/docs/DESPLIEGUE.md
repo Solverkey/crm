@@ -431,3 +431,33 @@ Sin errores, en unos 7 minutos.
 Sin errores, en 6 minutos.
 
 **Al terminar la migración:** borrar el servicio `zoho-sync` y revocar el Self Client en Zoho.
+
+## 14. Imputación de horas en las tareas (17/12/2026)
+
+Cada tramo de trabajo es una **Imputación de horas** (`timeEntry`): inicio, fin, minutos, horas,
+origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
+
+- **Pestaña «Tiempo» de la tarea**:
+  - **Iniciar / Pausar**: cronómetro del usuario conectado, con contador en vivo.
+    Al iniciar uno se para cualquier otro cronómetro suyo que siga en marcha.
+  - **Imputar a mano**: fecha, hora de inicio, horas y minutos, técnico (por defecto, uno mismo) y concepto.
+  - Lista de registros con su origen y botón de borrar (va a la papelera).
+- **Automatización `time-entry-automation`** (en cada alta, cambio o borrado de una imputación):
+  - cuadra fin, minutos y horas: si se editan los minutos se mueve el fin; si se edita el fin se recalculan los minutos;
+  - rellena el **ticket** a partir de la tarea;
+  - rellena la **empresa** con la del ticket o, si no hay ticket, con la empresa (o la empresa de la persona) vinculada a la tarea;
+  - pone de técnico a quien la crea si viene vacío;
+  - suma las horas cerradas en **«Horas imputadas»** de la tarea y del ticket.
+  - No toca el estado del ticket, así que no envía avisos al cliente.
+- **Consultar el tiempo**, en el menú *Soporte*:
+  - **Informe de horas**: rango Desde/Hasta (con atajos Hoy, Esta semana, Este mes, Mes pasado y Este año), agrupado por Técnico, Empresa, Ticket o Tarea.
+    - Cada grupo muestra horas, tiempo, nº de registros y %, y se despliega con sus registros.
+    - **Copiar CSV** copia el detalle (separado por «;») para pegarlo en Excel.
+  - **Imputaciones de horas**: tabla con la suma de horas al pie, filtrable por Inicio, Técnico, Empresa, Ticket o Tarea.
+- **Prueba en producción** (ticket TCK-000004 de demo, datos de prueba borrados después):
+  - cronómetro de 30 min → 0,50 h;
+  - manual de 45 min → fin calculado, 0,75 h;
+  - totales de tarea y ticket: 1,25 h;
+  - al iniciar un segundo cronómetro se para el primero;
+  - al borrar, los totales vuelven a 0;
+  - no se envió ningún mensaje.

@@ -7,7 +7,7 @@ import {
   STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
-import { OBJ, REV, TICKET_F, FOLLOWUP_F, MSG_F, CATEGORY_F, KB_F, TASK_F } from 'src/constants/ids';
+import { OBJ, REV, TICKET_F, FOLLOWUP_F, MSG_F, CATEGORY_F, KB_F, TASK_F, TIME_F } from 'src/constants/ids';
 import { ASSET_OBJECT_UNIVERSAL_IDENTIFIER } from 'src/constants/workspace-objects';
 import { selectOptions } from 'src/utils/select-options';
 
@@ -370,6 +370,26 @@ export default defineObject({
         STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.task.universalIdentifier,
       relationTargetFieldMetadataUniversalIdentifier: TASK_F.TICKET,
       universalSettings: { relationType: RelationType.ONE_TO_MANY },
+    },
+    {
+      universalIdentifier: TICKET_F.TIME_ENTRIES,
+      name: 'timeEntries',
+      type: FieldType.RELATION,
+      label: 'Imputaciones de horas',
+      icon: 'IconClockPlay',
+      relationTargetObjectMetadataUniversalIdentifier: OBJ.TIME_ENTRY,
+      relationTargetFieldMetadataUniversalIdentifier: TIME_F.TICKET,
+      universalSettings: { relationType: RelationType.ONE_TO_MANY },
+    },
+    {
+      universalIdentifier: TICKET_F.TIME_SPENT_HOURS,
+      name: 'timeSpentHours',
+      type: FieldType.NUMBER,
+      label: 'Horas imputadas',
+      description: 'Suma de las imputaciones de horas de las tareas del ticket. Se calcula sola.',
+      icon: 'IconHourglass',
+      universalSettings: { dataType: NumberDataType.FLOAT, decimals: 2 },
+      disabledFieldPermissionActions: ['canUpdateFieldValue'],
     },
   ],
 });
