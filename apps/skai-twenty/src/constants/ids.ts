@@ -166,6 +166,10 @@ export const MSG_F = {
   TICKET: '84fa88a4-78fa-4337-a577-88a5fbcdd569',
   THREAD_EXTERNAL_ID: '9bd66618-d431-43f9-a16d-ede2d58cb7a3',
   FROM_CHANNEL: '910fae42-dc34-4013-b041-b33e552f8b92',
+  // Ficha desde la que se escribió (pestaña SKAI de tratos, presupuestos y tareas).
+  OPPORTUNITY: '117a61dd-f1ae-45af-8dc5-ba06d12258da',
+  QUOTE: '14726372-d1c8-417c-9c9b-7c91a4225298',
+  TASK: 'e8e7980e-abeb-48bb-8e6a-eaaa97c98155',
 } as const;
 
 export const REV = {
@@ -176,6 +180,9 @@ export const REV = {
   COMPANY_KB_ARTICLES: 'bde3c124-66ff-4495-bf0a-1e1ccf156e24',
   PERSON_SKAI_MESSAGES: '1a8442a2-7e02-4360-839c-cc489e507930',
   COMPANY_SKAI_MESSAGES: '32c3fb1f-3d26-41bb-83f9-012688a092bf',
+  OPPORTUNITY_SKAI_MESSAGES: '7fef2d47-c117-4872-ad91-bc4c4660d32b',
+  QUOTE_SKAI_MESSAGES: '6eb25a4e-bc7c-44b9-9801-1b53acd70fe3',
+  TASK_SKAI_MESSAGES: 'aa9f9bec-b7c4-435b-a909-7cc29b019e42',
   PRODUCT_KB_ARTICLES: '3c051f72-afae-489b-91b4-93f02feb464d',
   ASSET_KB_ARTICLES: 'ca51381d-2bc8-4f65-b03e-2fea5ace0efb',
   MEMBER_CATEGORIES: 'd88c4722-d1ce-4ac2-b23c-247f056a498f',
@@ -188,6 +195,7 @@ export const REV = {
 } as const;
 
 export const FN = {
+  TOOL_SKAI_CHANNEL_STATUS: 'c33f1801-9633-4f7e-8307-09b53df5e2e8',
   SKAI_CHANNEL_IDENTIFY: 'b932245f-97d5-4420-8c13-176f56a610e0',
   SKAI_CHANNEL_CONNECT: '1fa7d2bf-4602-447c-8f9f-0736e1db3930',
   SKAI_CHANNEL_DISCONNECT: 'c7cac144-0193-456f-b241-d278893b3097',
@@ -293,6 +301,13 @@ export const TAB = {
   TICKET_FOLLOWUPS: '760b7548-4f36-4246-aacd-91e6827aa0a5',
   CATEGORY_RELATED: '5cdc6eb8-d60c-4954-97a1-51d8198e24ec',
   KB_TICKETS: 'bce05286-c102-4905-ad1c-cadf2c960ea3',
+  // Pestaña «SKAI»: conversación por WhatsApp, correo y llamada.
+  SKAI_PERSON: 'ec94556b-0267-47f0-8304-57bdd2764260',
+  SKAI_COMPANY: '3344248b-0185-43cb-b17c-cb18c79c3760',
+  SKAI_OPPORTUNITY: '7193511d-291c-4c62-80dc-544a36597783',
+  SKAI_QUOTE: '2c673a1a-8126-4653-9ff8-7903f99091d3',
+  SKAI_TASK: '23e54d27-a68e-4d26-8f65-e8aa44abd6aa',
+  SKAI_TICKET: '1bf2a4dc-44b8-4cf3-8c8c-588d0b1ef15a',
 } as const;
 
 export const WIDGET = {
@@ -316,11 +331,17 @@ export const WIDGET = {
   CATEGORY_TICKETS: '7c26a6a7-a474-401f-b2f4-01f548de409a',
   CATEGORY_KB: '782dace4-1512-4b77-9fb1-fa845fe466c3',
   KB_TICKETS: '2d168004-ef09-488f-9e46-18b1901bd4d1',
+  SKAI_PERSON: 'a0f0b21c-6513-4228-9d60-cbeab240329a',
+  SKAI_COMPANY: 'aeb32699-a610-410e-b3d5-60e82a08e5c9',
+  SKAI_OPPORTUNITY: '669fbb9b-b459-49a2-9625-09730585f1c7',
+  SKAI_QUOTE: '2073d291-a41a-44ea-9dea-607331420d58',
+  SKAI_TASK: 'c106661f-9a4e-4fb2-887c-b2ffd7960811',
+  SKAI_TICKET: '6b715d43-6204-433d-ad50-953ab29817ef',
 } as const;
 
-// Panel «Conversación SKAI» y sus comandos en las fichas de Contacto y Cuenta.
 export const FRONT = {
-  SKAI_CONVERSATION: 'adc36430-8338-4bf4-b1b1-de0d8a0adca1',
+  // Pestaña «SKAI» (conversación por WhatsApp, correo y llamada).
+  SKAI_THREAD: '6012ae44-e7e2-4b59-890a-410c3c3111e0',
   // Editores grandes de texto largo (una pestaña en cada ficha).
   KB_CONTENT_EDITOR: '42a93560-1cf1-4b30-8435-deb8c58862a8',
   TICKET_TEXT_EDITOR: '13495e1b-bd58-4ab0-822c-b5b57b5e2610',
@@ -342,8 +363,6 @@ export const PAGE = {
 } as const;
 
 export const CMD = {
-  PERSON_SKAI_CONVERSATION: '2a997367-7707-43cc-8ced-f3db730c8e61',
-  COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
   QUOTE_PROPOSAL: 'e72c49b2-dfc9-40f5-9f74-243e6799c32a',
   RUNNING_TIMERS: '75cbd8f3-2c3a-4c15-8d4e-35d2403ea285',
 } as const;

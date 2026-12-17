@@ -501,9 +501,9 @@ Al pegarla se comprueba con `GET /v1/me` (que valga y que pueda lanzar campañas
 - **Nuevo mensaje / responder**: crea una *Comunicación SKAI* (marcada «Escrita en la conversación») y la lanza en el acto por la campaña a demanda del canal (`SKAI_CAMPAIGN_WHATSAPP` o `SKAI_CAMPAIGN_EMAIL`) con `{{mensaje}}`, `{{asunto}}`, `{{nombre}}`… Si SKAI la rechaza, Twenty no la da por enviada y enseña el motivo.
   - WhatsApp va al **móvil** del contacto (un fijo no tiene WhatsApp).
   - Sin adjuntos por ahora: la API de SKAI no los admite.
-- **Avisos de tickets y panel SKAI**: lo que sale por WhatsApp o correo se copia también al hilo del contacto, así la conversación tiene todo el historial.
+- **Avisos de tickets y pestaña SKAI**: lo que sale por WhatsApp o correo se copia también al hilo del contacto, así la conversación tiene todo el historial.
 - **Lo que cuenta SKAI después** (cada 5 minutos, `skai-sync`): si no se entregó o cómo acabó la conversación (el resultado de la campaña, p. ej. «Enterado») entra en el hilo como mensaje del **Asistente SKAI**.
-- **Llamadas**: no caben en un chat. Siguen en el botón **SKAI** de la ficha.
+- **Llamadas**: no caben en el chat nativo. Se piden desde la pestaña **SKAI** (abajo).
 - **Correo**: SKAI no envía correo hasta verificar el dominio de Solverkey; mientras tanto el canal de correo devolverá ese error.
 
 ### Límite de esta fase
@@ -513,3 +513,13 @@ La API de SKAI solo lanza campañas y da su estado. No da los mensajes de la con
 - cada mensaje que se escribe en Twenty sale como un lanzamiento de la campaña (plantilla en WhatsApp).
 
 Lo que falta en la API de SKAI está en `docs/SKAI-API-CONVERSACIONES.md`. Cuando exista, entra por el mismo canal sin cambiar nada en las fichas.
+
+### Pestaña «SKAI» (sustituye al botón y al panel lateral «SKAI»)
+
+En **Contacto, Cuenta, Trato, Presupuesto, Tarea y Ticket** hay una pestaña **SKAI** con la conversación como un chat: arriba el hilo (lo último abajo), abajo el redactor con **WhatsApp / Correo / Llamada**, el contacto, su teléfono o correo y el texto.
+
+- En **Llamada** se escribe el **objetivo**; queda en el hilo igual que un mensaje, con su estado (programada, en curso, hecha) y el resultado.
+- Cada mensaje es una *Comunicación SKAI* ligada a la ficha desde la que se escribió y además al contacto y a la cuenta (y al ticket o al trato si la ficha lo tiene), así que aparece en todas esas fichas.
+- A quién se puede escribir: Contacto → él mismo; Cuenta → sus contactos; Trato → la persona de contacto y los de la cuenta; Presupuesto → su contacto y los de la cuenta; Ticket → el solicitante y los de la cuenta; Tarea → los del ticket o los de los destinos de la tarea.
+- Los WhatsApp y correos también se copian a la pestaña nativa **Mensajes** del contacto.
+- El historial anterior a los canales se trae con la herramienta MCP `skai_channel_status` y `backfill: true` (solo copia; no envía nada).

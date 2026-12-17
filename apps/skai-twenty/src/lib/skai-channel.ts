@@ -7,7 +7,9 @@
 // La API de SKAI todavía no da los mensajes de la conversación ni las
 // respuestas del cliente: cuando los dé, entrarán por aquí con ingestMessages.
 
+import { STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS } from 'twenty-sdk/define';
 import {
+  createMessageChannel,
   getConnection,
   ingestMessages,
   listMessageChannels,
@@ -93,7 +95,7 @@ export const mirrorOutgoing = async (
           threadExternalId,
           subject: kind === 'EMAIL' ? message.name || 'Mensaje de Solverkey' : undefined,
           text: String(message.body ?? '').trim() || '(sin texto)',
-          receivedAt: new Date(),
+          receivedAt: new Date(message.dispatchedAt || message.createdAt || Date.now()),
           participants: [
             { role: 'FROM', handle: channel.handle, displayName: CHANNEL_NAME[kind] },
             {
@@ -131,7 +133,7 @@ export const postNotice = async (message: Row, kind: 'failed' | 'outcome', text:
           threadExternalId: message.threadExternalId,
           subject: chat === 'EMAIL' ? message.name || 'Mensaje de Solverkey' : undefined,
           text,
-          receivedAt: new Date(),
+          receivedAt: new Date(message.lastSyncAt || Date.now()),
           participants: [
             { role: 'FROM', handle: ASSISTANT.handle, displayName: ASSISTANT.displayName },
             {
@@ -230,4 +232,61 @@ export const sendFromChannel = async (input: ChannelSend) => {
     threadFor(input.kind, { destination: result.destination, ticketId: input.ticketId, messageId: message.id });
   await updateRecord('skaiMessages', message.id, { threadExternalId });
   return { messageId: message.id, destination: result.destination, threadExternalId };
+};
+
+// Canal de una conexión (uno por conexión). Visible para todo el equipo, como
+// una bandeja compartida de soporte. Casa los contactos por teléfono
+// (WhatsApp) o por correo.
+export const ensureChannel = async (connectedAccountId: string, connectionProviderName: string) => {
+  const kind = kindFromProviderName(connectionProviderName);
+  if (!kind) return { skipped: connectionProviderName };
+  const existing = await listMessageChannels({ connectedAccountId });
+  if (existing.length > 0) return { channelId: existing[0].id, reused: true };
+  const PERSON = STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.person;
+  const channel = await createMessageChannel({
+    connectedAccountId,
+    handle: CHANNEL_HANDLE[kind],
+    displayName: CHANNEL_NAME[kind],
+    visibility: 'SHARE_EVERYTHING',
+    messagingProvider: { universalIdentifier: PROVIDER[kind].messaging },
+    participantHandleFieldUniversalIdentifier:
+      kind === 'WHATSAPP' ? PERSON.fields.phones.universalIdentifier : PERSON.fields.emails.universalIdentifier,
+  });
+  return { channelId: channel.id };
+};
+
+// Lleva a las conversaciones las comunicaciones de WhatsApp/correo enviadas
+// antes de conectar los canales (avisos de tickets, panel antiguo). Solo copia
+// lo que ya se envió: no manda nada. Idempotente.
+export const backfillConversations = async () => {
+  const rows = await listRecords('skaiMessages', {
+    filter: 'channel[in]:["WHATSAPP","EMAIL"]',
+    order_by: 'createdAt[AscNullsLast]',
+    limit: 200,
+  });
+  let mirrored = 0;
+  let notices = 0;
+  const skipped: string[] = [];
+  for (const message of rows) {
+    if (message.threadExternalId) continue;
+    if (!['DISPATCHED', 'DELIVERED', 'COMPLETED', 'FAILED'].includes(message.status) || !message.destination) {
+      skipped.push(message.id);
+      continue;
+    }
+    const thread = await mirrorOutgoing(message, { destination: message.destination });
+    if (!thread) {
+      skipped.push(message.id);
+      continue;
+    }
+    mirrored++;
+    if (message.status === 'FAILED') {
+      const ok = await postNotice(
+        { ...message, threadExternalId: thread },
+        'failed',
+        `⚠️ No se ha entregado: ${message.errorMessage || 'SKAI no ha podido enviarlo'}`,
+      );
+      if (ok) notices++;
+    }
+  }
+  return { mirrored, notices, skipped: skipped.length };
 };

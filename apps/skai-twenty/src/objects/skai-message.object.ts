@@ -6,6 +6,7 @@ import {
   STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS,
 } from 'twenty-sdk/define';
 
+import { QUOTE_OBJECT_UNIVERSAL_IDENTIFIER } from 'src/constants/workspace-objects';
 import { MSG_F, OBJ, REV, TICKET_F } from 'src/constants/ids';
 import { selectOptions } from 'src/utils/select-options';
 
@@ -218,6 +219,45 @@ export default defineObject({
       icon: 'IconLifebuoy',
       relationTargetObjectMetadataUniversalIdentifier: OBJ.TICKET,
       relationTargetFieldMetadataUniversalIdentifier: TICKET_F.SKAI_MESSAGES,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: MSG_F.OPPORTUNITY,
+      name: 'opportunity',
+      type: FieldType.RELATION,
+      label: 'Trato',
+      icon: 'IconTargetArrow',
+      relationTargetObjectMetadataUniversalIdentifier: STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.opportunity.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: REV.OPPORTUNITY_SKAI_MESSAGES,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: MSG_F.QUOTE,
+      name: 'quote',
+      type: FieldType.RELATION,
+      label: 'Presupuesto',
+      icon: 'IconFileInvoice',
+      relationTargetObjectMetadataUniversalIdentifier: QUOTE_OBJECT_UNIVERSAL_IDENTIFIER,
+      relationTargetFieldMetadataUniversalIdentifier: REV.QUOTE_SKAI_MESSAGES,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+      },
+    },
+    {
+      universalIdentifier: MSG_F.TASK,
+      name: 'task',
+      type: FieldType.RELATION,
+      label: 'Tarea',
+      icon: 'IconCheckbox',
+      relationTargetObjectMetadataUniversalIdentifier: STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.task.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: REV.TASK_SKAI_MESSAGES,
       universalSettings: {
         relationType: RelationType.MANY_TO_ONE,
         onDelete: OnDeleteAction.SET_NULL,
