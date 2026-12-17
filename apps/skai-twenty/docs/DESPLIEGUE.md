@@ -523,3 +523,7 @@ En **Contacto, Cuenta, Trato, Presupuesto, Tarea y Ticket** hay una pestaña **S
 - A quién se puede escribir: Contacto → él mismo; Cuenta → sus contactos; Trato → la persona de contacto y los de la cuenta; Presupuesto → su contacto y los de la cuenta; Ticket → el solicitante y los de la cuenta; Tarea → los del ticket o los de los destinos de la tarea.
 - Los WhatsApp y correos también se copian a la pestaña nativa **Mensajes** del contacto.
 - El historial anterior a los canales se trae con la herramienta MCP `skai_channel_status` y `backfill: true` (solo copia; no envía nada).
+
+### Sin pestaña «Mensajes» ni botón «Enviar correo electrónico» (17/12/2026)
+
+Como la conversación va en la pestaña **SKAI**, se ha quitado la pestaña nativa **Messages/Mensajes** de las fichas de Contacto, Cuenta y Trato, y se ha desanclado el botón **Enviar correo electrónico** de esas tres fichas (sigue en el menú ⋮ y en Cmd+K). Es configuración del workspace, no de la app: se hizo con la API de metadatos (`destroyPageLayoutTab` y `updateCommandMenuItem` con `isPinned: false`). Para volver atrás: *Ajustes → Modelo de datos → (objeto) → Diseño de la ficha* para añadir de nuevo la pestaña con el widget de correos, y fijar otra vez el botón desde el menú ⋮.
