@@ -386,7 +386,9 @@ La API no puede invitar usuarios. Cuando los comerciales entren en Twenty (*Ajus
 
 Mientras se usen los dos CRM, **Zoho manda**: lo que cambia en Zoho se copia a Twenty. Lo que se edite en Twenty sobre registros que vienen de Zoho se pisa en la siguiente pasada si ese registro cambia en Zoho.
 
-**Dónde corre.** Servicio **`zoho-sync`** de Railway: un cron con el código de `tools/zoho-import`, desde la rama del repositorio.
+**Dónde corre.** Servicio **`zoho-sync`** de Railway: un cron con el código de `tools/zoho-import`.
+- El servicio está **fijado a un commit** de la rama `claude/busy-davinci-c4t66u`. Sin fijar, Railway reconstruía desde `main` (que no tiene este código) cada vez que se cambiaba una variable, y esa construcción fallaba.
+- Para desplegar un cambio del sync hay que volver a fijar el servicio al commit nuevo: en Railway, *Settings → Source*, o con `connect-service-source` y `commitSha`.
 - Se lanza cada hora de 6 a 19 UTC en días laborables (`5 6-19 * * 1-5`).
 - Solo trabaja en las horas pares de 8 a 20 de Madrid. Así funciona igual con horario de verano y de invierno.
 - Desde Railway se puede lanzar a mano con *Run now*, con `SYNC_FORCE=1` si es fuera de horario.
@@ -421,5 +423,11 @@ Mientras se usen los dos CRM, **Zoho manda**: lo que cambia en Zoho se copia a T
 - 774 activos, 5 hitos, 25 tareas, 19 llamadas y 15 reuniones.
 
 Sin errores, en unos 7 minutos.
+
+**Primera pasada desde Railway (17/12/2026, 14:27 Madrid):**
+- 3 cuentas, 2 contactos, 1 posible cliente, 15 tratos, 2 presupuestos y 4 pedidos;
+- 771 activos, 5 hitos, 23 tareas, 17 llamadas y 10 reuniones.
+
+Sin errores, en 6 minutos.
 
 **Al terminar la migración:** borrar el servicio `zoho-sync` y revocar el Self Client en Zoho.
