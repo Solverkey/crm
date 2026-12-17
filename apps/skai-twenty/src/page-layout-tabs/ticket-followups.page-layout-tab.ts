@@ -8,14 +8,14 @@ import {
 import { APPLICATION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import { OBJ, TAB, TICKET_F, VIEW, WIDGET } from 'src/constants/ids';
 
-// Pestaña «Seguimiento»: seguimientos y comunicaciones SKAI del ticket, a todo el ancho.
+// Pestaña «Comentarios y seguimiento»: seguimientos y comunicaciones SKAI del ticket, a todo el ancho.
 export default definePageLayoutTab({
   universalIdentifier: TAB.TICKET_FOLLOWUPS,
   pageLayoutUniversalIdentifier: getSystemRecordPageLayoutUniversalIdentifier({
     objectMetadataApplicationUniversalIdentifier: APPLICATION_UNIVERSAL_IDENTIFIER,
     objectUniversalIdentifier: OBJ.TICKET,
   }),
-  title: 'Seguimiento',
+  title: 'Comentarios y seguimiento',
   position: 16,
   icon: 'IconMessages',
   layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,

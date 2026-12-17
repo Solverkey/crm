@@ -195,8 +195,10 @@ Los campos de texto largo (*Contenido*, *Descripción*, *Resolución*, *Mensaje*
 
 | Vista | Para qué |
 |---|---|
-| **Tickets abiertos** | Ordenados por vencimiento del SLA |
-| **Tablero de tickets** | Kanban por estado |
+| **Tickets abiertos y recientes** | Los abiertos, más los resueltos o cerrados en los últimos 30 días (y los cancelados que se tocaron en ese plazo). Ordenados por vencimiento del SLA |
+| **Tablero de tickets** | Kanban por estado, con el mismo filtro de 30 días |
+
+Los tickets más antiguos se buscan en la vista **Todos los tickets** (la vista por defecto del objeto) o con la búsqueda.
 
 En la ficha del ticket se añaden **Seguimientos**:
 
@@ -231,7 +233,7 @@ Después se añadieron más tablas en pestañas propias:
 
 | Ficha | Pestaña | Tablas |
 |---|---|---|
-| Ticket | **Seguimiento** | Seguimientos y comunicaciones SKAI |
+| Ticket | **Comentarios y seguimiento** | Seguimientos y comunicaciones SKAI. Aquí quedan los comentarios que el cliente deja por teléfono o WhatsApp (`anadir_comentario`) |
 | Categoría de soporte | **Técnicos y tickets** | Técnicos, tickets y artículos |
 | Artículo | **Tickets** | Tickets resueltos con el artículo |
 | Producto del catálogo | **Uso** | Activos generados, manuales, líneas de presupuesto y de orden |

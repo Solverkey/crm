@@ -1,6 +1,7 @@
 import {
   defineView,
   getFieldUniversalIdentifier,
+  ViewFilterGroupLogicalOperator,
   ViewFilterOperand,
   ViewSortDirection,
   ViewType,
@@ -18,7 +19,7 @@ const systemField = (objectUniversalIdentifier: string, name: string) =>
 
 export default defineView({
   universalIdentifier: VIEW.OPEN_TICKETS,
-  name: 'Tickets abiertos',
+  name: 'Tickets abiertos y recientes',
   objectUniversalIdentifier: OBJ.TICKET,
   icon: 'IconLifebuoy',
   position: 1,
@@ -109,12 +110,53 @@ export default defineView({
       size: 150,
     },
   ],
+  // Abiertos, más los resueltos o cerrados en los últimos 30 días y los
+  // cancelados que se tocaron en ese plazo. Los anteriores se buscan en
+  // «Todos los tickets».
+  filterGroups: [
+    {
+      universalIdentifier: 'f16191f4-aafb-4665-b342-dcdca560ab05',
+      logicalOperator: ViewFilterGroupLogicalOperator.OR,
+    },
+    {
+      universalIdentifier: '2827673e-46a4-462f-9549-9c5c784f3f73',
+      logicalOperator: ViewFilterGroupLogicalOperator.AND,
+      parentViewFilterGroupUniversalIdentifier: 'f16191f4-aafb-4665-b342-dcdca560ab05',
+      positionInViewFilterGroup: 2,
+    },
+  ],
   filters: [
     {
       universalIdentifier: '5a783269-d5d4-404d-98f4-827bd325793e',
       fieldMetadataUniversalIdentifier: TICKET_F.STATUS,
       operand: ViewFilterOperand.IS,
       value: ["NEW", "ASSIGNED", "IN_PROGRESS", "WAITING_CUSTOMER", "WAITING_THIRD_PARTY"],
+      viewFilterGroupUniversalIdentifier: 'f16191f4-aafb-4665-b342-dcdca560ab05',
+      positionInViewFilterGroup: 0,
+    },
+    {
+      universalIdentifier: '8887068e-c634-4fc4-b34d-c3808a4f09c6',
+      fieldMetadataUniversalIdentifier: TICKET_F.RESOLVED_AT,
+      operand: ViewFilterOperand.IS_RELATIVE,
+      value: 'PAST_30_DAY',
+      viewFilterGroupUniversalIdentifier: 'f16191f4-aafb-4665-b342-dcdca560ab05',
+      positionInViewFilterGroup: 1,
+    },
+    {
+      universalIdentifier: '5813e333-2560-4500-9f5a-719aafbbe423',
+      fieldMetadataUniversalIdentifier: TICKET_F.STATUS,
+      operand: ViewFilterOperand.IS,
+      value: ['CANCELLED'],
+      viewFilterGroupUniversalIdentifier: '2827673e-46a4-462f-9549-9c5c784f3f73',
+      positionInViewFilterGroup: 0,
+    },
+    {
+      universalIdentifier: '6d70d12f-7b04-4b07-bfd9-83c98cddb636',
+      fieldMetadataUniversalIdentifier: systemField(OBJ.TICKET, 'updatedAt'),
+      operand: ViewFilterOperand.IS_RELATIVE,
+      value: 'PAST_30_DAY',
+      viewFilterGroupUniversalIdentifier: '2827673e-46a4-462f-9549-9c5c784f3f73',
+      positionInViewFilterGroup: 1,
     },
   ],
   sorts: [
