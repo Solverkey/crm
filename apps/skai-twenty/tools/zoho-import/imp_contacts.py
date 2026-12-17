@@ -41,6 +41,14 @@ for z,r in R.items():
     # existing (demo) record: only attach Zoho id/data, keep its own values
     row={'id':p['id'],'zohoId':z,'zohoData':ex}
   rows.append(row)
+# El correo principal es único en Twenty: si ya lo tiene otro contacto, pasa a
+# correo adicional para que el upsert no fusione los dos contactos.
+taken={((p.get('emails') or {}).get('primaryEmail') or '').lower():p['id'] for p in existing if (p.get('emails') or {}).get('primaryEmail')}
+for row in rows:
+  e=((row.get('emails') or {}).get('primaryEmail') or '').lower()
+  owner=taken.get(e) if e else None
+  if owner and owner!=row.get('id'):
+    row['emails']={'primaryEmail':'','additionalEmails':[e]}
 print('rows',len(rows),'matched',matched)
 if '--dry' in sys.argv: print(rows[:2]); sys.exit()
 res,errs=upsert('people',rows)

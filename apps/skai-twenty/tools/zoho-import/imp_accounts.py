@@ -49,6 +49,14 @@ for z,r in R.items():
   elif norm(row['name']) in byname:
     row['id']=byname.pop(norm(row['name'])); row.pop('createdAt',None); matched.append(row['name'])
   rows.append(row)
+# La web (domainName) es única en Twenty: si ya la tiene otra empresa, el upsert
+# fusionaría las dos. En ese caso la web se guarda solo en «Datos de Zoho».
+taken={dkey((c.get('domainName') or {}).get('primaryLinkUrl')):c['id'] for c in existing if (c.get('domainName') or {}).get('primaryLinkUrl')}
+for row in rows:
+  d=row.get('domainName')
+  owner=taken.get(dkey(d['primaryLinkUrl'])) if d else None
+  if owner and owner!=row.get('id'):
+    row.pop('domainName'); row['zohoData']=((row.get('zohoData') or '')+'\nWeb: '+d['primaryLinkUrl']).strip()
 print('rows',len(rows),'matched existing',matched)
 if '--dry' in sys.argv:
   print(json.dumps(rows[0],ensure_ascii=False,indent=0)[:1500]); sys.exit()

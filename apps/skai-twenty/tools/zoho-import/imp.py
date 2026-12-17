@@ -130,3 +130,32 @@ def extra(rec, F, used, skip=()):
     lines.append(f"{f['field_label']}: {val}")
   return '\n'.join(lines) or None
 def clean(d): return {k:v for k,v in d.items() if v is not None}
+# ---------- GraphQL (borrado lógico: a la papelera de Twenty)
+# DELETE de la API REST borra del todo; la mutación deleteX de GraphQL solo
+# marca deletedAt, y el registro se puede restaurar desde la papelera.
+GQL=B[:-len('/rest')]+'/graphql'
+def gql(query, variables=None, tries=5):
+  body=json.dumps({'query':query,'variables':variables or {}}).encode()
+  for i in range(tries):
+    try: return json.load(urllib.request.urlopen(urllib.request.Request(GQL,data=body,headers=H,method='POST'),timeout=120))
+    except urllib.error.HTTPError as e:
+      if e.code==429 or e.code>=500: time.sleep(3*(i+1)); continue
+      return {'errors':[{'message':f'{e.code} {e.read().decode()[:300]}'}]}
+    except Exception: time.sleep(3*(i+1))
+  return {'errors':[{'message':'retries'}]}
+SINGULAR={'companies':'Company','people':'Person','leads':'Lead','opportunities':'Opportunity','quotes':'Quote',
+  'salesOrders':'SalesOrder','catalogProducts':'CatalogProduct','staffMembers':'StaffMember','businessGroups':'BusinessGroup',
+  'assets':'Asset','sites':'Site','billingMilestones':'BillingMilestone','tasks':'Task','callLogs':'CallLog','meetings':'Meeting',
+  'quoteLines':'QuoteLine','orderLines':'OrderLine','commissions':'Commission','orderStaffs':'OrderStaff'}
+def soft_delete(plural, ids):
+  ids=list(ids); done=0
+  name=plural[0].upper()+plural[1:]
+  for i in range(0,len(ids),100):
+    r=gql('mutation($f:%sFilterInput!){delete%s(filter:$f){id}}'%(SINGULAR[plural],name),{'f':{'id':{'in':ids[i:i+100]}}})
+    if r.get('errors'): print('DELERR',plural,r['errors'][0].get('message','')[:300],flush=True); continue
+    done+=len((r.get('data') or {}).get('delete'+name) or [])
+  return done
+def by_filter(plural, flt):
+  return all_records(plural, fields_filter=flt)
+def in_filter(field, values):
+  return '%s[in]:[%s]'%(field, ','.join(json.dumps(v) for v in values))

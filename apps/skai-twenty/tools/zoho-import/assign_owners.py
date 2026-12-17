@@ -36,6 +36,8 @@ def main(dry):
       o = r.get('Owner')
       if isinstance(o, dict) and o.get('email'):
         owner[zid] = (o['email'].lower(), o.get('name'))
+    if not owner:
+      continue
     rows, done = [], 0
     for rec in all_records(plural):
       z = rec.get('zohoId')
