@@ -471,3 +471,8 @@ origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
   - la automatización ahora relee la imputación antes de tocarla, porque los eventos pueden llegar desordenados;
   - ya no mueve el fin cuando los minutos ya cuadran (antes un tramo de menos de 30 s quedaba en 0);
   - al iniciar un cronómetro solo se paran los empezados antes.
+- **Recordatorio de cronómetro en marcha.** Twenty no deja que una app ponga un widget flotante sobre todas las páginas, así que hay dos avisos:
+  - **Botón «Cronómetro»** fijo arriba a la derecha en todas las páginas. Abre el panel lateral con tu cronómetro: contador en vivo, **Pausar** y **Abrir tarea**. Debajo salen los cronómetros en marcha del equipo.
+  - **Acceso en rojo en tu menú lateral** (favorito con icono de reloj, «⏱ En marcha: …») mientras corre tu cronómetro. Lleva a la tarea y se quita al pausar.
+    - Lo crea y lo quita tu propio navegador, porque una app no puede tocar el menú de otra persona.
+    - Si el cronómetro se para desde otro sitio (MCP, otro dispositivo o al iniciar otro), el acceso se corrige la próxima vez que abras el panel «Cronómetro» o pauses desde la tarea.

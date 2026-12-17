@@ -324,6 +324,8 @@ export const FRONT = {
   // Cronómetro de la tarea e informe de horas.
   TASK_TIME: 'e49578a2-973c-4de7-80f1-62666a47e3ef',
   TIME_REPORT: 'd0031670-bbef-487f-a142-54ad61dbcd5a',
+  // Panel global «Cronómetro» (botón fijo arriba a la derecha).
+  RUNNING_TIMERS: 'ff2de57e-8810-4bd0-8904-9f0eeebaf0a9',
 } as const;
 
 // Página «Informe de horas» (página suelta del menú lateral).
@@ -336,4 +338,5 @@ export const CMD = {
   PERSON_SKAI_CONVERSATION: '2a997367-7707-43cc-8ced-f3db730c8e61',
   COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
   QUOTE_PROPOSAL: 'e72c49b2-dfc9-40f5-9f74-243e6799c32a',
+  RUNNING_TIMERS: '75cbd8f3-2c3a-4c15-8d4e-35d2403ea285',
 } as const;

@@ -5,6 +5,7 @@ import {
   enqueueSnackbar,
   openCommandConfirmationModal,
   useRecordId,
+  useSelectedObjectMetadata,
   useUserId,
 } from 'twenty-sdk/front-component';
 import { defineFrontComponent } from 'twenty-sdk/define';
@@ -25,6 +26,7 @@ import {
   isoDate,
   localToIso,
 } from 'src/lib/time-format';
+import { syncTimerReminder } from 'src/lib/timer-reminder';
 
 // Pestaña «Tiempo» de la tarea: cronómetro (iniciar / pausar) del usuario
 // conectado, imputación manual y lista de lo imputado. Cada tramo es una
@@ -51,6 +53,7 @@ const TaskTime = () => {
   const theme = useTheme();
   const taskId = useRecordId();
   const userId = useUserId();
+  const objectMetadata = useSelectedObjectMetadata();
   const api = useMemo(() => new RestApiClient(), []);
 
   const [loading, setLoading] = useState(true);
@@ -130,6 +133,7 @@ const TaskTime = () => {
       });
       setConcept('');
       enqueueSnackbar({ message: 'Cronómetro en marcha', variant: 'success' });
+      void syncTimerReminder({ taskId, taskTitle: task?.title, taskObjectMetadataId: objectMetadata?.id });
       await load();
     } catch (e) {
       enqueueSnackbar({ message: `No se ha podido iniciar: ${errorText(e)}`, variant: 'error' });
@@ -142,6 +146,7 @@ const TaskTime = () => {
     setBusy(true);
     try {
       await api.patch(`/rest/timeEntries/${entry.id}`, { endedAt: new Date().toISOString() });
+      void syncTimerReminder(undefined);
       enqueueSnackbar({
         message: `Imputado ${formatMinutes(entryMinutes(entry))}`,
         variant: 'success',
