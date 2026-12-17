@@ -1,7 +1,8 @@
 import { defineLogicFunction } from 'twenty-sdk/define';
 
 import { FN } from 'src/constants/ids';
-import { getLaunch, skaiConfig, type LaunchStatus } from 'src/lib/skai';
+import { getCampaign, getLaunch, skaiConfig, type LaunchStatus } from 'src/lib/skai';
+import { postNotice } from 'src/lib/skai-channel';
 import { listRecords, updateRecord } from 'src/lib/twenty';
 
 type Row = Record<string, any>;
@@ -32,7 +33,21 @@ const handler = async () => {
     limit: 60,
   });
 
+  // Etiqueta de cada resultado («ok» → «Enterado»), por campaña.
+  const outcomeLabels = new Map<string, Map<string, string>>();
+  const outcomeLabel = async (campaignId: string, key: string) => {
+    if (!outcomeLabels.has(campaignId)) {
+      const res = await getCampaign(config, campaignId);
+      outcomeLabels.set(
+        campaignId,
+        new Map((res.ok ? res.body.outcomes ?? [] : []).map((o) => [o.key, o.label] as [string, string])),
+      );
+    }
+    return outcomeLabels.get(campaignId)?.get(key) ?? key;
+  };
+
   let updated = 0;
+  let notices = 0;
   for (const message of messages) {
     if (!message.launchId || !message.campaignId) continue;
     const response = await getLaunch(config, message.campaignId, message.launchId);
@@ -53,8 +68,18 @@ const handler = async () => {
       ...(status === 'FAILED' && reason ? { errorMessage: reason } : {}),
     });
     updated += 1;
+
+    // En la conversación del contacto: si no se entregó y cómo acabó.
+    if (status === 'FAILED' && message.status !== 'FAILED') {
+      const text = `⚠️ No se ha entregado${reason ? `: ${reason}` : '.'}`;
+      if (await postNotice(message, 'failed', text)) notices += 1;
+    }
+    if (launch.outcome && launch.outcome !== message.outcome) {
+      const text = `Resultado de la conversación: ${await outcomeLabel(message.campaignId, launch.outcome)}`;
+      if (await postNotice(message, 'outcome', text)) notices += 1;
+    }
   }
-  return { checked: messages.length, updated };
+  return { checked: messages.length, updated, notices };
 };
 
 export default defineLogicFunction({

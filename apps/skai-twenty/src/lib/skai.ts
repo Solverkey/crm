@@ -157,3 +157,23 @@ export const describeSkaiError = (response: SkaiResponse<unknown>) => {
     error.request_id ? ` (${error.request_id})` : ''
   }`.trim();
 };
+
+export type SkaiCampaign = {
+  id: string;
+  name?: string;
+  channel?: string;
+  outcomes?: Array<{ key: string; label: string }>;
+};
+
+export const getCampaign = (config: SkaiConfig, campaignId: string) =>
+  call<SkaiCampaign>(config, 'GET', `/agents/${config.agentId}/campaigns/${campaignId}`);
+
+export type SkaiMe = {
+  id?: string;
+  name?: string;
+  key_prefix?: string;
+  tenant_id?: string;
+  scopes?: string[];
+};
+
+export const getMe = (config: SkaiConfig) => call<SkaiMe>(config, 'GET', '/me');

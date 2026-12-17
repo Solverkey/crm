@@ -480,3 +480,36 @@ origen (Cronómetro / Manual), técnico, tarea, ticket y empresa.
   - Al desplegar la app el botón vuelve a reposo; se corrige solo con el siguiente arranque o parada, o al abrir el panel.
   - Puede hacer falta recargar la página (F5) para ver el cambio de icono.
   - El acceso en rojo en los favoritos del menú lateral (versión anterior) ya no se crea; los que queden se borran al abrir el panel o la pestaña «Tiempo» de una tarea.
+
+## 15. Conversaciones de WhatsApp y correo por SKAI, con la interfaz nativa de Twenty (17/12/2026)
+
+SKAI entra en Twenty como un canal de mensajería más, igual que el correo: los hilos salen en las fichas de **Contacto**, **Cuenta** y **Oportunidad** y en la búsqueda, y se escribe desde **Nuevo mensaje** en la ficha del contacto o respondiendo dentro del hilo. Por detrás todo sale por la API de SKAI (campañas a demanda), no por SMTP ni por Meta.
+
+### Puesta en marcha (una vez)
+
+1. *Ajustes → Aplicaciones → SKAI para Twenty → Conexiones*.
+2. **Añadir conexión** en **SKAI · WhatsApp** y pegar la clave de API de SKAI (`skapi_…`, con `campaigns:launch`).
+3. Lo mismo en **SKAI · Correo**. Twenty admite un solo canal por conexión, así que son dos conexiones; la clave puede ser la misma.
+
+Al pegarla se comprueba con `GET /v1/me` (que valga y que pueda lanzar campañas) y se crea el canal:
+- **WhatsApp (SKAI)**: estilo chat (burbujas), casa los contactos por teléfono, un hilo por número.
+- **Correo (SKAI)**: estilo correo, casa los contactos por correo, un hilo por ticket o por conversación.
+- Los dos son visibles para todo el equipo, como una bandeja compartida.
+
+### Cómo funciona
+
+- **Nuevo mensaje / responder**: crea una *Comunicación SKAI* (marcada «Escrita en la conversación») y la lanza en el acto por la campaña a demanda del canal (`SKAI_CAMPAIGN_WHATSAPP` o `SKAI_CAMPAIGN_EMAIL`) con `{{mensaje}}`, `{{asunto}}`, `{{nombre}}`… Si SKAI la rechaza, Twenty no la da por enviada y enseña el motivo.
+  - WhatsApp va al **móvil** del contacto (un fijo no tiene WhatsApp).
+  - Sin adjuntos por ahora: la API de SKAI no los admite.
+- **Avisos de tickets y panel SKAI**: lo que sale por WhatsApp o correo se copia también al hilo del contacto, así la conversación tiene todo el historial.
+- **Lo que cuenta SKAI después** (cada 5 minutos, `skai-sync`): si no se entregó o cómo acabó la conversación (el resultado de la campaña, p. ej. «Enterado») entra en el hilo como mensaje del **Asistente SKAI**.
+- **Llamadas**: no caben en un chat. Siguen en el botón **SKAI** de la ficha.
+- **Correo**: SKAI no envía correo hasta verificar el dominio de Solverkey; mientras tanto el canal de correo devolverá ese error.
+
+### Límite de esta fase
+
+La API de SKAI solo lanza campañas y da su estado. No da los mensajes de la conversación ni las respuestas del cliente, ni deja escribir texto libre dentro de la ventana de 24 h. Por eso:
+- las respuestas del cliente y lo que le dice el agente **no** aparecen en Twenty (se ven en SKAI → Conversaciones);
+- cada mensaje que se escribe en Twenty sale como un lanzamiento de la campaña (plantilla en WhatsApp).
+
+Lo que falta en la API de SKAI está en `docs/SKAI-API-CONVERSACIONES.md`. Cuando exista, entra por el mismo canal sin cambiar nada en las fichas.

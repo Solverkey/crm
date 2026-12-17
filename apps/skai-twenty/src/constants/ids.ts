@@ -164,6 +164,8 @@ export const MSG_F = {
   PERSON: 'c20abab8-97b1-4cae-9044-ec1578feaceb',
   COMPANY: '4378a513-4270-4b6c-bb69-625fd0f99b8f',
   TICKET: '84fa88a4-78fa-4337-a577-88a5fbcdd569',
+  THREAD_EXTERNAL_ID: '9bd66618-d431-43f9-a16d-ede2d58cb7a3',
+  FROM_CHANNEL: '910fae42-dc34-4013-b041-b33e552f8b92',
 } as const;
 
 export const REV = {
@@ -186,6 +188,11 @@ export const REV = {
 } as const;
 
 export const FN = {
+  SKAI_CHANNEL_IDENTIFY: 'b932245f-97d5-4420-8c13-176f56a610e0',
+  SKAI_CHANNEL_CONNECT: '1fa7d2bf-4602-447c-8f9f-0736e1db3930',
+  SKAI_CHANNEL_DISCONNECT: 'c7cac144-0193-456f-b241-d278893b3097',
+  SKAI_CHANNEL_START: '77a105ec-759f-441a-9517-96bb0e88d4ba',
+  SKAI_CHANNEL_SEND: '80dcf147-0794-4cc4-9d22-d3539db7b81f',
   TICKET_AUTOMATION: '55bed578-e49d-4848-a457-1267a22d1525',
   FOLLOWUP_AUTOMATION: 'b3351a11-72b8-4d67-afc7-e94626ec1d01',
   SKAI_SEND: '9d92474d-0624-48c1-8da7-b14d4d4afb2e',
@@ -339,4 +346,15 @@ export const CMD = {
   COMPANY_SKAI_CONVERSATION: 'd0443e4a-747d-4694-abee-88e4eaf0c3d7',
   QUOTE_PROPOSAL: 'e72c49b2-dfc9-40f5-9f74-243e6799c32a',
   RUNNING_TIMERS: '75cbd8f3-2c3a-4c15-8d4e-35d2403ea285',
+} as const;
+
+// Canales de mensajería nativos de Twenty que salen por SKAI (una conexión por canal).
+export const SKAI_CONN = {
+  WHATSAPP: '08fe55db-04e7-48a5-b398-92ff065f7cb9',
+  EMAIL: 'd866cdf5-19be-450d-a335-88f62013476e',
+} as const;
+
+export const SKAI_MSGP = {
+  WHATSAPP: '393dfec4-03f0-49db-9081-bee54562bf2c',
+  EMAIL: '5d0ba18f-5555-4aa8-b5f1-7b1502afa9c6',
 } as const;
