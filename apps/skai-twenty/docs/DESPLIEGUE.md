@@ -527,3 +527,17 @@ En **Contacto, Cuenta, Trato, Presupuesto, Tarea y Ticket** hay una pestaña **S
 ### Sin pestaña «Mensajes» ni botón «Enviar correo electrónico» (17/12/2026)
 
 Como la conversación va en la pestaña **SKAI**, se ha quitado la pestaña nativa **Messages/Mensajes** de las fichas de Contacto, Cuenta y Trato, y se ha desanclado el botón **Enviar correo electrónico** de esas tres fichas (sigue en el menú ⋮ y en Cmd+K). Es configuración del workspace, no de la app: se hizo con la API de metadatos (`destroyPageLayoutTab` y `updateCommandMenuItem` con `isPinned: false`). Para volver atrás: *Ajustes → Modelo de datos → (objeto) → Diseño de la ficha* para añadir de nuevo la pestaña con el widget de correos, y fijar otra vez el botón desde el menú ⋮.
+
+## 16. Interfaz más fluida: servicio «twenty-edge» delante de Twenty (18/12/2026)
+
+Twenty servía los ~1.000 archivos de su interfaz **sin comprimir** y con `Cache-Control: max-age=0`, así que en cada carga o recarga el navegador volvía a preguntar por todos (~1.100 respuestas 304). Ahora la dirección de siempre (`twenty-production-c1f0d3b9.up.railway.app`) apunta a un servicio **Caddy** (`twenty-edge`, imagen `caddy:2.10-alpine`) que reenvía todo a Twenty por la red privada (`http://twenty.railway.internal:3000`) y:
+
+- **comprime** (zstd/gzip) HTML, JS, CSS, JSON y SVG: el archivo principal baja de 1,3 MB a ~350 KB;
+- marca los archivos de `/assets/` (llevan una huella en el nombre) como `public, max-age=31536000, immutable`, solo si la respuesta es de verdad JS/CSS/fuente/imagen (si falta un archivo, Twenty devuelve la página HTML y eso no se guarda);
+- deja pasar sin búfer las respuestas en streaming (`flush_interval -1`).
+
+Medido con un navegador automático: recargar pasa de ~38 s a ~2,6 s (con la red lenta del contenedor de pruebas; la proporción es lo que cuenta).
+
+Configuración: la variable `CADDYFILE` del servicio (copia en `infra/twenty-edge/Caddyfile`), `UPSTREAM`, `UPSTREAM_HOST` y `PORT=8080`; el comando de arranque escribe el Caddyfile y arranca Caddy. Twenty ya no tiene dominio público propio.
+
+**Volver atrás**: borrar el dominio de `twenty-edge` y renombrar/generar en el servicio **Twenty** el dominio `twenty-production-c1f0d3b9.up.railway.app` (puerto 3000). Corte de unos 20 segundos.
