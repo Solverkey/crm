@@ -11,12 +11,12 @@ import {
   QUOTE_RECORD_PAGE_UNIVERSAL_IDENTIFIER,
 } from 'src/constants/workspace-objects';
 
-// Pestaña «SKAI»: conversación con el cliente por WhatsApp, correo y llamada.
+// Pestaña «SKAI» (la última de la ficha): conversación con el cliente por WhatsApp, correo y llamada.
 export default definePageLayoutTab({
   universalIdentifier: TAB.SKAI_QUOTE,
   pageLayoutUniversalIdentifier: QUOTE_RECORD_PAGE_UNIVERSAL_IDENTIFIER,
   title: 'SKAI',
-  position: 12,
+  position: 100,
   icon: 'IconMessageChatbot',
   layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
   widgets: [

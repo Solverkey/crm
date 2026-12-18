@@ -9,7 +9,7 @@ import {
 import { APPLICATION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import { FRONT, TAB, WIDGET, OBJ } from 'src/constants/ids';
 
-// Pestaña «SKAI»: conversación con el cliente por WhatsApp, correo y llamada.
+// Pestaña «SKAI» (la última de la ficha): conversación con el cliente por WhatsApp, correo y llamada.
 export default definePageLayoutTab({
   universalIdentifier: TAB.SKAI_TICKET,
   pageLayoutUniversalIdentifier: getSystemRecordPageLayoutUniversalIdentifier({
@@ -17,7 +17,7 @@ export default definePageLayoutTab({
     objectUniversalIdentifier: OBJ.TICKET,
   }),
   title: 'SKAI',
-  position: 12,
+  position: 100,
   icon: 'IconMessageChatbot',
   layoutMode: PageLayoutTabLayoutMode.VERTICAL_LIST,
   widgets: [
