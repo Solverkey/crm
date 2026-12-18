@@ -81,7 +81,7 @@ export default defineView({
       universalIdentifier: '833224da-db02-4848-b019-fa2302ee550e',
       fieldMetadataUniversalIdentifier: TASK.fields.status.universalIdentifier,
       operand: ViewFilterOperand.IS,
-      value: ['TODO', 'IN_PROGRESS'],
+      value: ['TODO', 'IN_PROGRESS', 'DONE'],
     },
   ],
   sorts: [

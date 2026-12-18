@@ -541,3 +541,23 @@ Medido con un navegador automático: recargar pasa de ~38 s a ~2,6 s (con la red
 Configuración: la variable `CADDYFILE` del servicio (copia en `infra/twenty-edge/Caddyfile`), `UPSTREAM`, `UPSTREAM_HOST` y `PORT=8080`; el comando de arranque escribe el Caddyfile y arranca Caddy. Twenty ya no tiene dominio público propio.
 
 **Volver atrás**: borrar el dominio de `twenty-edge` y renombrar/generar en el servicio **Twenty** el dominio `twenty-production-c1f0d3b9.up.railway.app` (puerto 3000). Corte de unos 20 segundos.
+
+## 17. Actualización de Twenty 2.71 → 2.73 (18/12/2026)
+
+Motivo: el desplazamiento rápido en las vistas de lista iba a saltos. El servidor responde rápido (POST /graphql p50 ≈ 74 ms), así que la causa está en cómo pinta la tabla el navegador. La 2.72 y la 2.73 traen mejoras en eso: lista sin parpadeo al cargar y desplazar, página y total pedidos a la vez, sin recuento total cuando no hace falta, y solo el agregado que se muestra en las columnas de relación.
+
+- **Copia previa de Postgres**: «Antes de actualizar Twenty 2.71 a 2.73» (id `639cb8de-e408-45a1-a0e1-2e21d4bf8072`, 1,3 GB).
+- Imagen `twentycrm/twenty:v2.73.0` en **Twenty** (2 réplicas) y **Twenty Worker**, solo en *production*. *Staging* sigue en 2.71.0.
+- La migración se ejecuta al arrancar. Las dos réplicas la lanzaron a la vez y una falló por clave duplicada (`searchFieldMetadata`), porque la otra ya la había creado. La otra terminó bien: «2 workspace(s) succeeded, 0 failed». No hay nada pendiente.
+- Comprobado después:
+  - healthz;
+  - REST de empresas, tickets, imputaciones y mensajes SKAI;
+  - herramientas MCP de la app;
+  - el Worker procesando trabajos;
+  - `twenty app plan` de la app SKAI sin cambios pendientes.
+- En el filtro de estado de la vista «Tareas de soporte» se añadió «Hecho» desde la interfaz. El código se ha alineado para que un despliegue no lo revierta.
+
+**Volver atrás**:
+1. Poner la imagen `twentycrm/twenty:v2.71.0` en Twenty y Worker.
+2. Restaurar la copia `639cb8de-…` en Postgres. La migración de metadatos no es reversible solo con cambiar la imagen.
+3. Se pierden los datos creados después de la copia.
